@@ -459,6 +459,8 @@ body {
 .drawer-body {
   flex: 1;
   overflow-y: auto;
+  /* 关闭滚动锚定：证据卡展开/收起时内容高度变化不得自动调整内部滚动位 */
+  overflow-anchor: none;
   padding: 18px 22px 28px;
 }
 

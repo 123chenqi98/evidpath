@@ -127,6 +127,8 @@ export function MatchAnalysis({ jobId }: MatchAnalysisProps) {
                 type="button"
                 className="evidence-card-head"
                 aria-expanded={open}
+                // 阻止鼠标点击产生焦点滚动，保证展开/收起内部滚动位零跳动（键盘 Tab 焦点不受影响）
+                onMouseDown={(e) => e.preventDefault()}
                 onClick={() => toggle(d.dimension)}
               >
                 <span className="evidence-card-title">
@@ -179,7 +181,7 @@ export function MatchAnalysis({ jobId }: MatchAnalysisProps) {
       </div>
 
       <details className="weight-disclosure">
-        <summary>评分权重与口径公示</summary>
+        <summary onMouseDown={(e) => e.preventDefault()}>评分权重与口径公示</summary>
         <ul className="weight-list">
           {item.dimensions.map((d) => (
             <li key={d.dimension}>
