@@ -1,0 +1,29 @@
+{
+  "name": "evidpath",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "循岗 EvidPath —— 可解释的 AI 求职决策官（参赛演示项目，数据均为虚构）",
+  "scripts": {
+    "dev:web": "vite",
+    "dev:api": "PORT=3017 node server/index.js",
+    "dev": "concurrently -k -n web,api -c cyan,green \"npm:dev:web\" \"npm:dev:api\"",
+    "build": "tsc -b && vite build",
+    "start": "node server/index.js",
+    "typecheck": "tsc -b --noEmit"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "@types/react": "^18.3.17",
+    "@types/react-dom": "^18.3.5",
+    "@vitejs/plugin-react": "^4.3.4",
+    "concurrently": "^9.1.0",
+    "typescript": "~5.6.3",
+    "vite": "^5.4.11"
+  }
+}

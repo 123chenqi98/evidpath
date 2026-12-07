@@ -1,0 +1,44 @@
+import { useMemo, useState } from 'react';
+import { jobs } from '@/data/seed';
+import { JobCard } from './JobCard';
+import { JobFilterBar } from './JobFilterBar';
+import { buildFilterOptions, EMPTY_FILTER, filterJobs, type JobFilterState } from './filters';
+
+export function JobPool() {
+  const [filter, setFilter] = useState<JobFilterState>(EMPTY_FILTER);
+  const options = useMemo(() => buildFilterOptions(jobs), []);
+  const visibleJobs = useMemo(() => filterJobs(jobs, filter), [filter]);
+
+  return (
+    <section className="job-pool">
+      <div className="job-pool-head">
+        <h2>岗位池</h2>
+        <p>五维本地筛选：关键词 / 城市 / 学历 / 方向 / 校招类型</p>
+      </div>
+
+      <JobFilterBar
+        filter={filter}
+        options={options}
+        resultCount={visibleJobs.length}
+        totalCount={jobs.length}
+        onChange={setFilter}
+        onReset={() => setFilter(EMPTY_FILTER)}
+      />
+
+      {/* min-height 占位：结果为空时容器高度不塌陷，避免页面滚动跳动 */}
+      <div className="job-list" role="list">
+        {visibleJobs.length > 0 ? (
+          visibleJobs.map((job) => <JobCard key={job.id} job={job} />)
+        ) : (
+          <div className="job-empty" role="status">
+            <p className="job-empty-title">没有符合当前筛选条件的岗位</p>
+            <p className="job-empty-desc">试试放宽条件，或清除全部筛选后重新浏览。</p>
+            <button type="button" className="filter-reset" onClick={() => setFilter(EMPTY_FILTER)}>
+              清除筛选
+            </button>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}

@@ -1,0 +1,19 @@
+// 四张表类型统一出口
+export type {
+  CampusRecruitType,
+  EducationLevel,
+  GraduationCohort,
+  JobDirection,
+  SeedSource,
+  ISOTimestamp,
+} from './common';
+export type { Job } from './jobs';
+export type { Candidate, ExperienceItem } from './candidate';
+export type {
+  MatchDimension,
+  DimensionScore,
+  MatchDecision,
+  MatchResult,
+} from './matchResults';
+export { MATCH_DIMENSION_LABEL } from './matchResults';
+export type { ApplicationStatus, Application } from './applications';
