@@ -15,7 +15,8 @@ export type {
   MatchDecision,
   MatchResult,
 } from './matchResults';
-export { MATCH_DIMENSION_LABEL } from './matchResults';
+export { MATCH_DIMENSION_LABEL, DIMENSION_WEIGHT, DIMENSION_META } from './matchResults';
+export type { MatchResponse } from './scoring';
 export type { ApplicationStatus, Application } from './applications';
 export type {
   ParsedRiskClue,

@@ -1,0 +1,77 @@
+{
+  "id": "MATCH-JOB-002",
+  "jobId": "JOB-002",
+  "candidateId": "CAND-LIMING",
+  "engineVersion": "hybrid-engine/v1",
+  "dimensions": [
+    {
+      "dimension": "d1HardGate",
+      "weight": 0.2,
+      "layer": "rule",
+      "rationale": "纯规则：学历层次比较（40）+ 届别精确匹配（30）+ 偏好城市包含（30）。",
+      "deductions": [
+        "学历 本科 低于岗位门槛 硕士"
+      ],
+      "score": 60,
+      "verdict": "硬伤",
+      "jdQuote": "星槎智能 AI 数据分析岗隶属大模型应用事业部，面向 2027 届硕士研究生，目标是用大模型与数据方法改造企业内部经营分析流程",
+      "candidateQuote": "学历：本科\n届别：2027 届\n偏好城市：杭州、上海、深圳"
+    },
+    {
+      "dimension": "d2Skill",
+      "weight": 0.2,
+      "layer": "rule",
+      "rationale": "规则词集交集：必备技能覆盖率 ×85% + 加分技能覆盖率 ×15%，满分 100。",
+      "deductions": [
+        "必备技能未覆盖：大模型应用、统计学、机器学习"
+      ],
+      "score": 64,
+      "verdict": "部分满足",
+      "jdQuote": "星槎智能 AI 数据分析岗隶属大模型应用事业部，面向 2027 届硕士研究生，目标是用大模型与数据方法改造企业内部经营分析流程",
+      "candidateQuote": "技能清单：SQL、Python、pandas、Excel、FineBI、Tableau、数据可视化、A/B 测试、描述性统计、回归分析、LLM Prompt 工程、RAG 基础应用"
+    },
+    {
+      "dimension": "d3Experience",
+      "weight": 0.25,
+      "layer": "llm",
+      "rationale": "LLM 语义：技能层具备 LLM/Prompt/RAG 基础，但经历中无大模型应用落地，相关度停留在工具认知。",
+      "score": 62,
+      "verdict": "部分满足",
+      "jdQuote": "你将参与 RAG 知识库评测集构建、Prompt 效果对比实验、LLM 输出质量的归因分析，并与算法工程师共同定义可量化的评测指标",
+      "candidateQuote": "技能清单：SQL、Python、pandas、Excel、FineBI、Tableau、数据可视化、A/B 测试、描述性统计、回归分析、LLM Prompt 工程、RAG 基础应用",
+      "deductions": [
+        "无完整 LLM 应用项目，无论文或高水平算法竞赛成果"
+      ]
+    },
+    {
+      "dimension": "d4Quantitative",
+      "weight": 0.2,
+      "layer": "hybrid",
+      "rationale": "规则启发式：基础分 40 + 指标数量（上限 30）+ 幅度型指标（上限 24）+ 业务动作词密度（上限 20），封顶 100。",
+      "score": 100,
+      "verdict": "满足",
+      "jdQuote": "我们要求你具备扎实的统计与机器学习基础，熟悉常见大模型应用范式，有 Prompt 工程或 RAG 项目经验者优先，在顶级会议或高水平算法竞赛中有成果者优先",
+      "candidateQuote": "将人工 4 小时的日报取数压缩至 20 分钟，月报口径出错率从 9% 降至 1%",
+      "deductions": []
+    },
+    {
+      "dimension": "d5RiskFit",
+      "weight": 0.15,
+      "layer": "hybrid",
+      "rationale": "LLM 叙述：提前批节奏快且含入职前四周预研任务，候选人在校课程并行下时间投入压力较大。",
+      "score": 90,
+      "verdict": "满足",
+      "jdQuote": "本岗为提前批招聘，流程短、节奏快，面试包含现场方案设计与代码环节，录用者需在入职前完成为期四周的线上预研任务",
+      "candidateQuote": "组织 4 人小组完成 8 组 A/B 实验，核心复购率提升 3.2 个百分点",
+      "deductions": [
+        "入职前四周预研任务与学业安排可能冲突，需提前评估"
+      ]
+    }
+  ],
+  "totalScore": 74,
+  "riskTags": [
+    "入职前预研任务"
+  ],
+  "decision": "不建议",
+  "summary": "该岗位硕士为硬性门槛，候选人本科学历无法通过初筛，建议不投递；其技能清单虽含 Prompt 工程与 RAG，但缺乏论文、竞赛奖项与完整 LLM 应用项目，研究型导向 mismatch 明显。"
+}

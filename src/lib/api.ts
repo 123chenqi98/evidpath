@@ -1,5 +1,5 @@
 // S2 解析层接口封装：只对接本机同源 /api，无任何外部服务
-import type { ParsedJobProfile, ParsedResume } from '@/types';
+import type { MatchResponse, ParsedJobProfile, ParsedResume } from '@/types';
 
 async function readError(res: Response): Promise<never> {
   let message = `请求失败（${res.status}）`;
@@ -43,4 +43,15 @@ export async function parseResumeFromPdf(file: File): Promise<ParsedResume> {
   if (!res.ok) return readError(res);
   const body = await res.json();
   return body.item as ParsedResume;
+}
+
+/** S3 混合评分：规则层永远在线，LLM 不可用时后端自动回落离线快照 */
+export async function fetchMatch(jobId: string, candidateId?: string): Promise<MatchResponse> {
+  const res = await fetch(`/api/match/${encodeURIComponent(jobId)}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(candidateId ? { candidateId } : {}),
+  });
+  if (!res.ok) return readError(res);
+  return (await res.json()) as MatchResponse;
 }

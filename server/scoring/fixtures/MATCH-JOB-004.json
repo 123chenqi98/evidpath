@@ -1,0 +1,80 @@
+{
+  "id": "MATCH-JOB-004",
+  "jobId": "JOB-004",
+  "candidateId": "CAND-LIMING",
+  "engineVersion": "hybrid-engine/v1",
+  "dimensions": [
+    {
+      "dimension": "d1HardGate",
+      "weight": 0.2,
+      "layer": "rule",
+      "rationale": "纯规则：学历层次比较（40）+ 届别精确匹配（30）+ 偏好城市包含（30）。",
+      "deductions": [
+        "学历 本科 低于岗位门槛 硕士",
+        "偏好城市不含岗位城市 北京"
+      ],
+      "score": 30,
+      "verdict": "硬伤",
+      "jdQuote": "麦穗金融科技数据研发岗面向 2027 届硕士毕业生，隶属风控数据平台组，负责信贷业务数据仓库的模型设计、ETL 任务开发与数据质量治理",
+      "candidateQuote": "学历：本科\n届别：2027 届\n偏好城市：杭州、上海、深圳"
+    },
+    {
+      "dimension": "d2Skill",
+      "weight": 0.2,
+      "layer": "rule",
+      "rationale": "规则词集交集：必备技能覆盖率 ×85% + 加分技能覆盖率 ×15%，满分 100。",
+      "deductions": [
+        "必备技能未覆盖：数据仓库、ETL、数据治理、Java、Scala、实时计算、Hadoop、Spark"
+      ],
+      "score": 24,
+      "verdict": "部分满足",
+      "jdQuote": "麦穗金融科技数据研发岗面向 2027 届硕士毕业生，隶属风控数据平台组，负责信贷业务数据仓库的模型设计、ETL 任务开发与数据质量治理",
+      "candidateQuote": "技能清单：SQL、Python、pandas、Excel、FineBI、Tableau、数据可视化、A/B 测试、描述性统计、回归分析、LLM Prompt 工程、RAG 基础应用"
+    },
+    {
+      "dimension": "d3Experience",
+      "weight": 0.25,
+      "layer": "llm",
+      "rationale": "LLM 语义：经历集中在数据分析与可视化，无数仓/数据管道/工程化项目，与岗位职责重合度低。",
+      "score": 45,
+      "verdict": "缺失",
+      "jdQuote": "你将使用 Java 与 Scala 维护离线数仓的批处理链路，参与实时特征平台建设，并为风控模型团队提供稳定、可回溯的数据供给",
+      "candidateQuote": "基于脱敏的课堂出勤与作业数据，用 Python 构建挂科风险预测规则，并输出可解释的预警名单给辅导员。",
+      "deductions": [
+        "无 Java/Scala 工程能力，无 Hadoop/Spark/数仓项目经验"
+      ]
+    },
+    {
+      "dimension": "d4Quantitative",
+      "weight": 0.2,
+      "layer": "hybrid",
+      "rationale": "规则启发式：基础分 40 + 指标数量（上限 30）+ 幅度型指标（上限 24）+ 业务动作词密度（上限 20），封顶 100。",
+      "score": 100,
+      "verdict": "满足",
+      "jdQuote": "任职要求计算机或软件工程相关专业硕士学历，熟悉关系型数据库与 SQL 调优，了解 Hadoop、Spark 等大数据组件，有完整的数据仓库或数据管道项目经验",
+      "candidateQuote": "将人工 4 小时的日报取数压缩至 20 分钟，月报口径出错率从 9% 降至 1%",
+      "deductions": []
+    },
+    {
+      "dimension": "d5RiskFit",
+      "weight": 0.15,
+      "layer": "hybrid",
+      "rationale": "LLM 叙述：命中驻场、出差、考核三条线索，且驻场比例未量化，与候选人期望的稳定城市发展存在冲突。",
+      "score": 70,
+      "verdict": "部分满足",
+      "jdQuote": "由于服务金融客户，部分项目需长期驻客户现场开发，出差与驻场比例将在终面沟通",
+      "candidateQuote": "累计处理 26 场活动、4200 余份问卷数据",
+      "deductions": [
+        "长期客户驻场与出差比例 JD 未量化，终面必须确认"
+      ]
+    }
+  ],
+  "totalScore": 53,
+  "riskTags": [
+    "客户驻场",
+    "出差要求",
+    "考核定岗"
+  ],
+  "decision": "不建议",
+  "summary": "硕士门槛与北京城市意愿双不满足，且岗位要求 Java/Scala 数仓工程能力，候选人技能栈以分析型 SQL/Python 为主，错位明显，建议放弃；另有长期客户驻场风险。"
+}

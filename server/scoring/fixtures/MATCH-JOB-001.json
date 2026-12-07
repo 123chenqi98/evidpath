@@ -1,0 +1,75 @@
+{
+  "id": "MATCH-JOB-001",
+  "jobId": "JOB-001",
+  "candidateId": "CAND-LIMING",
+  "engineVersion": "hybrid-engine/v1",
+  "dimensions": [
+    {
+      "dimension": "d1HardGate",
+      "weight": 0.2,
+      "layer": "rule",
+      "rationale": "纯规则：学历层次比较（40）+ 届别精确匹配（30）+ 偏好城市包含（30）。",
+      "deductions": [],
+      "score": 100,
+      "verdict": "满足",
+      "jdQuote": "云帆零售科技校招数据分析岗位面向 2027 届本科毕业生，你将加入经营分析组，围绕全国 120 家直营门店的销售、库存与会员数据开展日常分析",
+      "candidateQuote": "学历：本科\n届别：2027 届\n偏好城市：杭州、上海、深圳"
+    },
+    {
+      "dimension": "d2Skill",
+      "weight": 0.2,
+      "layer": "rule",
+      "rationale": "规则词集交集：必备技能覆盖率 ×85% + 加分技能覆盖率 ×15%，满分 100。",
+      "deductions": [
+        "必备技能未覆盖：指标口径治理、统计学"
+      ],
+      "score": 79,
+      "verdict": "部分满足",
+      "jdQuote": "云帆零售科技校招数据分析岗位面向 2027 届本科毕业生，你将加入经营分析组，围绕全国 120 家直营门店的销售、库存与会员数据开展日常分析",
+      "candidateQuote": "技能清单：SQL、Python、pandas、Excel、FineBI、Tableau、数据可视化、A/B 测试、描述性统计、回归分析、LLM Prompt 工程、RAG 基础应用"
+    },
+    {
+      "dimension": "d3Experience",
+      "weight": 0.25,
+      "layer": "llm",
+      "rationale": "LLM 语义：实习职责与 JD 主营职责逐条对应，且含同行业零售场景。",
+      "score": 88,
+      "verdict": "满足",
+      "jdQuote": "主要工作包括：承接业务方取数需求并维护统一指标口径，搭建与迭代 FineBI 经营看板，针对促销活动完成事前测算、事中监控与事后复盘，用数据识别备货损耗与会员流失问题并提出可落地建议",
+      "candidateQuote": "负责连锁门店经营日报与促销活动复盘，用 SQL 重构取数口径并搭建 FineBI 经营看板，支撑运营周会决策。",
+      "deductions": [
+        "会员流失专题仅在促销复盘中部分涉及，未独立负责过完整留存治理项目"
+      ]
+    },
+    {
+      "dimension": "d4Quantitative",
+      "weight": 0.2,
+      "layer": "hybrid",
+      "rationale": "规则启发式：基础分 40 + 指标数量（上限 30）+ 幅度型指标（上限 24）+ 业务动作词密度（上限 20），封顶 100。",
+      "score": 100,
+      "verdict": "满足",
+      "jdQuote": "云帆零售科技校招数据分析岗位面向 2027 届本科毕业生，你将加入经营分析组，围绕全国 120 家直营门店的销售、库存与会员数据开展日常分析",
+      "candidateQuote": "将人工 4 小时的日报取数压缩至 20 分钟，月报口径出错率从 9% 降至 1%",
+      "deductions": []
+    },
+    {
+      "dimension": "d5RiskFit",
+      "weight": 0.15,
+      "layer": "hybrid",
+      "rationale": "LLM 叙述：仅命中「偶发晚间值班」一条强度线索，候选人实习节奏稳定、交付准时，适配度较高。",
+      "score": 90,
+      "verdict": "满足",
+      "jdQuote": "岗位实行导师带教制，入职后有三个月系统培训，能接受零售行业月度节奏与偶发晚间值班安排",
+      "candidateQuote": "将问卷清洗耗时从每场 3 小时降至 40 分钟，简报准时交付率 100%",
+      "deductions": [
+        "偶发晚间值班的实际频率需向在职者确认"
+      ]
+    }
+  ],
+  "totalScore": 91,
+  "riskTags": [
+    "晚间值班"
+  ],
+  "decision": "冲刺",
+  "summary": "候选人与云帆零售数据分析岗高度契合：同名企业的数据分析实习已完整复刻取数口径治理、FineBI 看板与促销复盘职责，硬门槛全部通过；仅需在面试确认偶发晚间值班的实际频率。"
+}

@@ -1,0 +1,79 @@
+{
+  "id": "MATCH-JOB-005",
+  "jobId": "JOB-005",
+  "candidateId": "CAND-LIMING",
+  "engineVersion": "hybrid-engine/v1",
+  "dimensions": [
+    {
+      "dimension": "d1HardGate",
+      "weight": 0.2,
+      "layer": "rule",
+      "rationale": "纯规则：学历层次比较（40）+ 届别精确匹配（30）+ 偏好城市包含（30）。",
+      "deductions": [
+        "偏好城市不含岗位城市 成都"
+      ],
+      "score": 70,
+      "verdict": "部分满足",
+      "jdQuote": "锦城云智科技数据分析培训生项目面向 2027 届大专及以上毕业生，专为零基础或转行同学设计，入职后进入为期六个月的带薪训练营，内容覆盖 Excel 高阶函数、SQL 查询、FineBI 看板制作与基础统计知识，考核通过后分配至交付中心，面向中小企业客户提供报表制作与数据整理服务",
+      "candidateQuote": "学历：本科\n届别：2027 届\n偏好城市：杭州、上海、深圳"
+    },
+    {
+      "dimension": "d2Skill",
+      "weight": 0.2,
+      "layer": "rule",
+      "rationale": "规则词集交集：必备技能覆盖率 ×85% + 加分技能覆盖率 ×15%，满分 100。",
+      "deductions": [
+        "必备技能未覆盖：统计学、基础统计、客户沟通"
+      ],
+      "score": 58,
+      "verdict": "部分满足",
+      "jdQuote": "锦城云智科技数据分析培训生项目面向 2027 届大专及以上毕业生，专为零基础或转行同学设计，入职后进入为期六个月的带薪训练营，内容覆盖 Excel 高阶函数、SQL 查询、FineBI 看板制作与基础统计知识，考核通过后分配至交付中心，面向中小企业客户提供报表制作与数据整理服务",
+      "candidateQuote": "技能清单：SQL、Python、pandas、Excel、FineBI、Tableau、数据可视化、A/B 测试、描述性统计、回归分析、LLM Prompt 工程、RAG 基础应用"
+    },
+    {
+      "dimension": "d3Experience",
+      "weight": 0.25,
+      "layer": "llm",
+      "rationale": "LLM 语义：校园数据部的报表/简报经验与交付中心职责对口，但候选人能力栈明显超出培训生训练营范围。",
+      "score": 72,
+      "verdict": "部分满足",
+      "jdQuote": "考核通过后分配至交付中心，面向中小企业客户提供报表制作与数据整理服务",
+      "candidateQuote": "负责社团活动报名与满意度数据的回收、清洗与可视化，按月产出活动质量简报。",
+      "deductions": [
+        "训练营内容（Excel/SQL 基础）对候选人偏浅，岗位成长天花板需当面确认"
+      ]
+    },
+    {
+      "dimension": "d4Quantitative",
+      "weight": 0.2,
+      "layer": "hybrid",
+      "rationale": "规则启发式：基础分 40 + 指标数量（上限 30）+ 幅度型指标（上限 24）+ 业务动作词密度（上限 20），封顶 100。",
+      "score": 100,
+      "verdict": "满足",
+      "jdQuote": "我们希望你对数字敏感、学习意愿强、耐心细致，能接受标准化的交付流程与客户响应时效要求",
+      "candidateQuote": "将人工 4 小时的日报取数压缩至 20 分钟，月报口径出错率从 9% 降至 1%",
+      "deductions": []
+    },
+    {
+      "dimension": "d5RiskFit",
+      "weight": 0.15,
+      "layer": "hybrid",
+      "rationale": "LLM 叙述：命中计件、面议、考核定岗三条线索，薪资口径模糊且定岗结果强绑定考核。",
+      "score": 70,
+      "verdict": "部分满足",
+      "jdQuote": "薪资结构为基础薪资加项目计件奖金，具体区间面议",
+      "candidateQuote": "将人工 4 小时的日报取数压缩至 20 分钟，月报口径出错率从 9% 降至 1%",
+      "deductions": [
+        "薪资区间未标注、计件奖金口径模糊，定岗结果与考核强绑定"
+      ]
+    }
+  ],
+  "totalScore": 74,
+  "riskTags": [
+    "计件薪酬",
+    "薪资面议",
+    "考核定岗"
+  ],
+  "decision": "匹配",
+  "summary": "学历届别门槛通过且候选人具备报表制作与数据整理的对口经验，但成都不在其偏好城市，且培训生定岗与计件薪酬机制存在不确定性，能力高于岗位定位，需谨慎评估成长性。"
+}

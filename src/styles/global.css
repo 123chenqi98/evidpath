@@ -720,3 +720,328 @@ body {
   padding: 0 4px;
   font-weight: 600;
 }
+
+/* ---- S3 混合评分：匹配分析 ---- */
+.match-load-btn {
+  width: 100%;
+  height: 40px;
+}
+
+.degraded-banner {
+  font-size: 12px;
+  color: var(--color-warning);
+  background: rgba(180, 83, 9, 0.08);
+  border: 1px solid rgba(180, 83, 9, 0.25);
+  border-radius: var(--radius-card);
+  padding: 10px 12px;
+  margin-bottom: 14px;
+}
+
+.match-summary {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  background: var(--canvas);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  padding: 14px 16px;
+  margin-bottom: 12px;
+}
+
+.match-total {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.match-total-num {
+  font-size: 30px;
+  font-weight: 700;
+  color: var(--color-primary);
+  line-height: 1.1;
+}
+
+.match-total-label {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.match-summary-meta {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.decision-badge {
+  align-self: flex-start;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 3px 12px;
+  border-radius: var(--radius-pill);
+}
+
+.decision-冲刺 {
+  background: var(--color-primary);
+  color: #fff;
+}
+
+.decision-匹配 {
+  background: var(--color-primary-soft);
+  color: var(--color-primary-strong);
+}
+
+.decision-保底 {
+  background: rgba(180, 83, 9, 0.12);
+  color: var(--color-warning);
+}
+
+.decision-不建议 {
+  background: rgba(190, 18, 60, 0.1);
+  color: var(--color-danger);
+}
+
+.risk-tag-none {
+  background: var(--canvas);
+  color: var(--text-muted);
+}
+
+.match-summary-text {
+  margin: 0 0 14px;
+  font-size: 12.5px;
+  line-height: 1.8;
+  color: var(--text-base);
+}
+
+/* 五维条形总览 */
+.dimension-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.dimension-bar-row {
+  display: grid;
+  grid-template-columns: 168px 1fr 36px;
+  align-items: center;
+  gap: 10px;
+}
+
+.dimension-bar-label {
+  font-size: 12px;
+  color: var(--text-base);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dimension-weight {
+  font-style: normal;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.dimension-bar-track {
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--canvas);
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+
+.dimension-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(90deg, var(--color-primary), var(--color-accent));
+}
+
+.dimension-bar-score {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-strong);
+  text-align: right;
+}
+
+/* 证据卡：展开只在抽屉内部滚动区改变高度，外层页面与其它卡片盒尺寸不变 */
+.evidence-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.evidence-card {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.evidence-card-head {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border: none;
+  background: var(--surface);
+  font: inherit;
+  cursor: pointer;
+}
+
+.evidence-card-head:focus-visible {
+  outline: 2px solid var(--color-primary-soft);
+  outline-offset: -2px;
+}
+
+.evidence-card-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-strong);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.evidence-layer {
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-muted);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-tag);
+  padding: 1px 6px;
+}
+
+.evidence-card-right {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.evidence-score {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-strong);
+  min-width: 22px;
+  text-align: right;
+}
+
+.evidence-caret {
+  color: var(--text-muted);
+  transition: transform 0.15s ease;
+}
+
+.evidence-caret-open {
+  transform: rotate(180deg);
+}
+
+.verdict-pill {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+}
+
+.verdict-pass {
+  background: rgba(21, 128, 61, 0.1);
+  color: var(--color-success);
+}
+
+.verdict-partial {
+  background: rgba(180, 83, 9, 0.12);
+  color: var(--color-warning);
+}
+
+.verdict-miss {
+  background: var(--canvas);
+  color: var(--text-muted);
+}
+
+.verdict-fail {
+  background: rgba(190, 18, 60, 0.1);
+  color: var(--color-danger);
+}
+
+.evidence-card-body {
+  padding: 0 14px 14px;
+  border-top: 1px solid var(--line);
+}
+
+.evidence-rationale {
+  margin: 10px 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.quote-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.quote-block {
+  background: var(--canvas);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-tag);
+  padding: 8px 10px;
+}
+
+.quote-block h5 {
+  margin: 0 0 6px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.quote-text {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--text-base);
+}
+
+.deduction-block {
+  margin-top: 10px;
+}
+
+.deduction-block h5 {
+  margin: 0 0 6px;
+  font-size: 11px;
+  color: var(--color-danger);
+}
+
+.deduction-list {
+  margin: 0;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--text-base);
+}
+
+.weight-disclosure {
+  margin-top: 14px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.weight-disclosure summary {
+  cursor: pointer;
+  color: var(--color-primary);
+  font-weight: 600;
+}
+
+.weight-list {
+  margin: 10px 0 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  line-height: 1.7;
+}

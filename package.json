@@ -12,7 +12,8 @@
     "start": "node server/index.js",
     "typecheck": "tsc -b --noEmit",
     "test": "vitest run",
-    "gen:sample-pdf": "node scripts/generate-sample-pdf.js"
+    "gen:sample-pdf": "node scripts/generate-sample-pdf.js",
+    "gen:fixtures": "node scripts/generate-fixtures.js"
   },
   "dependencies": {
     "express": "^4.21.2",

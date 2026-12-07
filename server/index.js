@@ -8,6 +8,8 @@ import { fileURLToPath } from 'node:url';
 import { parseJobProfile } from './parsers/jobParser.js';
 import { parseResumeFromJson, parseResumeFromText } from './parsers/resumeParser.js';
 import { extractTextFromPdf, PdfExtractError } from './parsers/pdfExtract.js';
+import { getMatch, loadFixture } from './scoring/llmClient.js';
+import { ENGINE_VERSION } from './scoring/scoringConstants.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = path.resolve(__dirname, '../dist');
@@ -103,6 +105,47 @@ app.post('/api/resume/parse', async (req, res) => {
     error: 'unsupported_content_type',
     supported: ['application/json', 'application/pdf'],
   });
+});
+
+// 混合评分：规则层永远在线，LLM 层可降级；无密钥时五岗位均返回 degraded=true 的离线快照
+app.post('/api/match/:jobId', async (req, res) => {
+  const job = jobsSeed.find((item) => item.id === req.params.jobId);
+  if (!job) {
+    return res.status(404).json({ error: 'job_not_found', id: req.params.jobId });
+  }
+
+  const candidateId = req.body?.candidateId ?? candidateSeed.id;
+  if (candidateId !== candidateSeed.id) {
+    return res.status(404).json({ error: 'candidate_not_found', id: candidateId });
+  }
+
+  try {
+    const parsedJob = parseJobProfile(job);
+    const parsedResume = parseResumeFromJson(candidateSeed);
+    const { result, degraded, degradeReason } = await getMatch({
+      job,
+      candidate: candidateSeed,
+      parsedJob,
+      parsedResume,
+    });
+    return res.json({
+      source: 'fictional_seed',
+      engineVersion: result.engineVersion,
+      degraded,
+      degradeReason,
+      item: result,
+    });
+  } catch (err) {
+    // 兜底：引擎内部异常也不允许 500，回落 fixture 并标注降级
+    console.error('[match] engine error:', err);
+    return res.status(200).json({
+      source: 'fictional_seed',
+      engineVersion: ENGINE_VERSION,
+      degraded: true,
+      degradeReason: 'llm_unreachable',
+      item: loadFixture(job.id),
+    });
+  }
 });
 
 // 未知 /api/* 一律返回 404 JSON（锁定契约，不回退 HTML）

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Job, ParsedJobProfile } from '@/types';
 import { fetchParsedJob } from '@/lib/api';
+import { MatchAnalysis } from './MatchAnalysis';
 
 interface JobDrawerProps {
   job: Job;
@@ -89,6 +90,11 @@ export function JobDrawer({ job, onClose }: JobDrawerProps) {
                   </ul>
                 </section>
               )}
+
+              <section className="drawer-section">
+                <h3>匹配分析 · 混合评分引擎</h3>
+                <MatchAnalysis jobId={job.id} />
+              </section>
 
               <section className="drawer-section">
                 <h3>JD 原文</h3>

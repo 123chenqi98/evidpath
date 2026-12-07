@@ -1,0 +1,75 @@
+{
+  "id": "MATCH-JOB-003",
+  "jobId": "JOB-003",
+  "candidateId": "CAND-LIMING",
+  "engineVersion": "hybrid-engine/v1",
+  "dimensions": [
+    {
+      "dimension": "d1HardGate",
+      "weight": 0.2,
+      "layer": "rule",
+      "rationale": "纯规则：学历层次比较（40）+ 届别精确匹配（30）+ 偏好城市包含（30）。",
+      "deductions": [],
+      "score": 100,
+      "verdict": "满足",
+      "jdQuote": "观澜互娱 BI 分析工程师岗位面向 2027 届本科毕业生，服务于游戏业务的数据中台团队",
+      "candidateQuote": "学历：本科\n届别：2027 届\n偏好城市：杭州、上海、深圳"
+    },
+    {
+      "dimension": "d2Skill",
+      "weight": 0.2,
+      "layer": "rule",
+      "rationale": "规则词集交集：必备技能覆盖率 ×85% + 加分技能覆盖率 ×15%，满分 100。",
+      "deductions": [
+        "必备技能未覆盖：用户行为分析、指标口径治理"
+      ],
+      "score": 66,
+      "verdict": "部分满足",
+      "jdQuote": "观澜互娱 BI 分析工程师岗位面向 2027 届本科毕业生，服务于游戏业务的数据中台团队",
+      "candidateQuote": "技能清单：SQL、Python、pandas、Excel、FineBI、Tableau、数据可视化、A/B 测试、描述性统计、回归分析、LLM Prompt 工程、RAG 基础应用"
+    },
+    {
+      "dimension": "d3Experience",
+      "weight": 0.25,
+      "layer": "llm",
+      "rationale": "LLM 语义：FineBI 看板、指标口径与跨团队培训经历与 JD 职责双向对应，缺游戏行业领域知识。",
+      "score": 84,
+      "verdict": "满足",
+      "jdQuote": "你将负责玩家行为指标体系的搭建与维护，使用 Tableau 与自研 BI 平台产出留存、付费、活动效果等主题看板，并在业务侧推广看板使用、培训一线同学自助取数",
+      "candidateQuote": "负责连锁门店经营日报与促销活动复盘，用 SQL 重构取数口径并搭建 FineBI 经营看板，支撑运营周会决策。",
+      "deductions": [
+        "无游戏行业经验，DAU/ARPU 等行业指标口径需入职后补齐"
+      ]
+    },
+    {
+      "dimension": "d4Quantitative",
+      "weight": 0.2,
+      "layer": "hybrid",
+      "rationale": "规则启发式：基础分 40 + 指标数量（上限 30）+ 幅度型指标（上限 24）+ 业务动作词密度（上限 20），封顶 100。",
+      "score": 100,
+      "verdict": "满足",
+      "jdQuote": "岗位要求熟练掌握 SQL 窗口函数与复杂查询，理解游戏行业常见指标如 DAU、留存率、ARPU 的口径，具备良好的可视化审美与跨团队沟通能力",
+      "candidateQuote": "将人工 4 小时的日报取数压缩至 20 分钟，月报口径出错率从 9% 降至 1%",
+      "deductions": []
+    },
+    {
+      "dimension": "d5RiskFit",
+      "weight": 0.15,
+      "layer": "hybrid",
+      "rationale": "LLM 叙述：仅一条上线期加班线索，候选人有稳定交付记录，抗压证据充分但强度仍需核实。",
+      "score": 90,
+      "verdict": "满足",
+      "jdQuote": "我们提供双周一次的内部分享与一年期轮岗培养，但业务快速迭代、结果导向，大版本上线期间需要配合项目节奏加班，欢迎抗压能力强、愿意深耕 BI 方向的同学加入",
+      "candidateQuote": "将问卷清洗耗时从每场 3 小时降至 40 分钟，简报准时交付率 100%",
+      "deductions": [
+        "大版本上线期加班频率未量化，需向在职者核实"
+      ]
+    }
+  ],
+  "totalScore": 88,
+  "riskTags": [
+    "明示加班"
+  ],
+  "decision": "冲刺",
+  "summary": "候选人具备 BI 看板搭建、指标口径治理与业务培训的直接经验，技能覆盖完整且城市意愿包含深圳，匹配度高；主要待确认项是大版本上线期加班强度，且无游戏行业经验。"
+}
