@@ -1,0 +1,173 @@
+{
+  "id": "PLAN-JOB-005",
+  "jobId": "JOB-005",
+  "candidateId": "CAND-LIMING",
+  "engineVersion": "planning-engine/v1",
+  "steps": [
+    {
+      "stepKey": "s1HardGate",
+      "title": "第一步 · 硬门槛核对",
+      "items": [
+        {
+          "actionId": "s1HardGate-a1",
+          "priority": 1,
+          "actionType": "可表达项",
+          "suggestion": "可表达项：偏好城市不含岗位城市 成都。若你确实可以接受成都，在简历抬头「求职意向」中明示「接受城市：成都」；若不接受则不要投递，避免入职预期冲突。",
+          "basisDimension": "d1HardGate",
+          "sourceField": "deductions",
+          "sourceQuote": "偏好城市不含岗位城市 成都",
+          "scoreLoss": 6
+        }
+      ]
+    },
+    {
+      "stepKey": "s2SkillGap",
+      "title": "第二步 · 技能缺口补强",
+      "items": [
+        {
+          "actionId": "s2SkillGap-a1",
+          "priority": 1,
+          "actionType": "需补强项",
+          "suggestion": "「统计学」是 JD 必备技能但不在你的技能清单中：不要在简历中虚报该技能；投递前用真实的学习证据或可演示的小项目补强，或优先选择不强制要求该技能的岗位。",
+          "basisDimension": "d2Skill",
+          "sourceField": "deductions",
+          "sourceQuote": "必备技能未覆盖：统计学、基础统计、客户沟通",
+          "scoreLoss": 8.4
+        },
+        {
+          "actionId": "s2SkillGap-a2",
+          "priority": 2,
+          "actionType": "需补强项",
+          "suggestion": "「基础统计」是 JD 必备技能但不在你的技能清单中：不要在简历中虚报该技能；投递前用真实的学习证据或可演示的小项目补强，或优先选择不强制要求该技能的岗位。",
+          "basisDimension": "d2Skill",
+          "sourceField": "deductions",
+          "sourceQuote": "必备技能未覆盖：统计学、基础统计、客户沟通",
+          "scoreLoss": 8.4
+        },
+        {
+          "actionId": "s2SkillGap-a3",
+          "priority": 3,
+          "actionType": "需补强项",
+          "suggestion": "「客户沟通」是 JD 必备技能但不在你的技能清单中：不要在简历中虚报该技能；投递前用真实的学习证据或可演示的小项目补强，或优先选择不强制要求该技能的岗位。",
+          "basisDimension": "d2Skill",
+          "sourceField": "deductions",
+          "sourceQuote": "必备技能未覆盖：统计学、基础统计、客户沟通",
+          "scoreLoss": 8.4
+        },
+        {
+          "actionId": "s2SkillGap-a4",
+          "priority": 4,
+          "actionType": "可表达项",
+          "suggestion": "JD 要求「统计学」，你的技能清单未直接出现该词，但已有可佐证的近义能力「描述性统计、回归分析」：简历中如实呈现这些课程与项目事实来承接要求，不要直接把技能名改写成「统计学」。",
+          "basisDimension": "d2Skill",
+          "sourceField": "candidateQuote",
+          "sourceQuote": "技能清单：SQL、Python、pandas、Excel、FineBI、Tableau、数据可视化、A/B 测试、描述性统计、回归分析、LLM Prompt 工程、RAG 基础应用",
+          "scoreLoss": 8.4
+        },
+        {
+          "actionId": "s2SkillGap-a5",
+          "priority": 5,
+          "actionType": "可表达项",
+          "suggestion": "你已具备 JD 必备技能「Excel」：在简历技能区与经历描述中沿用 JD 原词「Excel」呈现，保证筛词系统与面试官都能直接命中。",
+          "basisDimension": "d2Skill",
+          "sourceField": "candidateQuote",
+          "sourceQuote": "技能清单：SQL、Python、pandas、Excel、FineBI、Tableau、数据可视化、A/B 测试、描述性统计、回归分析、LLM Prompt 工程、RAG 基础应用",
+          "scoreLoss": 8.4
+        },
+        {
+          "actionId": "s2SkillGap-a6",
+          "priority": 6,
+          "actionType": "可表达项",
+          "suggestion": "你已具备 JD 必备技能「SQL」：在简历技能区与经历描述中沿用 JD 原词「SQL」呈现，保证筛词系统与面试官都能直接命中。",
+          "basisDimension": "d2Skill",
+          "sourceField": "candidateQuote",
+          "sourceQuote": "技能清单：SQL、Python、pandas、Excel、FineBI、Tableau、数据可视化、A/B 测试、描述性统计、回归分析、LLM Prompt 工程、RAG 基础应用",
+          "scoreLoss": 8.4
+        },
+        {
+          "actionId": "s2SkillGap-a7",
+          "priority": 7,
+          "actionType": "可表达项",
+          "suggestion": "你已具备 JD 必备技能「FineBI」：在简历技能区与经历描述中沿用 JD 原词「FineBI」呈现，保证筛词系统与面试官都能直接命中。",
+          "basisDimension": "d2Skill",
+          "sourceField": "candidateQuote",
+          "sourceQuote": "技能清单：SQL、Python、pandas、Excel、FineBI、Tableau、数据可视化、A/B 测试、描述性统计、回归分析、LLM Prompt 工程、RAG 基础应用",
+          "scoreLoss": 8.4
+        }
+      ]
+    },
+    {
+      "stepKey": "s3ExperienceRewrite",
+      "title": "第三步 · 经历定向重写",
+      "items": [
+        {
+          "actionId": "s3ExperienceRewrite-a1",
+          "priority": 1,
+          "actionType": "可表达项",
+          "suggestion": "「杭州云帆零售科技（虚构）」职责靠拢：把该段首条要点改写为承接 JD 主职责的表述（见来源引用中的 JD 原文），突出你实际承担的环节，不扩大职责边界。",
+          "basisDimension": "d3Experience",
+          "sourceField": "jdQuote",
+          "sourceQuote": "考核通过后分配至交付中心，面向中小企业客户提供报表制作与数据整理服务",
+          "scoreLoss": 7
+        },
+        {
+          "actionId": "s3ExperienceRewrite-a3",
+          "priority": 2,
+          "actionType": "可表达项",
+          "suggestion": "「杭州云帆零售科技（虚构）」动作词对齐：以简历已有的「负责、搭建、重构」等动作词领写要点，与 JD 职责动词保持同一口径，避免换成你没做过的表述。",
+          "basisDimension": "d3Experience",
+          "sourceField": "candidateQuote",
+          "sourceQuote": "负责社团活动报名与满意度数据的回收、清洗与可视化，按月产出活动质量简报。",
+          "scoreLoss": 7
+        },
+        {
+          "actionId": "s3ExperienceRewrite-a4",
+          "priority": 3,
+          "actionType": "需补强项",
+          "suggestion": "岗位级缺口对冲：训练营内容（Excel/SQL 基础）对候选人偏浅，岗位成长天花板需当面确认 在各段经历与面试中如实说明经验边界，不用无关经历包装弥补。",
+          "basisDimension": "d3Experience",
+          "sourceField": "deductions",
+          "sourceQuote": "训练营内容（Excel/SQL 基础）对候选人偏浅，岗位成长天花板需当面确认",
+          "scoreLoss": 7
+        },
+        {
+          "actionId": "s3ExperienceRewrite-a2",
+          "priority": 4,
+          "actionType": "可表达项",
+          "suggestion": "「杭州云帆零售科技（虚构）」量化结果前置：把「将人工 4 小时的日报取数压缩至 20 分钟，月报口径出错率从 9% 降至 1%」提为该段重点要点，用幅度型数字承接 JD 的结果导向要求。",
+          "basisDimension": "d4Quantitative",
+          "sourceField": "candidateQuote",
+          "sourceQuote": "将人工 4 小时的日报取数压缩至 20 分钟，月报口径出错率从 9% 降至 1%",
+          "scoreLoss": 0
+        }
+      ]
+    },
+    {
+      "stepKey": "s4RiskFrontload",
+      "title": "第四步 · 风险前置应对",
+      "items": [
+        {
+          "actionId": "s4RiskFrontload-a1",
+          "priority": 1,
+          "actionType": "风险应对项",
+          "suggestion": "面试前置应对：针对「薪资区间未标注、计件奖金口径模糊，定岗结果与考核强绑定」，在反问环节主动要求量化口径（频率/比例/考核规则/薪资区间），把开放风险变成可核验问题后再决定是否接受。",
+          "basisDimension": "d5RiskFit",
+          "sourceField": "deductions",
+          "sourceQuote": "薪资区间未标注、计件奖金口径模糊，定岗结果与考核强绑定",
+          "scoreLoss": 4.5
+        },
+        {
+          "actionId": "s4RiskFrontload-a2",
+          "priority": 2,
+          "actionType": "可表达项",
+          "suggestion": "简历表达：用已有的稳定交付证据承接强度类风险——「将人工 4 小时的日报取数压缩至 20 分钟，月报口径出错率从 9% 降至 1%」，面试时作为抗压与准时交付的事实佐证，而不是空泛表态。",
+          "basisDimension": "d5RiskFit",
+          "sourceField": "candidateQuote",
+          "sourceQuote": "将人工 4 小时的日报取数压缩至 20 分钟，月报口径出错率从 9% 降至 1%",
+          "scoreLoss": 4.5
+        }
+      ]
+    }
+  ],
+  "degraded": true
+}

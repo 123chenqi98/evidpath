@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import type { Job, ParsedJobProfile } from '@/types';
 import { fetchParsedJob } from '@/lib/api';
 import { MatchAnalysis } from './MatchAnalysis';
+import { TargetedPlan } from './TargetedPlan';
+import { InterviewPrepPanel } from './InterviewPrepPanel';
 
 interface JobDrawerProps {
   job: Job;
@@ -94,6 +96,16 @@ export function JobDrawer({ job, onClose }: JobDrawerProps) {
               <section className="drawer-section">
                 <h3>匹配分析 · 混合评分引擎</h3>
                 <MatchAnalysis jobId={job.id} />
+              </section>
+
+              <section className="drawer-section">
+                <h3>定向简历方案 · 四步证据链驱动</h3>
+                <TargetedPlan jobId={job.id} />
+              </section>
+
+              <section className="drawer-section">
+                <h3>文字版面试题单 · 仅文字题与应答要点</h3>
+                <InterviewPrepPanel jobId={job.id} />
               </section>
 
               <section className="drawer-section">

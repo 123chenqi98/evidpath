@@ -1,0 +1,183 @@
+{
+  "id": "PLAN-JOB-004",
+  "jobId": "JOB-004",
+  "candidateId": "CAND-LIMING",
+  "engineVersion": "planning-engine/v1",
+  "steps": [
+    {
+      "stepKey": "s1HardGate",
+      "title": "第一步 · 硬门槛核对",
+      "items": [
+        {
+          "actionId": "s1HardGate-a1",
+          "priority": 1,
+          "actionType": "风险应对项",
+          "suggestion": "D1 硬门槛判定为「硬伤」，触发一票否决：学历 本科 低于岗位门槛 硕士；偏好城市不含岗位城市 北京。该风险无法通过简历表达消除，循岗不提供粉饰建议，建议放弃该岗位，或先向 HR 确认是否存在特批通道。",
+          "basisDimension": "d1HardGate",
+          "sourceField": "deductions",
+          "sourceQuote": "学历 本科 低于岗位门槛 硕士",
+          "scoreLoss": 14
+        },
+        {
+          "actionId": "s1HardGate-a2",
+          "priority": 2,
+          "actionType": "风险应对项",
+          "suggestion": "不可改变项：学历 本科 低于岗位门槛 硕士。学历门槛无法在简历层面弥补，不要包装在读年级或培训经历，建议转向学历达标的岗位。",
+          "basisDimension": "d1HardGate",
+          "sourceField": "deductions",
+          "sourceQuote": "学历 本科 低于岗位门槛 硕士",
+          "scoreLoss": 14
+        },
+        {
+          "actionId": "s1HardGate-a3",
+          "priority": 3,
+          "actionType": "可表达项",
+          "suggestion": "可表达项：偏好城市不含岗位城市 北京。若你确实可以接受北京，在简历抬头「求职意向」中明示「接受城市：北京」；若不接受则不要投递，避免入职预期冲突。",
+          "basisDimension": "d1HardGate",
+          "sourceField": "deductions",
+          "sourceQuote": "偏好城市不含岗位城市 北京",
+          "scoreLoss": 14
+        }
+      ]
+    },
+    {
+      "stepKey": "s2SkillGap",
+      "title": "第二步 · 技能缺口补强",
+      "items": [
+        {
+          "actionId": "s2SkillGap-a1",
+          "priority": 1,
+          "actionType": "需补强项",
+          "suggestion": "「数据仓库」是 JD 必备技能但不在你的技能清单中：不要在简历中虚报该技能；投递前用真实的学习证据或可演示的小项目补强，或优先选择不强制要求该技能的岗位。",
+          "basisDimension": "d2Skill",
+          "sourceField": "deductions",
+          "sourceQuote": "必备技能未覆盖：数据仓库、ETL、数据治理、Java、Scala、实时计算、Hadoop、Spark",
+          "scoreLoss": 15.2
+        },
+        {
+          "actionId": "s2SkillGap-a2",
+          "priority": 2,
+          "actionType": "需补强项",
+          "suggestion": "「ETL」是 JD 必备技能但不在你的技能清单中：不要在简历中虚报该技能；投递前用真实的学习证据或可演示的小项目补强，或优先选择不强制要求该技能的岗位。",
+          "basisDimension": "d2Skill",
+          "sourceField": "deductions",
+          "sourceQuote": "必备技能未覆盖：数据仓库、ETL、数据治理、Java、Scala、实时计算、Hadoop、Spark",
+          "scoreLoss": 15.2
+        },
+        {
+          "actionId": "s2SkillGap-a3",
+          "priority": 3,
+          "actionType": "需补强项",
+          "suggestion": "「数据治理」是 JD 必备技能但不在你的技能清单中：不要在简历中虚报该技能；投递前用真实的学习证据或可演示的小项目补强，或优先选择不强制要求该技能的岗位。",
+          "basisDimension": "d2Skill",
+          "sourceField": "deductions",
+          "sourceQuote": "必备技能未覆盖：数据仓库、ETL、数据治理、Java、Scala、实时计算、Hadoop、Spark",
+          "scoreLoss": 15.2
+        },
+        {
+          "actionId": "s2SkillGap-a4",
+          "priority": 4,
+          "actionType": "需补强项",
+          "suggestion": "「Java」是 JD 必备技能但不在你的技能清单中：不要在简历中虚报该技能；投递前用真实的学习证据或可演示的小项目补强，或优先选择不强制要求该技能的岗位。",
+          "basisDimension": "d2Skill",
+          "sourceField": "deductions",
+          "sourceQuote": "必备技能未覆盖：数据仓库、ETL、数据治理、Java、Scala、实时计算、Hadoop、Spark",
+          "scoreLoss": 15.2
+        },
+        {
+          "actionId": "s2SkillGap-a5",
+          "priority": 5,
+          "actionType": "需补强项",
+          "suggestion": "「Scala」是 JD 必备技能但不在你的技能清单中：不要在简历中虚报该技能；投递前用真实的学习证据或可演示的小项目补强，或优先选择不强制要求该技能的岗位。",
+          "basisDimension": "d2Skill",
+          "sourceField": "deductions",
+          "sourceQuote": "必备技能未覆盖：数据仓库、ETL、数据治理、Java、Scala、实时计算、Hadoop、Spark",
+          "scoreLoss": 15.2
+        },
+        {
+          "actionId": "s2SkillGap-a6",
+          "priority": 6,
+          "actionType": "需补强项",
+          "suggestion": "「实时计算」是 JD 必备技能但不在你的技能清单中：不要在简历中虚报该技能；投递前用真实的学习证据或可演示的小项目补强，或优先选择不强制要求该技能的岗位。",
+          "basisDimension": "d2Skill",
+          "sourceField": "deductions",
+          "sourceQuote": "必备技能未覆盖：数据仓库、ETL、数据治理、Java、Scala、实时计算、Hadoop、Spark",
+          "scoreLoss": 15.2
+        },
+        {
+          "actionId": "s2SkillGap-a7",
+          "priority": 7,
+          "actionType": "需补强项",
+          "suggestion": "「Hadoop」是 JD 必备技能但不在你的技能清单中：不要在简历中虚报该技能；投递前用真实的学习证据或可演示的小项目补强，或优先选择不强制要求该技能的岗位。",
+          "basisDimension": "d2Skill",
+          "sourceField": "deductions",
+          "sourceQuote": "必备技能未覆盖：数据仓库、ETL、数据治理、Java、Scala、实时计算、Hadoop、Spark",
+          "scoreLoss": 15.2
+        },
+        {
+          "actionId": "s2SkillGap-a8",
+          "priority": 8,
+          "actionType": "需补强项",
+          "suggestion": "「Spark」是 JD 必备技能但不在你的技能清单中：不要在简历中虚报该技能；投递前用真实的学习证据或可演示的小项目补强，或优先选择不强制要求该技能的岗位。",
+          "basisDimension": "d2Skill",
+          "sourceField": "deductions",
+          "sourceQuote": "必备技能未覆盖：数据仓库、ETL、数据治理、Java、Scala、实时计算、Hadoop、Spark",
+          "scoreLoss": 15.2
+        },
+        {
+          "actionId": "s2SkillGap-a9",
+          "priority": 9,
+          "actionType": "可表达项",
+          "suggestion": "你已具备 JD 必备技能「SQL」：在简历技能区与经历描述中沿用 JD 原词「SQL」呈现，保证筛词系统与面试官都能直接命中。",
+          "basisDimension": "d2Skill",
+          "sourceField": "candidateQuote",
+          "sourceQuote": "技能清单：SQL、Python、pandas、Excel、FineBI、Tableau、数据可视化、A/B 测试、描述性统计、回归分析、LLM Prompt 工程、RAG 基础应用",
+          "scoreLoss": 15.2
+        }
+      ]
+    },
+    {
+      "stepKey": "s3ExperienceRewrite",
+      "title": "第三步 · 经历定向重写",
+      "items": [
+        {
+          "actionId": "s3ExperienceRewrite-a1",
+          "priority": 1,
+          "actionType": "风险应对项",
+          "suggestion": "你的四段经历与该岗位职责词面重合度低（D3 判定「缺失」、评分 45）：无 Java/Scala 工程能力，无 Hadoop/Spark/数仓项目经验。不建议在简历中硬套关联，跨岗投递应先补齐对口项目证据。",
+          "basisDimension": "d3Experience",
+          "sourceField": "deductions",
+          "sourceQuote": "无 Java/Scala 工程能力，无 Hadoop/Spark/数仓项目经验",
+          "scoreLoss": 13.75
+        }
+      ]
+    },
+    {
+      "stepKey": "s4RiskFrontload",
+      "title": "第四步 · 风险前置应对",
+      "items": [
+        {
+          "actionId": "s4RiskFrontload-a1",
+          "priority": 1,
+          "actionType": "风险应对项",
+          "suggestion": "面试前置应对：针对「长期客户驻场与出差比例 JD 未量化，终面必须确认」，在反问环节主动要求量化口径（频率/比例/考核规则/薪资区间），把开放风险变成可核验问题后再决定是否接受。",
+          "basisDimension": "d5RiskFit",
+          "sourceField": "deductions",
+          "sourceQuote": "长期客户驻场与出差比例 JD 未量化，终面必须确认",
+          "scoreLoss": 4.5
+        },
+        {
+          "actionId": "s4RiskFrontload-a2",
+          "priority": 2,
+          "actionType": "可表达项",
+          "suggestion": "简历表达：用已有的稳定交付证据承接强度类风险——「累计处理 26 场活动、4200 余份问卷数据」，面试时作为抗压与准时交付的事实佐证，而不是空泛表态。",
+          "basisDimension": "d5RiskFit",
+          "sourceField": "candidateQuote",
+          "sourceQuote": "累计处理 26 场活动、4200 余份问卷数据",
+          "scoreLoss": 4.5
+        }
+      ]
+    }
+  ],
+  "degraded": true
+}

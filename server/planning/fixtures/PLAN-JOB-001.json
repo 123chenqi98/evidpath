@@ -1,0 +1,223 @@
+{
+  "id": "PLAN-JOB-001",
+  "jobId": "JOB-001",
+  "candidateId": "CAND-LIMING",
+  "engineVersion": "planning-engine/v1",
+  "steps": [
+    {
+      "stepKey": "s1HardGate",
+      "title": "第一步 · 硬门槛核对",
+      "items": [
+        {
+          "actionId": "s1HardGate-a1",
+          "priority": 1,
+          "actionType": "可表达项",
+          "suggestion": "硬门槛（学历/届别/城市）全部满足：简历抬头继续明示「本科 · 2027 届 · 意向城市杭州、上海、深圳」，与 JD 门槛保持同词，确保机筛与人工初筛直接命中。",
+          "basisDimension": "d1HardGate",
+          "sourceField": "candidateQuote",
+          "sourceQuote": "学历：本科\n届别：2027 届\n偏好城市：杭州、上海、深圳",
+          "scoreLoss": 0
+        }
+      ]
+    },
+    {
+      "stepKey": "s2SkillGap",
+      "title": "第二步 · 技能缺口补强",
+      "items": [
+        {
+          "actionId": "s2SkillGap-a1",
+          "priority": 1,
+          "actionType": "需补强项",
+          "suggestion": "「指标口径治理」是 JD 必备技能但不在你的技能清单中：不要在简历中虚报该技能；投递前用真实的学习证据或可演示的小项目补强，或优先选择不强制要求该技能的岗位。",
+          "basisDimension": "d2Skill",
+          "sourceField": "deductions",
+          "sourceQuote": "必备技能未覆盖：指标口径治理、统计学",
+          "scoreLoss": 4.2
+        },
+        {
+          "actionId": "s2SkillGap-a2",
+          "priority": 2,
+          "actionType": "需补强项",
+          "suggestion": "「统计学」是 JD 必备技能但不在你的技能清单中：不要在简历中虚报该技能；投递前用真实的学习证据或可演示的小项目补强，或优先选择不强制要求该技能的岗位。",
+          "basisDimension": "d2Skill",
+          "sourceField": "deductions",
+          "sourceQuote": "必备技能未覆盖：指标口径治理、统计学",
+          "scoreLoss": 4.2
+        },
+        {
+          "actionId": "s2SkillGap-a3",
+          "priority": 3,
+          "actionType": "可表达项",
+          "suggestion": "JD 要求「统计学」，你的技能清单未直接出现该词，但已有可佐证的近义能力「描述性统计、回归分析」：简历中如实呈现这些课程与项目事实来承接要求，不要直接把技能名改写成「统计学」。",
+          "basisDimension": "d2Skill",
+          "sourceField": "candidateQuote",
+          "sourceQuote": "技能清单：SQL、Python、pandas、Excel、FineBI、Tableau、数据可视化、A/B 测试、描述性统计、回归分析、LLM Prompt 工程、RAG 基础应用",
+          "scoreLoss": 4.2
+        },
+        {
+          "actionId": "s2SkillGap-a4",
+          "priority": 4,
+          "actionType": "可表达项",
+          "suggestion": "你已具备 JD 必备技能「FineBI」：在简历技能区与经历描述中沿用 JD 原词「FineBI」呈现，保证筛词系统与面试官都能直接命中。",
+          "basisDimension": "d2Skill",
+          "sourceField": "candidateQuote",
+          "sourceQuote": "技能清单：SQL、Python、pandas、Excel、FineBI、Tableau、数据可视化、A/B 测试、描述性统计、回归分析、LLM Prompt 工程、RAG 基础应用",
+          "scoreLoss": 4.2
+        },
+        {
+          "actionId": "s2SkillGap-a5",
+          "priority": 5,
+          "actionType": "可表达项",
+          "suggestion": "你已具备 JD 必备技能「SQL」：在简历技能区与经历描述中沿用 JD 原词「SQL」呈现，保证筛词系统与面试官都能直接命中。",
+          "basisDimension": "d2Skill",
+          "sourceField": "candidateQuote",
+          "sourceQuote": "技能清单：SQL、Python、pandas、Excel、FineBI、Tableau、数据可视化、A/B 测试、描述性统计、回归分析、LLM Prompt 工程、RAG 基础应用",
+          "scoreLoss": 4.2
+        },
+        {
+          "actionId": "s2SkillGap-a6",
+          "priority": 6,
+          "actionType": "可表达项",
+          "suggestion": "你已具备 JD 必备技能「Excel」：在简历技能区与经历描述中沿用 JD 原词「Excel」呈现，保证筛词系统与面试官都能直接命中。",
+          "basisDimension": "d2Skill",
+          "sourceField": "candidateQuote",
+          "sourceQuote": "技能清单：SQL、Python、pandas、Excel、FineBI、Tableau、数据可视化、A/B 测试、描述性统计、回归分析、LLM Prompt 工程、RAG 基础应用",
+          "scoreLoss": 4.2
+        },
+        {
+          "actionId": "s2SkillGap-a7",
+          "priority": 7,
+          "actionType": "可表达项",
+          "suggestion": "你已具备 JD 必备技能「Python」：在简历技能区与经历描述中沿用 JD 原词「Python」呈现，保证筛词系统与面试官都能直接命中。",
+          "basisDimension": "d2Skill",
+          "sourceField": "candidateQuote",
+          "sourceQuote": "技能清单：SQL、Python、pandas、Excel、FineBI、Tableau、数据可视化、A/B 测试、描述性统计、回归分析、LLM Prompt 工程、RAG 基础应用",
+          "scoreLoss": 4.2
+        },
+        {
+          "actionId": "s2SkillGap-a8",
+          "priority": 8,
+          "actionType": "可表达项",
+          "suggestion": "你已具备 JD 必备技能「pandas」：在简历技能区与经历描述中沿用 JD 原词「pandas」呈现，保证筛词系统与面试官都能直接命中。",
+          "basisDimension": "d2Skill",
+          "sourceField": "candidateQuote",
+          "sourceQuote": "技能清单：SQL、Python、pandas、Excel、FineBI、Tableau、数据可视化、A/B 测试、描述性统计、回归分析、LLM Prompt 工程、RAG 基础应用",
+          "scoreLoss": 4.2
+        },
+        {
+          "actionId": "s2SkillGap-a9",
+          "priority": 9,
+          "actionType": "可表达项",
+          "suggestion": "你已具备 JD 必备技能「A/B 测试」：在简历技能区与经历描述中沿用 JD 原词「A/B 测试」呈现，保证筛词系统与面试官都能直接命中。",
+          "basisDimension": "d2Skill",
+          "sourceField": "candidateQuote",
+          "sourceQuote": "技能清单：SQL、Python、pandas、Excel、FineBI、Tableau、数据可视化、A/B 测试、描述性统计、回归分析、LLM Prompt 工程、RAG 基础应用",
+          "scoreLoss": 4.2
+        }
+      ]
+    },
+    {
+      "stepKey": "s3ExperienceRewrite",
+      "title": "第三步 · 经历定向重写",
+      "items": [
+        {
+          "actionId": "s3ExperienceRewrite-a1",
+          "priority": 1,
+          "actionType": "可表达项",
+          "suggestion": "「杭州云帆零售科技（虚构）」职责靠拢：把该段首条要点改写为承接 JD 主职责的表述（见来源引用中的 JD 原文），突出你实际承担的环节，不扩大职责边界。",
+          "basisDimension": "d3Experience",
+          "sourceField": "jdQuote",
+          "sourceQuote": "主要工作包括：承接业务方取数需求并维护统一指标口径，搭建与迭代 FineBI 经营看板，针对促销活动完成事前测算、事中监控与事后复盘，用数据识别备货损耗与会员流失问题并提出可落地建议",
+          "scoreLoss": 3
+        },
+        {
+          "actionId": "s3ExperienceRewrite-a3",
+          "priority": 2,
+          "actionType": "可表达项",
+          "suggestion": "「杭州云帆零售科技（虚构）」动作词对齐：以简历已有的「负责、搭建、重构」等动作词领写要点，与 JD 职责动词保持同一口径，避免换成你没做过的表述。",
+          "basisDimension": "d3Experience",
+          "sourceField": "candidateQuote",
+          "sourceQuote": "负责连锁门店经营日报与促销活动复盘，用 SQL 重构取数口径并搭建 FineBI 经营看板，支撑运营周会决策。",
+          "scoreLoss": 3
+        },
+        {
+          "actionId": "s3ExperienceRewrite-a4",
+          "priority": 3,
+          "actionType": "需补强项",
+          "suggestion": "岗位级缺口对冲：会员流失专题仅在促销复盘中部分涉及，未独立负责过完整留存治理项目 在各段经历与面试中如实说明经验边界，不用无关经历包装弥补。",
+          "basisDimension": "d3Experience",
+          "sourceField": "deductions",
+          "sourceQuote": "会员流失专题仅在促销复盘中部分涉及，未独立负责过完整留存治理项目",
+          "scoreLoss": 3
+        },
+        {
+          "actionId": "s3ExperienceRewrite-a2",
+          "priority": 4,
+          "actionType": "可表达项",
+          "suggestion": "「杭州云帆零售科技（虚构）」量化结果前置：把「将人工 4 小时的日报取数压缩至 20 分钟，月报口径出错率从 9% 降至 1%」提为该段重点要点，用幅度型数字承接 JD 的结果导向要求。",
+          "basisDimension": "d4Quantitative",
+          "sourceField": "candidateQuote",
+          "sourceQuote": "将人工 4 小时的日报取数压缩至 20 分钟，月报口径出错率从 9% 降至 1%",
+          "scoreLoss": 0
+        },
+        {
+          "actionId": "s3ExperienceRewrite-a5",
+          "priority": 5,
+          "actionType": "可表达项",
+          "suggestion": "「学业预警数据分析项目（虚构课程项目）」职责靠拢：把该段首条要点改写为承接 JD 主职责的表述（见来源引用中的 JD 原文），突出你实际承担的环节，不扩大职责边界。",
+          "basisDimension": "d3Experience",
+          "sourceField": "jdQuote",
+          "sourceQuote": "主要工作包括：承接业务方取数需求并维护统一指标口径，搭建与迭代 FineBI 经营看板，针对促销活动完成事前测算、事中监控与事后复盘，用数据识别备货损耗与会员流失问题并提出可落地建议",
+          "scoreLoss": 3
+        },
+        {
+          "actionId": "s3ExperienceRewrite-a6",
+          "priority": 6,
+          "actionType": "可表达项",
+          "suggestion": "「学业预警数据分析项目（虚构课程项目）」量化结果前置：把「整合 6 个学期、约 1.8 万条脱敏记录」提为该段重点要点，用幅度型数字承接 JD 的结果导向要求。",
+          "basisDimension": "d3Experience",
+          "sourceField": "candidateQuote",
+          "sourceQuote": "负责连锁门店经营日报与促销活动复盘，用 SQL 重构取数口径并搭建 FineBI 经营看板，支撑运营周会决策。",
+          "scoreLoss": 3
+        },
+        {
+          "actionId": "s3ExperienceRewrite-a7",
+          "priority": 7,
+          "actionType": "可表达项",
+          "suggestion": "「学业预警数据分析项目（虚构课程项目）」动作词对齐：以简历已有的「构建、输出」等动作词领写要点，与 JD 职责动词保持同一口径，避免换成你没做过的表述。",
+          "basisDimension": "d3Experience",
+          "sourceField": "candidateQuote",
+          "sourceQuote": "负责连锁门店经营日报与促销活动复盘，用 SQL 重构取数口径并搭建 FineBI 经营看板，支撑运营周会决策。",
+          "scoreLoss": 3
+        }
+      ]
+    },
+    {
+      "stepKey": "s4RiskFrontload",
+      "title": "第四步 · 风险前置应对",
+      "items": [
+        {
+          "actionId": "s4RiskFrontload-a1",
+          "priority": 1,
+          "actionType": "风险应对项",
+          "suggestion": "面试前置应对：针对「偶发晚间值班的实际频率需向在职者确认」，在反问环节主动要求量化口径（频率/比例/考核规则/薪资区间），把开放风险变成可核验问题后再决定是否接受。",
+          "basisDimension": "d5RiskFit",
+          "sourceField": "deductions",
+          "sourceQuote": "偶发晚间值班的实际频率需向在职者确认",
+          "scoreLoss": 1.5
+        },
+        {
+          "actionId": "s4RiskFrontload-a2",
+          "priority": 2,
+          "actionType": "可表达项",
+          "suggestion": "简历表达：用已有的稳定交付证据承接强度类风险——「将问卷清洗耗时从每场 3 小时降至 40 分钟，简报准时交付率 100%」，面试时作为抗压与准时交付的事实佐证，而不是空泛表态。",
+          "basisDimension": "d5RiskFit",
+          "sourceField": "candidateQuote",
+          "sourceQuote": "将问卷清洗耗时从每场 3 小时降至 40 分钟，简报准时交付率 100%",
+          "scoreLoss": 1.5
+        }
+      ]
+    }
+  ],
+  "degraded": true
+}

@@ -1,5 +1,11 @@
 // S2 解析层接口封装：只对接本机同源 /api，无任何外部服务
-import type { MatchResponse, ParsedJobProfile, ParsedResume } from '@/types';
+import type {
+  InterviewResponse,
+  MatchResponse,
+  ParsedJobProfile,
+  ParsedResume,
+  PlanResponse,
+} from '@/types';
 
 async function readError(res: Response): Promise<never> {
   let message = `请求失败（${res.status}）`;
@@ -54,4 +60,26 @@ export async function fetchMatch(jobId: string, candidateId?: string): Promise<M
   });
   if (!res.ok) return readError(res);
   return (await res.json()) as MatchResponse;
+}
+
+/** S4 四步定向简历方案：证据链回溯 MatchResult，LLM 仅润色措辞，失败回落离线快照 */
+export async function fetchPlan(jobId: string, candidateId?: string): Promise<PlanResponse> {
+  const res = await fetch(`/api/plan/${encodeURIComponent(jobId)}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(candidateId ? { candidateId } : {}),
+  });
+  if (!res.ok) return readError(res);
+  return (await res.json()) as PlanResponse;
+}
+
+/** S4 文字版面试题单：仅文字题与应答要点，不含语音/ASR/TTS，失败回落离线快照 */
+export async function fetchInterview(jobId: string, candidateId?: string): Promise<InterviewResponse> {
+  const res = await fetch(`/api/interview/${encodeURIComponent(jobId)}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(candidateId ? { candidateId } : {}),
+  });
+  if (!res.ok) return readError(res);
+  return (await res.json()) as InterviewResponse;
 }

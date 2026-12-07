@@ -13,7 +13,8 @@
     "typecheck": "tsc -b --noEmit",
     "test": "vitest run",
     "gen:sample-pdf": "node scripts/generate-sample-pdf.js",
-    "gen:fixtures": "node scripts/generate-fixtures.js"
+    "gen:fixtures": "node scripts/generate-fixtures.js",
+    "gen:planning-fixtures": "node scripts/generate-planning-fixtures.js"
   },
   "dependencies": {
     "express": "^4.21.2",

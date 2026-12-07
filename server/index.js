@@ -10,6 +10,13 @@ import { parseResumeFromJson, parseResumeFromText } from './parsers/resumeParser
 import { extractTextFromPdf, PdfExtractError } from './parsers/pdfExtract.js';
 import { getMatch, loadFixture } from './scoring/llmClient.js';
 import { ENGINE_VERSION } from './scoring/scoringConstants.js';
+import {
+  getPlan,
+  getInterview,
+  loadPlanFixture,
+  loadInterviewFixture,
+} from './planning/planningLlmClient.js';
+import { PLAN_ENGINE_VERSION } from './planning/planningConstants.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = path.resolve(__dirname, '../dist');
@@ -144,6 +151,87 @@ app.post('/api/match/:jobId', async (req, res) => {
       degraded: true,
       degradeReason: 'llm_unreachable',
       item: loadFixture(job.id),
+    });
+  }
+});
+
+// S4 定向简历方案：规则层基于 MatchResult 证据链产出四步动作，LLM 仅润色措辞，异常回落 fixture
+app.post('/api/plan/:jobId', async (req, res) => {
+  const job = jobsSeed.find((item) => item.id === req.params.jobId);
+  if (!job) {
+    return res.status(404).json({ error: 'job_not_found', id: req.params.jobId });
+  }
+
+  const candidateId = req.body?.candidateId ?? candidateSeed.id;
+  if (candidateId !== candidateSeed.id) {
+    return res.status(404).json({ error: 'candidate_not_found', id: candidateId });
+  }
+
+  try {
+    const parsedJob = parseJobProfile(job);
+    const parsedResume = parseResumeFromJson(candidateSeed);
+    // 方案的每条动作都必须可回溯到匹配证据，先取 MatchResult 再构建方案
+    const match = await getMatch({ job, candidate: candidateSeed, parsedJob, parsedResume });
+    const { result, degraded, degradeReason } = await getPlan({
+      job,
+      candidate: candidateSeed,
+      parsedJob,
+      parsedResume,
+      matchResult: match.result,
+    });
+    return res.json({
+      source: 'fictional_seed',
+      engineVersion: result.engineVersion,
+      degraded,
+      degradeReason,
+      item: result,
+    });
+  } catch (err) {
+    console.error('[plan] engine error:', err);
+    return res.status(200).json({
+      source: 'fictional_seed',
+      engineVersion: PLAN_ENGINE_VERSION,
+      degraded: true,
+      degradeReason: 'llm_unreachable',
+      item: loadPlanFixture(job.id),
+    });
+  }
+});
+
+// S4 文字版面试题单：规则层基于 JD 与简历语料出题，明确不含语音/ASR/TTS，异常回落 fixture
+app.post('/api/interview/:jobId', async (req, res) => {
+  const job = jobsSeed.find((item) => item.id === req.params.jobId);
+  if (!job) {
+    return res.status(404).json({ error: 'job_not_found', id: req.params.jobId });
+  }
+
+  const candidateId = req.body?.candidateId ?? candidateSeed.id;
+  if (candidateId !== candidateSeed.id) {
+    return res.status(404).json({ error: 'candidate_not_found', id: candidateId });
+  }
+
+  try {
+    const parsedJob = parseJobProfile(job);
+    const { result, degraded, degradeReason } = await getInterview({
+      job,
+      candidate: candidateSeed,
+      parsedJob,
+    });
+    return res.json({
+      source: 'fictional_seed',
+      engineVersion: result.engineVersion,
+      degraded,
+      degradeReason,
+      item: result,
+    });
+  } catch (err) {
+    console.error('[interview] engine error:', err);
+    return res.status(200).json({
+      source: 'fictional_seed',
+      engineVersion: PLAN_ENGINE_VERSION,
+      degraded: true,
+      degradeReason: 'llm_unreachable',
+      item: loadInterviewFixture(job.id),
     });
   }
 });

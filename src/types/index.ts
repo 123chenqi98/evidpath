@@ -17,6 +17,22 @@ export type {
 } from './matchResults';
 export { MATCH_DIMENSION_LABEL, DIMENSION_WEIGHT, DIMENSION_META } from './matchResults';
 export type { MatchResponse } from './scoring';
+export type {
+  PlanActionType,
+  PlanSourceField,
+  PlanAction,
+  PlanStepKey,
+  PlanStep,
+  TargetedResumePlan,
+  PlanResponse,
+} from './plan';
+export type {
+  InterviewQuestionType,
+  InterviewQuestion,
+  InterviewQuestionGroup,
+  InterviewPrep,
+  InterviewResponse,
+} from './interview';
 export type { ApplicationStatus, Application } from './applications';
 export type {
   ParsedRiskClue,
