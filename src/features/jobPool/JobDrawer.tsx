@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Job, ParsedJobProfile } from '@/types';
 import { fetchParsedJob } from '@/lib/api';
+import { JoinApplicationButton } from '@/features/applications/JoinApplicationButton';
 import { MatchAnalysis } from './MatchAnalysis';
 import { TargetedPlan } from './TargetedPlan';
 import { InterviewPrepPanel } from './InterviewPrepPanel';
@@ -72,6 +73,11 @@ export function JobDrawer({ job, onClose }: JobDrawerProps) {
 
           {profile && (
             <>
+              <section className="drawer-section">
+                <h3>投递看板 · 本地状态机跟踪</h3>
+                <JoinApplicationButton jobId={job.id} />
+              </section>
+
               {profile.riskClues.length > 0 && (
                 <section className="drawer-section drawer-risk">
                   <h3>风险线索 · 置顶核验</h3>

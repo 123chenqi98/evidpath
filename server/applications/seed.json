@@ -1,0 +1,29 @@
+[
+  {
+    "id": "APP-0001",
+    "jobId": "JOB-001",
+    "candidateId": "CAND-LIMING",
+    "status": "面试中",
+    "appliedAt": "2026-11-12T09:30:00.000Z",
+    "updatedAt": "2026-12-02T14:20:00.000Z",
+    "note": "云帆零售数据分析校招：初试已通过，等待复试安排，重点复盘 FineBI 看板项目口径。"
+  },
+  {
+    "id": "APP-0002",
+    "jobId": "JOB-003",
+    "candidateId": "CAND-LIMING",
+    "status": "笔试",
+    "appliedAt": "2026-11-20T02:10:00.000Z",
+    "updatedAt": "2026-11-28T10:05:00.000Z",
+    "note": "观澜互娱 BI 分析工程师：笔试通知已收到，考前过一遍 SQL 窗口函数与 DAU 口径。"
+  },
+  {
+    "id": "APP-0003",
+    "jobId": "JOB-005",
+    "candidateId": "CAND-LIMING",
+    "status": "待投递",
+    "appliedAt": null,
+    "updatedAt": "2026-12-05T08:00:00.000Z",
+    "note": "锦城云智培训生项目：待核对训练营细则与计件奖金口径后再投递。"
+  }
+]

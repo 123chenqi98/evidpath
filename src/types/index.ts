@@ -35,6 +35,14 @@ export type {
 } from './interview';
 export type { ApplicationStatus, Application } from './applications';
 export type {
+  ApplicationJobRef,
+  ApplicationView,
+  ApplicationsListResponse,
+  ApplicationMutationResponse,
+  DemoResetResponse,
+  ApplicationErrorCode,
+} from './applicationsView';
+export type {
   ParsedRiskClue,
   ParsedHardGates,
   ParsedJobProfile,

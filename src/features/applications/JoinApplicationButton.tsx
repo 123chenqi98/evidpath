@@ -1,0 +1,88 @@
+import { useEffect, useState } from 'react';
+import type { ApplicationView } from '@/types';
+import { ApiError, createApplication, fetchApplications } from '@/lib/api';
+import { isTerminal } from './transitions';
+
+interface JoinApplicationButtonProps {
+  jobId: string;
+}
+
+type JoinState =
+  | { kind: 'loading' }
+  | { kind: 'absent' }
+  | { kind: 'active'; status: string }
+  | { kind: 'joined'; status: string }
+  | { kind: 'error'; message: string };
+
+/** 岗位抽屉内的投递入口：已存在非终态记录时置灰并提示当前态，不允许手工填 jobId */
+export function JoinApplicationButton({ jobId }: JoinApplicationButtonProps) {
+  const [state, setState] = useState<JoinState>({ kind: 'loading' });
+
+  useEffect(() => {
+    let cancelled = false;
+    setState({ kind: 'loading' });
+    fetchApplications()
+      .then((body) => {
+        if (cancelled) return;
+        const hit = body.items.find((item) => item.jobId === jobId && !isTerminal(item.status));
+        setState(hit ? { kind: 'active', status: hit.status } : { kind: 'absent' });
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setState({ kind: 'error', message: err instanceof Error ? err.message : '投递状态查询失败' });
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [jobId]);
+
+  async function handleJoin() {
+    setState({ kind: 'loading' });
+    try {
+      const body = await createApplication(jobId);
+      setState({ kind: 'joined', status: (body.item as ApplicationView).status });
+    } catch (err: unknown) {
+      if (err instanceof ApiError && err.code === 'duplicate_active_application') {
+        // 并发场景下被其它入口抢先创建：回查一次拿到真实当前态
+        const list = await fetchApplications();
+        const hit = list.items.find((item) => item.jobId === jobId && !isTerminal(item.status));
+        setState(hit ? { kind: 'active', status: hit.status } : { kind: 'error', message: err.message });
+      } else {
+        setState({ kind: 'error', message: err instanceof Error ? err.message : '加入投递看板失败' });
+      }
+    }
+  }
+
+  if (state.kind === 'active' || state.kind === 'joined') {
+    return (
+      <div className="join-app-box">
+        <button type="button" className="join-app-btn join-app-btn-disabled" disabled>
+          已在投递看板 · 当前态：{state.status}
+        </button>
+        <p className="join-app-hint">同一岗位存在非终态投递记录，流程结束（Offer/拒绝/关闭）后可再次新建。</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="join-app-box">
+      <button
+        type="button"
+        className="join-app-btn"
+        disabled={state.kind === 'loading'}
+        onClick={handleJoin}
+      >
+        {state.kind === 'loading' ? '正在核对投递状态…' : '加入投递看板'}
+      </button>
+      {state.kind === 'error' && (
+        <p className="join-app-hint join-app-hint-error" role="alert">
+          {state.message}
+        </p>
+      )}
+      {state.kind === 'absent' && (
+        <p className="join-app-hint">以「待投递」初始态新建记录，可在投递看板中推进流程。</p>
+      )}
+    </div>
+  );
+}

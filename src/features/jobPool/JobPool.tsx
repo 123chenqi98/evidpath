@@ -6,7 +6,11 @@ import { JobDrawer } from './JobDrawer';
 import { JobFilterBar } from './JobFilterBar';
 import { buildFilterOptions, EMPTY_FILTER, filterJobs, type JobFilterState } from './filters';
 
-export function JobPool() {
+interface JobPoolProps {
+  onGuestEnter: () => void;
+}
+
+export function JobPool({ onGuestEnter }: JobPoolProps) {
   const [filter, setFilter] = useState<JobFilterState>(EMPTY_FILTER);
   const [selectedJob, setSelectedJob] = useState<Job | null>(null);
   const options = useMemo(() => buildFilterOptions(jobs), []);
@@ -17,6 +21,17 @@ export function JobPool() {
       <div className="job-pool-head">
         <h2>岗位池</h2>
         <p>五维本地筛选：关键词 / 城市 / 学历 / 方向 / 校招类型</p>
+      </div>
+
+      {/* 游客模式零门槛入口：纯前端会话标记，不涉及任何鉴权 */}
+      <div className="guest-entry-bar">
+        <div className="guest-entry-copy">
+          <strong>游客模式 · 一键体验虚构候选人李明</strong>
+          <span>自动准备虚构演示投递数据，并引导至投递看板；全站数据均为虚构</span>
+        </div>
+        <button type="button" className="guest-entry-btn" onClick={onGuestEnter}>
+          游客模式 · 一键体验
+        </button>
       </div>
 
       <JobFilterBar

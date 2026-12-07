@@ -1,5 +1,9 @@
 // S2 解析层接口封装：只对接本机同源 /api，无任何外部服务
 import type {
+  ApplicationMutationResponse,
+  ApplicationStatus,
+  ApplicationsListResponse,
+  DemoResetResponse,
   InterviewResponse,
   MatchResponse,
   ParsedJobProfile,
@@ -82,4 +86,82 @@ export async function fetchInterview(jobId: string, candidateId?: string): Promi
   });
   if (!res.ok) return readError(res);
   return (await res.json()) as InterviewResponse;
+}
+
+/** S5 带错误码的异常：供界面区分 409 重复投递 / 非法流转等口径 */
+export class ApiError extends Error {
+  code: string;
+  constructor(code: string, message: string) {
+    super(message);
+    this.name = 'ApiError';
+    this.code = code;
+  }
+}
+
+/** 解析 {error:{code,message}} 信封，兼容旧接口的扁平 error 字段 */
+async function readEnvelopeError(res: Response): Promise<never> {
+  let message = `请求失败（${res.status}）`;
+  let code = `http_${res.status}`;
+  try {
+    const body = await res.json();
+    if (body?.error?.code) code = body.error.code;
+    if (body?.error?.message) message = body.error.message;
+    else if (body?.message) message = body.message;
+    else if (typeof body?.error === 'string') message = body.error;
+  } catch {
+    // 非 JSON 错误体保留默认文案与状态码
+  }
+  throw new ApiError(code, message);
+}
+
+/** S5 投递看板：全量记录（服务端按 updatedAt 倒序，含 job 联表对象） */
+export async function fetchApplications(): Promise<ApplicationsListResponse> {
+  const res = await fetch('/api/applications');
+  if (!res.ok) return readEnvelopeError(res);
+  return (await res.json()) as ApplicationsListResponse;
+}
+
+/** S5 新建投递：初始态固定「待投递」，重复非终态记录返回 409 duplicate_active_application */
+export async function createApplication(
+  jobId: string,
+  note?: string,
+): Promise<ApplicationMutationResponse> {
+  const res = await fetch('/api/applications', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(note ? { jobId, note } : { jobId }),
+  });
+  if (!res.ok) return readEnvelopeError(res);
+  return (await res.json()) as ApplicationMutationResponse;
+}
+
+/** S5 状态流转：过服务端状态机校验，非法目标返回 409 illegal_status_transition */
+export async function patchApplicationStatus(
+  id: string,
+  status: ApplicationStatus,
+  note?: string,
+): Promise<ApplicationMutationResponse> {
+  const res = await fetch(`/api/applications/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(note !== undefined ? { status, note } : { status }),
+  });
+  if (!res.ok) return readEnvelopeError(res);
+  return (await res.json()) as ApplicationMutationResponse;
+}
+
+/** S5 删除单条投递记录，不存在返回 404 application_not_found */
+export async function deleteApplicationRecord(id: string): Promise<ApplicationMutationResponse> {
+  const res = await fetch(`/api/applications/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+  if (!res.ok) return readEnvelopeError(res);
+  return (await res.json()) as ApplicationMutationResponse;
+}
+
+/** S5 一键重置：内存 store 无条件恢复 seed 种子态，幂等 */
+export async function resetDemoData(): Promise<DemoResetResponse> {
+  const res = await fetch('/api/demo/reset', { method: 'POST' });
+  if (!res.ok) return readEnvelopeError(res);
+  return (await res.json()) as DemoResetResponse;
 }

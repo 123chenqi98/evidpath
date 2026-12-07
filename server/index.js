@@ -17,6 +17,9 @@ import {
   loadInterviewFixture,
 } from './planning/planningLlmClient.js';
 import { PLAN_ENGINE_VERSION } from './planning/planningConstants.js';
+import { createApplicationStore, loadSeedRecords } from './applications/store.js';
+import { IllegalStatusTransitionError } from './applications/statusMachine.js';
+import { markMatchGenerated, getGeneratedDecision } from './applications/matchRegistry.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = path.resolve(__dirname, '../dist');
@@ -36,6 +39,46 @@ function readSeed(file) {
 }
 const jobsSeed = readSeed('jobs.json');
 const candidateSeed = readSeed('candidate.json');
+
+// S5 投递记录：服务端内存态，进程重启即回种子态，无任何持久化中间件
+const applicationStore = createApplicationStore({
+  jobs: jobsSeed,
+  candidateId: candidateSeed.id,
+  seedRecords: loadSeedRecords(),
+});
+
+// 只读联表拼装：岗位标题/城市放进 job 嵌套对象，不改 Application 本体；
+// decision 角标仅对本进程内已生成过 MatchResult 的岗位出现
+function assembleApplicationView(record) {
+  const job = jobsSeed.find((item) => item.id === record.jobId);
+  const jobRef = {
+    jobId: record.jobId,
+    title: job ? job.title : null,
+    city: job ? job.city : null,
+  };
+  const decision = getGeneratedDecision(record.jobId);
+  if (decision !== undefined) {
+    jobRef.decision = decision;
+  }
+  return { ...record, job: jobRef };
+}
+
+// 新接口统一错误信封 {error:{code,message}}，状态码按 code 映射
+function sendApplicationError(res, err) {
+  if (err instanceof IllegalStatusTransitionError) {
+    return res.status(409).json({ error: { code: err.code, message: err.message } });
+  }
+  const statusByCode = {
+    duplicate_active_application: 409,
+    unknown_job: 400,
+    unknown_status: 400,
+    invalid_request_body: 400,
+    application_not_found: 404,
+  };
+  const status = statusByCode[err?.code];
+  if (!status) throw err;
+  return res.status(status).json({ error: { code: err.code, message: err.message } });
+}
 
 // ---- API ----
 app.get('/api/health', (_req, res) => {
@@ -135,6 +178,8 @@ app.post('/api/match/:jobId', async (req, res) => {
       parsedJob,
       parsedResume,
     });
+    // S5 增量挂载：登记本进程已生成过匹配（仅内存），供看板 decision 角标判断，响应契约不变
+    markMatchGenerated(job.id, result.decision);
     return res.json({
       source: 'fictional_seed',
       engineVersion: result.engineVersion,
@@ -145,12 +190,14 @@ app.post('/api/match/:jobId', async (req, res) => {
   } catch (err) {
     // 兜底：引擎内部异常也不允许 500，回落 fixture 并标注降级
     console.error('[match] engine error:', err);
+    const fallback = loadFixture(job.id);
+    markMatchGenerated(job.id, fallback.decision);
     return res.status(200).json({
       source: 'fictional_seed',
       engineVersion: ENGINE_VERSION,
       degraded: true,
       degradeReason: 'llm_unreachable',
-      item: loadFixture(job.id),
+      item: fallback,
     });
   }
 });
@@ -234,6 +281,50 @@ app.post('/api/interview/:jobId', async (req, res) => {
       item: loadInterviewFixture(job.id),
     });
   }
+});
+
+// ---- S5 投递看板：内存态 CRUD + 状态机 + 演示重置 ----
+app.get('/api/applications', (_req, res) => {
+  const items = applicationStore.listApplications().map(assembleApplicationView);
+  res.json({ source: 'fictional_seed', count: items.length, items });
+});
+
+app.post('/api/applications', (req, res) => {
+  try {
+    const body = req.body ?? {};
+    const record = applicationStore.createApplication({ jobId: body.jobId, note: body.note });
+    return res.status(201).json({ source: 'fictional_seed', item: assembleApplicationView(record) });
+  } catch (err) {
+    return sendApplicationError(res, err);
+  }
+});
+
+app.patch('/api/applications/:id', (req, res) => {
+  try {
+    const body = req.body ?? {};
+    const record = applicationStore.patchApplication(req.params.id, {
+      status: body.status,
+      note: body.note,
+    });
+    return res.json({ source: 'fictional_seed', item: assembleApplicationView(record) });
+  } catch (err) {
+    return sendApplicationError(res, err);
+  }
+});
+
+app.delete('/api/applications/:id', (req, res) => {
+  try {
+    const removed = applicationStore.removeApplication(req.params.id);
+    return res.json({ source: 'fictional_seed', item: assembleApplicationView(removed) });
+  } catch (err) {
+    return sendApplicationError(res, err);
+  }
+});
+
+// 一键重置：无条件恢复 seed 种子态，幂等，连调两次 deep equal
+app.post('/api/demo/reset', (_req, res) => {
+  const result = applicationStore.reset();
+  res.json(result);
 });
 
 // 未知 /api/* 一律返回 404 JSON（锁定契约，不回退 HTML）
