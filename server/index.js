@@ -5,6 +5,9 @@ import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseJobProfile } from './parsers/jobParser.js';
+import { parseResumeFromJson, parseResumeFromText } from './parsers/resumeParser.js';
+import { extractTextFromPdf, PdfExtractError } from './parsers/pdfExtract.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = path.resolve(__dirname, '../dist');
@@ -13,6 +16,10 @@ const app = express();
 const PORT = Number(process.env.PORT) || 3001;
 
 app.disable('x-powered-by');
+
+// 简历解析双入口：application/json 走档案规则，application/pdf 走本地 pdfjs 提取
+app.use(express.json({ limit: '2mb' }));
+app.use(express.raw({ type: 'application/pdf', limit: '5mb' }));
 
 // 只读 JSON 种子：启动时一次性加载，运行期不写不换
 function readSeed(file) {
@@ -43,8 +50,59 @@ app.get('/api/jobs/:id', (req, res) => {
   res.json({ source: 'fictional_seed', item: hit });
 });
 
+app.get('/api/jobs/:id/parsed', (req, res) => {
+  const hit = jobsSeed.find((job) => job.id === req.params.id);
+  if (!hit) {
+    return res.status(404).json({ error: 'job_not_found', id: req.params.id });
+  }
+  res.json({
+    source: 'fictional_seed',
+    parser: 'deterministic',
+    item: parseJobProfile(hit),
+  });
+});
+
 app.get('/api/candidate', (_req, res) => {
   res.json({ source: 'fictional_seed', item: candidateSeed });
+});
+
+// 简历解析：JSON 档案入口与 PDF 本地上传入口共用同一套结构化规则
+app.post('/api/resume/parse', async (req, res) => {
+  const contentType = req.headers['content-type'] || '';
+
+  if (contentType.includes('application/json')) {
+    const body = req.body ?? {};
+    const candidate = body.candidate ?? candidateSeed;
+    return res.json({
+      source: 'fictional_seed',
+      entry: 'json',
+      item: parseResumeFromJson(candidate),
+    });
+  }
+
+  if (contentType.includes('application/pdf')) {
+    if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+      return res.status(400).json({ error: 'resume_pdf_empty_body' });
+    }
+    try {
+      const text = await extractTextFromPdf(req.body);
+      return res.json({
+        source: 'pdf_upload',
+        entry: 'pdf',
+        item: parseResumeFromText(text),
+      });
+    } catch (err) {
+      if (err instanceof PdfExtractError) {
+        return res.status(422).json({ error: err.code, message: err.message });
+      }
+      throw err;
+    }
+  }
+
+  return res.status(415).json({
+    error: 'unsupported_content_type',
+    supported: ['application/json', 'application/pdf'],
+  });
 });
 
 // 未知 /api/* 一律返回 404 JSON（锁定契约，不回退 HTML）

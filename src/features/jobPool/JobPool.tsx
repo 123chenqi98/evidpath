@@ -1,11 +1,14 @@
 import { useMemo, useState } from 'react';
 import { jobs } from '@/data/seed';
+import type { Job } from '@/types';
 import { JobCard } from './JobCard';
+import { JobDrawer } from './JobDrawer';
 import { JobFilterBar } from './JobFilterBar';
 import { buildFilterOptions, EMPTY_FILTER, filterJobs, type JobFilterState } from './filters';
 
 export function JobPool() {
   const [filter, setFilter] = useState<JobFilterState>(EMPTY_FILTER);
+  const [selectedJob, setSelectedJob] = useState<Job | null>(null);
   const options = useMemo(() => buildFilterOptions(jobs), []);
   const visibleJobs = useMemo(() => filterJobs(jobs, filter), [filter]);
 
@@ -28,7 +31,9 @@ export function JobPool() {
       {/* min-height 占位：结果为空时容器高度不塌陷，避免页面滚动跳动 */}
       <div className="job-list" role="list">
         {visibleJobs.length > 0 ? (
-          visibleJobs.map((job) => <JobCard key={job.id} job={job} />)
+          visibleJobs.map((job) => (
+            <JobCard key={job.id} job={job} onSelect={setSelectedJob} />
+          ))
         ) : (
           <div className="job-empty" role="status">
             <p className="job-empty-title">没有符合当前筛选条件的岗位</p>
@@ -39,6 +44,11 @@ export function JobPool() {
           </div>
         )}
       </div>
+
+      {/* 就地展开的详情抽屉：fixed 覆盖层，不改变页面布局与滚动条，杜绝跳动 */}
+      {selectedJob && (
+        <JobDrawer job={selectedJob} onClose={() => setSelectedJob(null)} />
+      )}
     </section>
   );
 }

@@ -2,11 +2,29 @@ import type { Job } from '@/types';
 
 interface JobCardProps {
   job: Job;
+  onSelect?: (job: Job) => void;
 }
 
-export function JobCard({ job }: JobCardProps) {
+export function JobCard({ job, onSelect }: JobCardProps) {
+  const clickable = typeof onSelect === 'function';
   return (
-    <article className="job-card">
+    <article
+      className={clickable ? 'job-card job-card-clickable' : 'job-card'}
+      role={clickable ? 'button' : undefined}
+      tabIndex={clickable ? 0 : undefined}
+      aria-label={clickable ? `查看 ${job.title} 解析详情` : undefined}
+      onClick={clickable ? () => onSelect(job) : undefined}
+      onKeyDown={
+        clickable
+          ? (event) => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                onSelect(job);
+              }
+            }
+          : undefined
+      }
+    >
       <div className="job-card-head">
         <div>
           <h3 className="job-title">{job.title}</h3>
@@ -32,6 +50,8 @@ export function JobCard({ job }: JobCardProps) {
           </span>
         ))}
       </div>
+
+      {clickable && <p className="job-card-cta">点击查看 JD 解析详情</p>}
     </article>
   );
 }

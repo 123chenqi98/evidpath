@@ -17,3 +17,11 @@ export type {
 } from './matchResults';
 export { MATCH_DIMENSION_LABEL } from './matchResults';
 export type { ApplicationStatus, Application } from './applications';
+export type {
+  ParsedRiskClue,
+  ParsedHardGates,
+  ParsedJobProfile,
+  ParsedResumeBasic,
+  ParsedExperience,
+  ParsedResume,
+} from './parsed';

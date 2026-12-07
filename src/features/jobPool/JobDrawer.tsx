@@ -1,0 +1,160 @@
+import { useEffect, useState } from 'react';
+import type { Job, ParsedJobProfile } from '@/types';
+import { fetchParsedJob } from '@/lib/api';
+
+interface JobDrawerProps {
+  job: Job;
+  onClose: () => void;
+}
+
+export function JobDrawer({ job, onClose }: JobDrawerProps) {
+  const [profile, setProfile] = useState<ParsedJobProfile | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+    setProfile(null);
+    fetchParsedJob(job.id)
+      .then((data) => {
+        if (!cancelled) setProfile(data);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) setError(err instanceof Error ? err.message : '解析失败');
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [job.id]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
+
+  return (
+    <div className="drawer-backdrop" onClick={onClose}>
+      <aside
+        className="drawer-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-label={`${job.title} 解析详情`}
+        onClick={(event) => event.stopPropagation()}
+      >
+        <header className="drawer-head">
+          <div>
+            <h2 className="drawer-title">{job.title}</h2>
+            <p className="drawer-subtitle">{job.company}</p>
+          </div>
+          <button type="button" className="drawer-close" onClick={onClose} aria-label="关闭详情">
+            ×
+          </button>
+        </header>
+
+        <div className="drawer-body">
+          {loading && <div className="drawer-status">正在用本地规则解析 JD 原文…</div>}
+          {error && (
+            <div className="drawer-status drawer-status-error" role="alert">
+              {error}
+            </div>
+          )}
+
+          {profile && (
+            <>
+              {profile.riskClues.length > 0 && (
+                <section className="drawer-section drawer-risk">
+                  <h3>风险线索 · 置顶核验</h3>
+                  <div className="risk-tag-row">
+                    {profile.riskClues.map((clue) => (
+                      <span key={clue.keyword} className="risk-tag">
+                        {clue.label}
+                      </span>
+                    ))}
+                  </div>
+                  <ul className="risk-evidence-list">
+                    {profile.riskClues.map((clue) => (
+                      <li key={clue.keyword} className="risk-evidence-item">
+                        <span className="risk-evidence-label">{clue.label}</span>
+                        <span className="risk-evidence-quote">「{clue.evidence}」</span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+
+              <section className="drawer-section">
+                <h3>JD 原文</h3>
+                <p className="jd-raw-text">{job.jdRawText}</p>
+              </section>
+
+              <section className="drawer-section">
+                <h3>结构化解析 · {profile.parserVersion}</h3>
+
+                <div className="gate-row">
+                  <span className="gate-chip">
+                    学历门槛<b>{profile.hardGates.education ?? '未提及'}</b>
+                  </span>
+                  <span className="gate-chip">
+                    毕业届别<b>{profile.hardGates.cohort ?? '未提及'}</b>
+                  </span>
+                  <span className="gate-chip">
+                    工作城市<b>{profile.hardGates.city ?? '未提及'}</b>
+                  </span>
+                </div>
+
+                <div className="parsed-grid">
+                  <div>
+                    <h4 className="parsed-subhead">职责要点</h4>
+                    <ul className="parsed-list">
+                      {profile.responsibilityPoints.map((point) => (
+                        <li key={point}>{point}</li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div>
+                    <h4 className="parsed-subhead">要求要点</h4>
+                    <ul className="parsed-list">
+                      {profile.requirementPoints.map((point) => (
+                        <li key={point}>{point}</li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+
+                <h4 className="parsed-subhead">必备技能词集</h4>
+                <div className="job-skill-row">
+                  {profile.requiredSkills.map((skill) => (
+                    <span key={skill} className="skill-tag">
+                      {skill}
+                    </span>
+                  ))}
+                </div>
+
+                {profile.preferredSkills.length > 0 && (
+                  <>
+                    <h4 className="parsed-subhead">加分技能词集</h4>
+                    <div className="job-skill-row">
+                      {profile.preferredSkills.map((skill) => (
+                        <span key={skill} className="skill-tag skill-tag-preferred">
+                          {skill}
+                        </span>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </section>
+            </>
+          )}
+        </div>
+      </aside>
+    </div>
+  );
+}

@@ -341,3 +341,382 @@ body {
 .job-empty .filter-reset {
   margin-top: 4px;
 }
+
+/* ---- S2 一级模块 Tab：分段控件，与筛选卡片视觉分层 ---- */
+.app-tabs {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  background: var(--color-primary-soft);
+  border-radius: var(--radius-pill);
+  margin-bottom: calc(var(--space) * 2.5);
+}
+
+.app-tab {
+  height: 34px;
+  padding: 0 22px;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-primary-strong);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.app-tab-active {
+  background: var(--color-primary);
+  color: #fff;
+}
+
+.app-tab:focus-visible {
+  outline: 2px solid var(--color-primary-strong);
+  outline-offset: 1px;
+}
+
+/* 面板定高：Tab 切换时页面高度稳定，杜绝滚动跳动 */
+.tab-panel {
+  min-height: 640px;
+}
+
+/* ---- 可点击岗位卡片 ---- */
+.job-card-clickable {
+  cursor: pointer;
+}
+
+.job-card-clickable:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+.job-card-cta {
+  margin: 0;
+  font-size: 12px;
+  color: var(--color-primary);
+}
+
+/* ---- S2 详情抽屉：fixed 覆盖层，不改动 body 滚动条，背景布局零位移 ---- */
+.drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgba(11, 31, 35, 0.45);
+  display: flex;
+  justify-content: flex-end;
+}
+
+.drawer-panel {
+  width: min(600px, 94vw);
+  height: 100%;
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  box-shadow: -8px 0 24px rgba(16, 42, 46, 0.12);
+}
+
+.drawer-head {
+  flex: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 18px 22px;
+  border-bottom: 1px solid var(--line);
+}
+
+.drawer-title {
+  margin: 0;
+  font-size: 17px;
+  color: var(--text-strong);
+}
+
+.drawer-subtitle {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.drawer-close {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text-base);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.drawer-close:focus-visible {
+  outline: 2px solid var(--color-primary-soft);
+  outline-offset: 1px;
+}
+
+.drawer-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 18px 22px 28px;
+}
+
+.drawer-status {
+  padding: 28px 16px;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.drawer-status-error {
+  color: var(--color-danger);
+  background: rgba(190, 18, 60, 0.08);
+  border: 1px solid rgba(190, 18, 60, 0.25);
+  border-radius: var(--radius-card);
+}
+
+.drawer-section {
+  margin-bottom: calc(var(--space) * 3);
+}
+
+.drawer-section h3 {
+  margin: 0 0 12px;
+  font-size: 14px;
+  color: var(--text-strong);
+}
+
+/* 风险线索置顶区 */
+.drawer-risk {
+  background: rgba(190, 18, 60, 0.06);
+  border: 1px solid rgba(190, 18, 60, 0.22);
+  border-radius: var(--radius-card);
+  padding: 14px 16px;
+}
+
+.risk-tag-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.risk-tag {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  background: rgba(190, 18, 60, 0.1);
+  color: var(--color-danger);
+}
+
+.risk-evidence-list {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.risk-evidence-item {
+  font-size: 12px;
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.risk-evidence-label {
+  flex: none;
+  font-weight: 600;
+  color: var(--color-danger);
+}
+
+.risk-evidence-quote {
+  color: var(--text-base);
+}
+
+/* JD 原文 */
+.jd-raw-text {
+  margin: 0;
+  padding: 14px;
+  background: var(--canvas);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  font-size: 13px;
+  line-height: 1.8;
+  color: var(--text-base);
+}
+
+/* 硬门槛/基本信息芯片 */
+.gate-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.gate-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.gate-chip b {
+  color: var(--text-strong);
+  font-weight: 600;
+}
+
+.parsed-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 14px;
+}
+
+.parsed-subhead {
+  margin: 12px 0 8px;
+  font-size: 13px;
+  color: var(--text-strong);
+}
+
+.parsed-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--text-base);
+}
+
+.skill-tag-preferred {
+  background: var(--color-primary-soft);
+  border-color: transparent;
+  color: var(--color-primary);
+}
+
+.skill-tag-action {
+  background: var(--surface);
+  border-color: var(--color-primary);
+  color: var(--color-primary-strong);
+}
+
+/* ---- S2 简历解析 ---- */
+.resume-action-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  padding: calc(var(--space) * 2);
+  margin-bottom: calc(var(--space) * 2.5);
+}
+
+.resume-upload-btn {
+  height: 36px;
+  padding: 0 16px;
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--color-primary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.resume-upload-btn:hover {
+  background: var(--color-primary-soft);
+}
+
+.resume-upload-btn:focus-visible {
+  outline: 2px solid var(--color-primary-soft);
+  outline-offset: 1px;
+}
+
+.resume-file-input {
+  display: none;
+}
+
+.resume-source-label {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* 结果区定高：上传与解析过程中页面不跳动 */
+.resume-result {
+  min-height: 480px;
+}
+
+.exp-list {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--space) * 2);
+}
+
+.exp-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  padding: 16px 18px;
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.exp-name {
+  margin: 0;
+  font-size: 15px;
+  color: var(--text-strong);
+}
+
+.exp-field-label {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.metric-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.metric-item {
+  font-size: 12.5px;
+  color: var(--text-base);
+  padding-left: 14px;
+  position: relative;
+}
+
+.metric-item::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 9px;
+  width: 5px;
+  height: 5px;
+  border-radius: var(--radius-pill);
+  background: var(--color-primary);
+}
+
+/* 量化指标数字高亮：仅用主色软底 + 深主色文字，不新增配色 */
+.metric-hl {
+  background: var(--color-primary-soft);
+  color: var(--color-primary-strong);
+  border-radius: var(--radius-tag);
+  padding: 0 4px;
+  font-weight: 600;
+}
