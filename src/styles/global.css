@@ -1,45 +1,52 @@
 /*
- * 循岗 EvidPath · Design Token（任务 5 决策门已确认：方案 A 靛蓝分析台）
- * 高信息密度专业分析仪表盘：浅色画布、靛蓝主色、等宽数字、宽屏撑满。
- * 视觉全新识别体系，不沿用任何旧项目样式。
+ * 循岗 EvidPath · Design Token（任务 5 决策门已确认：方案 B 石灰 + 溯源青）
+ * 高信息密度专业分析仪表盘：石灰画布、溯源青主色、等宽数字、宽屏撑满。
+ * 字体走系统字体栈（零外部请求、离线可用）；视觉全新识别体系，不沿用任何旧项目样式。
  */
 :root {
-  /* 字体 */
-  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
-    'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  /* 字体：系统字体栈 */
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI',
+    'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', system-ui, sans-serif;
 
-  /* 品牌主色 */
-  --brand-primary: #2f54eb;
-  --brand-primary-hover: #1d39c4;
-  --brand-primary-soft: #eef2ff;
-  --brand-accent: #0ea5e9;
+  /* 品牌主色 · 溯源青（青语义对应核验 / 通过 / 证据链） */
+  --color-primary: #0f766e;
+  --color-primary-strong: #0b5c55;
+  --color-primary-soft: #e6f4f3;
+  --color-accent: #14b8a6;
+  --color-header-bg: #0b1f23;
 
   /* 语义色 */
-  --success: #16a34a;
-  --warning: #d97706;
-  --danger: #dc2626;
+  --color-success: #15803d;
+  --color-warning: #b45309;
+  --color-danger: #be123c;
 
-  /* 五维评分图表预留色 */
-  --chart-1: #2f54eb;
-  --chart-2: #06b6d4;
-  --chart-3: #16a34a;
-  --chart-4: #d97706;
-  --chart-5: #7c3aed;
+  /* 五维评分图表预留色（青绿色系，S3 评分引擎启用） */
+  --chart-1: #0f766e;
+  --chart-2: #14b8a6;
+  --chart-3: #15803d;
+  --chart-4: #b45309;
+  --chart-5: #0891b2;
 
   /* 文本与中性色 */
-  --text-strong: #0f172a;
-  --text-base: #334155;
-  --text-muted: #64748b;
-  --line: #e2e8f0;
-  --line-strong: #cbd5e1;
+  --text-strong: #102a2e;
+  --text-base: #3f565a;
+  --text-muted: #7c9094;
+  --line: #dde6e6;
+  --line-strong: #c3d2d2;
   --surface: #ffffff;
-  --canvas: #f8fafc;
+  --canvas: #f6f8f8;
+  /* 深色页眉上的文字 */
+  --text-on-dark: #f2f7f7;
+  --text-on-dark-muted: #9fb8b8;
 
   /* 形态 */
-  --radius-card: 10px;
+  --radius-card: 12px;
   --radius-control: 8px;
+  --radius-tag: 6px;
+  --radius-pill: 999px;
   --space: 8px;
   --content-max-width: 1600px;
+  --shadow-card: 0 1px 2px rgba(16, 42, 46, 0.06);
 }
 
 * {
@@ -69,10 +76,10 @@ body {
   flex-direction: column;
 }
 
-/* ---- 页眉 ---- */
+/* ---- 页眉：深色底 + 溯源青印章 ---- */
 .app-header {
-  background: var(--surface);
-  border-bottom: 1px solid var(--line);
+  background: var(--color-header-bg);
+  border-bottom: 1px solid var(--color-header-bg);
   padding: calc(var(--space) * 2) calc(var(--space) * 4);
 }
 
@@ -90,7 +97,7 @@ body {
   width: 44px;
   height: 44px;
   border-radius: var(--radius-card);
-  background: linear-gradient(135deg, var(--brand-primary), var(--brand-accent));
+  background: linear-gradient(135deg, var(--color-primary), var(--color-accent));
   color: #fff;
   display: flex;
   align-items: center;
@@ -103,14 +110,14 @@ body {
 .brand-text h1 {
   margin: 0;
   font-size: 20px;
-  color: var(--text-strong);
+  color: var(--text-on-dark);
   letter-spacing: 0.01em;
 }
 
 .tagline {
   margin: 2px 0 0;
   font-size: 13px;
-  color: var(--text-muted);
+  color: var(--text-on-dark-muted);
 }
 
 .app-main {
@@ -175,8 +182,8 @@ body {
 /* 聚焦只换主色轮廓，盒尺寸保持不变，杜绝页面位移 */
 .filter-input:focus,
 .filter-select:focus {
-  border-color: var(--brand-primary);
-  outline: 2px solid var(--brand-primary-soft);
+  border-color: var(--color-primary);
+  outline: 2px solid var(--color-primary-soft);
   outline-offset: 0;
 }
 
@@ -193,18 +200,18 @@ body {
 .filter-reset {
   cursor: pointer;
   flex: none;
-  background: var(--brand-primary);
-  border-color: var(--brand-primary);
+  background: var(--color-primary);
+  border-color: var(--color-primary);
   color: #fff;
   font-weight: 600;
 }
 
 .filter-reset:hover {
-  background: var(--brand-primary-hover);
+  background: var(--color-primary-strong);
 }
 
 .filter-reset:focus-visible {
-  outline: 2px solid var(--brand-primary-soft);
+  outline: 2px solid var(--color-primary-soft);
   outline-offset: 1px;
 }
 
@@ -215,7 +222,7 @@ body {
 }
 
 .filter-result-count strong {
-  color: var(--brand-primary);
+  color: var(--color-primary);
 }
 
 /* ---- 岗位卡片网格：min-height 固定占位，筛选切换不跳动 ---- */
@@ -236,12 +243,13 @@ body {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  box-shadow: var(--shadow-card);
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .job-card:hover {
-  border-color: var(--brand-primary);
-  box-shadow: 0 6px 18px rgba(47, 84, 235, 0.08);
+  border-color: var(--color-primary);
+  box-shadow: 0 6px 18px rgba(15, 118, 110, 0.1);
 }
 
 .job-card-head {
@@ -268,9 +276,9 @@ body {
   font-size: 12px;
   font-weight: 600;
   padding: 3px 10px;
-  border-radius: 999px;
-  background: var(--brand-primary-soft);
-  color: var(--brand-primary);
+  border-radius: var(--radius-pill);
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
 }
 
 .job-meta {
@@ -282,7 +290,7 @@ body {
 }
 
 .job-direction {
-  color: var(--brand-primary);
+  color: var(--color-primary);
   font-weight: 600;
 }
 
@@ -296,7 +304,7 @@ body {
 .skill-tag {
   font-size: 12px;
   padding: 3px 10px;
-  border-radius: 6px;
+  border-radius: var(--radius-tag);
   background: var(--canvas);
   border: 1px solid var(--line);
   color: var(--text-base);
