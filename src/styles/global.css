@@ -1762,6 +1762,15 @@ body {
 }
 
 @media (max-width: 640px) {
+  /* 极窄视口防御：单列与全宽输入杜绝横向溢出（300px 轨道下限、260px 输入框在 ≤363px 视口会撑破内容区） */
+  .job-list {
+    grid-template-columns: 1fr;
+  }
+
+  .filter-keyword {
+    width: 100%;
+  }
+
   .drawer-body {
     padding: 14px 14px 24px;
   }
