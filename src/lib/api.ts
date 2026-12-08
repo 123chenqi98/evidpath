@@ -10,6 +10,7 @@ import type {
   DashboardOverviewResponse,
   DemoResetResponse,
   InterviewResponse,
+  JobsListResponse,
   MatchResponse,
   ParsedJobProfile,
   ParsedResume,
@@ -117,6 +118,13 @@ async function readEnvelopeError(res: Response): Promise<never> {
     // 非 JSON 错误体保留默认文案与状态码
   }
   throw new ApiError(code, message);
+}
+
+/** S11 岗位列表：供循岗助手「找岗位」意图拉全量后在前端按关键词过滤，列表信封 {source,count,items} */
+export async function fetchJobs(): Promise<JobsListResponse> {
+  const res = await fetch('/api/jobs');
+  if (!res.ok) return readEnvelopeError(res);
+  return (await res.json()) as JobsListResponse;
 }
 
 /** S5 投递看板：全量记录（服务端按 updatedAt 倒序，含 job 联表对象） */

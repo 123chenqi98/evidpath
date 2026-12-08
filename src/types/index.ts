@@ -94,3 +94,17 @@ export type {
   DashboardOverview,
   DashboardOverviewResponse,
 } from './dashboard';
+export type {
+  AssistantIntent,
+  AssistantRouteReason,
+  RouteEntities,
+  IntentRoute,
+  JobsListResponse,
+  AssistantNavTarget,
+  AssistantCardKind,
+  AssistantJobBrief,
+  AssistantCard,
+  AssistantMessageKind,
+  AssistantMessage,
+  AssistantChatState,
+} from './assistant';

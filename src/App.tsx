@@ -7,6 +7,14 @@ import { fetchApplications, resetDemoData } from './lib/api';
 import type { ClusterLaunchSignal } from './features/cluster/ClusterWorkbench';
 import { Sidebar } from './components/layout/Sidebar';
 import { useOnboardingSnapshot } from './features/onboarding/onboardingStore';
+import { AssistantFab } from './features/assistant/AssistantFab';
+import { AssistantPanel } from './features/assistant/AssistantPanel';
+import {
+  dismissAssistantHint,
+  markAssistantFirstOpenDone,
+  readAssistantPrefs,
+  shouldShowHint,
+} from './features/assistant/assistantPrefs';
 import type { TabKey } from './app/navConfig';
 
 // S7 决策集群工作台按需懒加载，不增加首屏包体
@@ -32,6 +40,27 @@ function App() {
   const [boardScrollSignal, setBoardScrollSignal] = useState<number | undefined>(undefined);
   // 岗位抽屉「启动决策集群」信号：带 jobId 切到集群 Tab
   const [clusterSignal, setClusterSignal] = useState<ClusterLaunchSignal | null>(null);
+  // S11 循岗助手浮层：开合状态由外壳持有，助手本身不持有任何视图状态
+  const [assistantOpen, setAssistantOpen] = useState(false);
+  const [assistantHintVisible, setAssistantHintVisible] = useState(() =>
+    shouldShowHint(readAssistantPrefs()),
+  );
+
+  function handleAssistantNavigate(tabKey: TabKey) {
+    // 深链统一走既有 setTab 信号模式，不另起状态体系；跳转后收起飞层露出目标视图
+    setTab(tabKey);
+    setAssistantOpen(false);
+  }
+
+  function handleAssistantFirstSend() {
+    markAssistantFirstOpenDone();
+    setAssistantHintVisible(false);
+  }
+
+  function handleDismissAssistantHint() {
+    dismissAssistantHint();
+    setAssistantHintVisible(false);
+  }
 
   async function handleGuestEnter() {
     enterGuestMode();
@@ -123,6 +152,20 @@ function App() {
       </main>
 
       <footer className="app-footer">本产品演示数据均为虚构</footer>
+
+      {/* S11 循岗助手：fixed 浮层不占文档流，六个视图下均可开合，跳转经 handleAssistantNavigate 透传 */}
+      <AssistantFab
+        open={assistantOpen}
+        hintVisible={assistantHintVisible}
+        onToggle={() => setAssistantOpen((value) => !value)}
+        onDismissHint={handleDismissAssistantHint}
+      />
+      <AssistantPanel
+        open={assistantOpen}
+        onClose={() => setAssistantOpen(false)}
+        onNavigate={handleAssistantNavigate}
+        onFirstSend={handleAssistantFirstSend}
+      />
     </div>
   );
 }
