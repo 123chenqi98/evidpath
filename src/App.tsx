@@ -16,7 +16,12 @@ const CompareDesk = lazy(() =>
   import('./features/compare/compareDesk').then((module) => ({ default: module.CompareDesk })),
 );
 
-type TabKey = 'jobs' | 'resume' | 'applications' | 'cluster' | 'compare';
+// S9 求职全景仪表盘按需懒加载，不增加首屏包体
+const Dashboard = lazy(() =>
+  import('./features/dashboard/Dashboard').then((module) => ({ default: module.Dashboard })),
+);
+
+type TabKey = 'jobs' | 'resume' | 'applications' | 'cluster' | 'compare' | 'dashboard';
 
 const TABS: { key: TabKey; label: string }[] = [
   { key: 'jobs', label: '岗位池' },
@@ -24,6 +29,7 @@ const TABS: { key: TabKey; label: string }[] = [
   { key: 'applications', label: '投递看板' },
   { key: 'cluster', label: '决策集群' },
   { key: 'compare', label: '对比决策' },
+  { key: 'dashboard', label: '全景仪表盘' },
 ];
 
 function App() {
@@ -118,6 +124,15 @@ function App() {
               }
             >
               <CompareDesk />
+            </Suspense>
+          )}
+          {tab === 'dashboard' && (
+            <Suspense
+              fallback={
+                <div className="cluster-panel-placeholder drawer-status">正在载入全景仪表盘…</div>
+              }
+            >
+              <Dashboard />
             </Suspense>
           )}
         </div>

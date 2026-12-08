@@ -31,6 +31,8 @@ import { CLUSTER_ENGINE_VERSION } from './orchestrator/clusterConstants.js';
 import { buildComparison, validateSelection } from './compare/compareEngine.js';
 import { renderComparisonCsv } from './compare/compareCsv.js';
 import { COMPARE_ENGINE_VERSION } from './compare/compareConstants.js';
+import { buildOverview } from './dashboard/dashboardEngine.js';
+import { DASHBOARD_ENGINE_VERSION } from './dashboard/dashboardConstants.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = path.resolve(__dirname, '../dist');
@@ -466,6 +468,42 @@ app.get('/api/cluster/:jobId/battle-pack.md', async (req, res) => {
   res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
   res.setHeader('Content-Disposition', `attachment; filename="battle-pack-${job.id}.md"`);
   res.send(markdown);
+});
+
+// ---- S9 求职全景仪表盘：只读聚合 applications store 与 getMatch 产物，不新增 LLM 调用、不做任何写操作 ----
+app.get('/api/dashboard/overview', async (_req, res) => {
+  const applications = applicationStore.listApplications();
+  /** @type {Record<string, object>} 路由层预取 MatchResult 后注入引擎，引擎自身不发请求 */
+  const matchResults = {};
+  const degradedJobIds = [];
+  const degradeReasons = new Set();
+  const parsedResume = parseResumeFromJson(candidateSeed);
+
+  for (const job of jobsSeed) {
+    try {
+      const parsedJob = parseJobProfile(job);
+      const match = await getMatch({ job, candidate: candidateSeed, parsedJob, parsedResume });
+      matchResults[job.id] = match.result;
+      if (match.degraded) {
+        degradedJobIds.push(job.id);
+        if (match.degradeReason) degradeReasons.add(match.degradeReason);
+      }
+    } catch (err) {
+      // 单岗异常收敛为缺失占位：不写入 matchResults，引擎对该岗走空态，整体不 500
+      console.error('[dashboard] match failed:', job.id, err);
+      degradedJobIds.push(job.id);
+      degradeReasons.add('dashboard_match_failed');
+    }
+  }
+
+  const overview = buildOverview({ applications, jobs: jobsSeed, matchResults, degradedJobIds });
+  return res.json({
+    source: 'fictional_seed',
+    engineVersion: DASHBOARD_ENGINE_VERSION,
+    degraded: overview.overallDegraded,
+    degradeReason: [...degradeReasons][0] ?? null,
+    item: overview,
+  });
 });
 
 // 未知 /api/* 一律返回 404 JSON（锁定契约，不回退 HTML）

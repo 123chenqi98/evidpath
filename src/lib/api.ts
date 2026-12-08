@@ -7,6 +7,7 @@ import type {
   ClusterBlueprintResponse,
   ClusterStageResponse,
   ComparisonResponse,
+  DashboardOverviewResponse,
   DemoResetResponse,
   InterviewResponse,
   MatchResponse,
@@ -233,4 +234,13 @@ export async function exportComparisonCsv(jobIds: string[]): Promise<string> {
   });
   if (!res.ok) return readEnvelopeError(res);
   return res.text();
+}
+
+// ---- S9 求职全景仪表盘：只读聚合投递看板与评分引擎产物，不新增模型调用、不做任何写操作 ----
+
+/** 拉取全景仪表盘总览：漏斗/分数分布/能力缺口/待办四块只读视图，降级标识原样透传 */
+export async function fetchDashboardOverview(): Promise<DashboardOverviewResponse> {
+  const res = await fetch('/api/dashboard/overview');
+  if (!res.ok) return readEnvelopeError(res);
+  return (await res.json()) as DashboardOverviewResponse;
 }

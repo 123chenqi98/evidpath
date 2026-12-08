@@ -79,3 +79,18 @@ export type {
   Comparison,
   ComparisonResponse,
 } from './compare';
+export type {
+  DashboardFunnelStage,
+  DashboardConversion,
+  DashboardFunnel,
+  DashboardScoreBucketKey,
+  DashboardJobScore,
+  DashboardBucketCount,
+  DashboardDecisionCount,
+  DashboardScoreDistribution,
+  DashboardGapEvidence,
+  DashboardCapabilityGap,
+  DashboardTodo,
+  DashboardOverview,
+  DashboardOverviewResponse,
+} from './dashboard';

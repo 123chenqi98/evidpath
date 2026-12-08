@@ -2885,3 +2885,293 @@ body {
     word-break: break-word;
   }
 }
+
+/* ---- S9 求职全景仪表盘：只读统计卡 + 表格，纯既有 token，不引入任何图形图表与新色值 ---- */
+.dashboard {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  /* 异步加载与证据展开只在容器内部改变高度，关闭滚动锚定，页面 scrollY 位移为 0 */
+  overflow-anchor: none;
+  min-height: 560px;
+}
+
+.dashboard-head h2 {
+  margin: 0 0 6px;
+  font-size: 18px;
+  color: var(--text-strong);
+}
+
+.dashboard-head p {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text-muted);
+  line-height: 1.7;
+}
+
+.dashboard-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  overflow-anchor: none;
+}
+
+/* 面板：与对比表/推荐卡同一卡片语言，min-height 占位保证加载与展开时盒高不塌陷 */
+.dashboard-panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  padding: 16px;
+  min-width: 0;
+  min-height: 200px;
+  overflow-anchor: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.dashboard-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dashboard-panel-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-strong);
+}
+
+.dashboard-panel-source {
+  margin: 4px 0 0;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  line-height: 1.6;
+}
+
+/* 统计卡：画布色底 + 描边，等宽数字，与岗位卡同圆角语言 */
+.dashboard-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.dashboard-stat-card {
+  background: var(--canvas);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  padding: 14px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.dashboard-stat-num {
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--color-primary);
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.dashboard-stat-label {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+/* 表格容器：只允许容器内部横向滚动，绝不撑破页面 */
+.dashboard-table-wrap {
+  overflow-x: auto;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+}
+
+/* 覆盖 compare-table 的 720px 下限：仪表盘窄表较多，560px 已保证列不挤压，超宽由容器接管滚动 */
+.dashboard-table {
+  min-width: 560px;
+}
+
+.dashboard-th-bucket {
+  min-width: 84px;
+}
+
+.dashboard-sub-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  min-width: 0;
+}
+
+.dashboard-empty {
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-tag);
+  padding: 24px 12px;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+/* 岗位/记录 token：等宽、弱化、允许断词 */
+.dashboard-cell-token {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.dashboard-cell-jobs,
+.dashboard-cell-next {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  white-space: normal;
+}
+
+.dashboard-job-tag {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-primary-strong);
+  background: var(--color-primary-soft);
+  border-radius: var(--radius-tag);
+  padding: 1px 7px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 待办合法下一步：只读静态标签，与可点击按钮明确分层（无 hover/无 pointer） */
+.dashboard-next-tag {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-primary-strong);
+  background: var(--color-primary-soft);
+  border: 1px solid rgba(15, 118, 110, 0.2);
+  border-radius: var(--radius-pill);
+  padding: 2px 10px;
+}
+
+.dashboard-todo-title {
+  display: block;
+  font-size: 12.5px;
+  color: var(--text-strong);
+  font-weight: 600;
+}
+
+.dashboard-cell-note {
+  white-space: normal;
+  font-size: 12px;
+  color: var(--text-base);
+  min-width: 160px;
+  overflow-wrap: anywhere;
+}
+
+/* 证据展开开关：安静的描边小按钮，不复用父级实心主按钮样式 */
+.dashboard-evidence-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--color-primary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 10px;
+  cursor: pointer;
+}
+
+.dashboard-evidence-toggle:hover {
+  background: var(--color-primary-soft);
+}
+
+.dashboard-evidence-toggle:focus-visible {
+  outline: 2px solid var(--color-primary-soft);
+  outline-offset: 1px;
+}
+
+.dashboard-gap-evidence {
+  margin-top: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.dashboard-evidence-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.dashboard-quote {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.dashboard-footnote {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.dashboard-error-block {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+}
+
+.dashboard-retry-btn {
+  align-self: center;
+}
+
+/* ---- S9 全景仪表盘窄屏收口：置于文件末尾，同特异性下媒体规则才能覆盖基础规则 ---- */
+@media (max-width: 640px) {
+  .dashboard-stat-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .dashboard-stat-card {
+    padding: 10px 6px;
+  }
+
+  .dashboard-stat-num {
+    font-size: 22px;
+  }
+
+  .dashboard-sub-grid,
+  .dashboard-evidence-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .dashboard-panel {
+    padding: 14px;
+  }
+
+  /* 宽表只允许容器内部横向滚动，页面本身保持零横向溢出 */
+  .dashboard-table-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .dashboard,
+  .dashboard-body,
+  .dashboard-panel,
+  .dashboard-cell-note,
+  .dashboard-quote,
+  .dashboard-todo-title {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+}
+
