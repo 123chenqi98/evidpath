@@ -3097,6 +3097,19 @@ body {
   outline-offset: 1px;
 }
 
+/* 缺口列表：纵向堆叠，表格与证据块之间固定间距，min-width:0 防 flex 溢出 */
+.dashboard-gap-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* 行悬停只提亮数据单元格，行标题 th 维持画布色，仅背景变化不引发布局位移 */
+.dashboard-gap-row:hover td {
+  background: var(--color-primary-soft);
+}
+
 .dashboard-gap-evidence {
   margin-top: 4px;
   display: flex;
