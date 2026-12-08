@@ -2680,6 +2680,11 @@ body {
   min-width: 150px;
 }
 
+/* 角标「指标」列：收窄行标签列，与岗位列（min-width:150px）区分层级 */
+.compare-table-index {
+  min-width: 96px;
+}
+
 .compare-table-job {
   display: block;
   font-size: 13px;
