@@ -6,7 +6,12 @@ import { ScoreDistributionPanel } from './ScoreDistributionPanel';
 import { CapabilityGapPanel } from './CapabilityGapPanel';
 import { TodoPanel } from './TodoPanel';
 
-export function Dashboard() {
+interface DashboardProps {
+  /** S10：待办空状态 CTA 跳转投递看板，可选，不传不影响既有只读逻辑 */
+  onGoApplications?: () => void;
+}
+
+export function Dashboard({ onGoApplications }: DashboardProps) {
   const [overview, setOverview] = useState<DashboardOverview | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -64,7 +69,7 @@ export function Dashboard() {
           <FunnelPanel funnel={overview.funnel} />
           <ScoreDistributionPanel distribution={overview.scoreDistribution} />
           <CapabilityGapPanel gaps={overview.capabilityGaps} />
-          <TodoPanel todos={overview.todos} />
+          <TodoPanel todos={overview.todos} onGoApplications={onGoApplications} />
         </div>
       )}
     </section>

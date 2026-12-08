@@ -6,6 +6,7 @@ import {
   type MatchResponse,
 } from '@/types';
 import { fetchMatch } from '@/lib/api';
+import { markOnboardingStep } from '@/features/onboarding/onboardingStore';
 
 interface MatchAnalysisProps {
   jobId: string;
@@ -28,7 +29,10 @@ export function MatchAnalysis({ jobId }: MatchAnalysisProps) {
     setLoading(true);
     setError(null);
     try {
-      setData(await fetchMatch(jobId));
+      const match = await fetchMatch(jobId);
+      setData(match);
+      // S10 引导埋点 s2：评分证据加载成功即打勾，不改变匹配数据流
+      markOnboardingStep('s2_evidence');
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : '匹配分析失败');
     } finally {

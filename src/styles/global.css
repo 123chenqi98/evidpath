@@ -3188,3 +3188,548 @@ body {
   }
 }
 
+/* =====================================================================
+   S10 侧边分组导航 + 交互式新手引导（纯追加，仅复用 :root 既有 token）
+   纪律：聚焦只换 outline/底色、盒尺寸恒定；coachmark fixed 不占文档流；
+   侧边栏内部滚动隔离，清单展开/收起不改变页面 scrollY。
+   ===================================================================== */
+
+/* ---- 外壳行：[侧边导航 | 内容面板] ---- */
+.app-shell-row {
+  display: flex;
+  align-items: flex-start;
+  gap: calc(var(--space) * 3);
+  min-width: 0;
+}
+
+/* 内容列允许收缩，杜绝 flex 子项 min-width:auto 撑出横向溢出；min-height:640px 仍由 .tab-panel 基础规则锁定 */
+.app-shell-row .tab-panel {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* ---- 桌面侧边栏：224px 白底 + 右侧 1px 分割线，全高 sticky ---- */
+.app-sidebar {
+  flex: 0 0 224px;
+  width: 224px;
+  align-self: flex-start;
+  position: sticky;
+  top: calc(var(--space) * 3);
+  max-height: calc(100vh - var(--space) * 6);
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border-right: 1px solid var(--line);
+  overflow: hidden;
+}
+
+.sidebar-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: calc(var(--space) * 2) 0;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+.sidebar-scroll::-webkit-scrollbar {
+  width: 4px;
+}
+
+.sidebar-scroll::-webkit-scrollbar-thumb {
+  background: var(--line-strong);
+  border-radius: var(--radius-pill);
+}
+
+.sidebar-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.sidebar-group + .sidebar-group {
+  margin-top: calc(var(--space) * 2);
+}
+
+.sidebar-group-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px calc(var(--space) * 2);
+}
+
+.sidebar-group-order {
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.sidebar-group-label {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+.sidebar-sub-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 6px;
+}
+
+.sidebar-sub-slot {
+  position: relative;
+}
+
+/* 子项按钮：独立于胶囊 Tab 的导航语言（无 999 圆角，左侧 2px 指示条 + 主色软底） */
+.sidebar-sub {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  text-align: left;
+  padding: 8px calc(var(--space) * 2);
+  border: none;
+  /* 预留指示条槽位，激活态只换颜色，盒尺寸恒定 */
+  border-left: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-base);
+  font: inherit;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.sidebar-sub:hover {
+  background: var(--canvas);
+}
+
+.sidebar-sub-active {
+  background: var(--color-primary-soft);
+  border-left-color: var(--color-primary);
+}
+
+.sidebar-sub-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.sidebar-sub-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--text-strong);
+}
+
+.sidebar-sub-active .sidebar-sub-label {
+  color: var(--color-primary-strong);
+}
+
+.sidebar-sub-duty {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.sidebar-sub-check {
+  color: var(--color-primary);
+  font-weight: 700;
+}
+
+/* coachmark 锚定高亮：内缩 outline 不改变盒尺寸 */
+.sidebar-sub-coached {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
+}
+
+.sidebar-sub:focus-visible {
+  outline: 2px solid var(--color-primary-strong);
+  outline-offset: -2px;
+}
+
+/* ---- coachmark 浮层：fixed 脱离侧栏 overflow 裁剪，不占文档流 ---- */
+.sidebar-coachmark {
+  z-index: 20;
+  width: 264px;
+  max-width: calc(100vw - 24px);
+  padding: 10px 12px;
+  background: var(--surface);
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+.sidebar-coachmark-title {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-primary-strong);
+}
+
+.sidebar-coachmark-text {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-base);
+}
+
+.sidebar-coachmark-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+
+.sidebar-coachmark-close {
+  padding: 4px 10px;
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--color-primary-strong);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sidebar-coachmark-close:focus-visible {
+  outline: 2px solid var(--color-primary-strong);
+  outline-offset: 1px;
+}
+
+/* ---- 侧边栏底部：新手使命清单（内部消化高度，不影响页面布局） ---- */
+.sidebar-onboarding-slot {
+  flex: none;
+  padding: calc(var(--space) * 1.5);
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.onboarding-card {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.onboarding-card-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 0;
+  background: var(--color-primary-soft);
+  color: var(--color-primary-strong);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.onboarding-card-head:focus-visible {
+  outline: 2px solid var(--color-primary-strong);
+  outline-offset: -2px;
+}
+
+.onboarding-card-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.onboarding-caret {
+  display: inline-block;
+  transition: transform 0.15s ease;
+}
+
+.onboarding-caret-open {
+  transform: rotate(180deg);
+}
+
+.onboarding-card-body {
+  padding: 8px 10px 10px;
+}
+
+.onboarding-step-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.onboarding-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+
+.onboarding-step-current {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+
+.onboarding-step-mark {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-pill);
+  background: var(--canvas);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.onboarding-step-current .onboarding-step-mark,
+.onboarding-step-done .onboarding-step-mark {
+  background: var(--color-primary);
+  color: #fff;
+}
+
+.onboarding-step-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.onboarding-step-go {
+  padding: 0;
+  border: none;
+  background: transparent;
+  text-align: left;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-strong);
+  cursor: pointer;
+}
+
+.onboarding-step-go:focus-visible {
+  outline: 2px solid var(--color-primary-strong);
+  outline-offset: 1px;
+}
+
+.onboarding-step-done .onboarding-step-go {
+  color: var(--text-muted);
+}
+
+.onboarding-step-status {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.onboarding-step-current .onboarding-step-status {
+  color: var(--color-primary-strong);
+}
+
+.onboarding-complete {
+  padding: 8px 10px;
+  border-radius: var(--radius-control);
+  background: var(--color-primary-soft);
+  color: var(--color-primary-strong);
+  font-size: 12px;
+  line-height: 1.5;
+  font-weight: 600;
+}
+
+.onboarding-card-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.onboarding-replay-btn {
+  flex: 1 1 auto;
+  padding: 6px 8px;
+  border: none;
+  border-radius: var(--radius-control);
+  background: var(--color-primary);
+  color: #fff;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.onboarding-replay-btn:hover {
+  background: var(--color-primary-strong);
+}
+
+.onboarding-reset-btn {
+  flex: none;
+  padding: 6px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.onboarding-replay-btn:focus-visible,
+.onboarding-reset-btn:focus-visible {
+  outline: 2px solid var(--color-primary-strong);
+  outline-offset: 1px;
+}
+
+/* 空状态 CTA：按钮复用 .filter-reset 主按钮样式，与岗位池空状态保持同一语言 */
+.dashboard-empty-text {
+  margin: 0;
+}
+
+.dashboard-empty-cta {
+  margin-top: 10px;
+}
+
+/* ---- S10 窄屏降级（960px）：侧边栏切换为顶部横向可滚动两级芯片条，不做汉堡菜单 ---- */
+@media (max-width: 960px) {
+  .app-shell-row {
+    flex-direction: column;
+    /* 列方向交叉轴为横向：stretch 让面板锁定容器宽度，防止宽固有内容（仪表盘网格）撑出页面横向溢出 */
+    align-items: stretch;
+    gap: calc(var(--space) * 2);
+  }
+
+  .app-shell-row .tab-panel {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .app-sidebar {
+    position: static;
+    flex: none;
+    width: 100%;
+    max-height: none;
+    border-right: none;
+    border-bottom: 1px solid var(--line);
+    overflow: visible;
+  }
+
+  .sidebar-scroll {
+    flex: none;
+    min-width: 0;
+    display: flex;
+    gap: 10px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 8px 0;
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-strong) transparent;
+  }
+
+  .sidebar-scroll::-webkit-scrollbar {
+    width: 0;
+    height: 4px;
+  }
+
+  .sidebar-group {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    padding: 4px 6px;
+    background: var(--canvas);
+    border-radius: var(--radius-control);
+  }
+
+  .sidebar-group + .sidebar-group {
+    margin-top: 0;
+  }
+
+  .sidebar-group-head {
+    flex: none;
+    padding: 0;
+  }
+
+  .sidebar-sub-list {
+    flex-direction: row;
+    gap: 4px;
+    margin-top: 0;
+  }
+
+  .sidebar-sub-slot {
+    flex: none;
+  }
+
+  .sidebar-sub {
+    width: auto;
+    padding: 6px 10px;
+    border-left: none;
+    border-bottom: 2px solid transparent;
+    border-radius: var(--radius-control);
+    background: var(--surface);
+    white-space: nowrap;
+  }
+
+  .sidebar-sub:hover {
+    background: var(--color-primary-soft);
+  }
+
+  .sidebar-sub-active {
+    border-left-color: transparent;
+    border-bottom-color: var(--color-primary);
+  }
+
+  /* 芯片级只保留功能名，职责副标题在桌面侧栏呈现，保证横向密度 */
+  .sidebar-sub-duty {
+    display: none;
+  }
+
+  .sidebar-coachmark {
+    width: 280px;
+  }
+
+  .sidebar-onboarding-slot {
+    border-top: none;
+    padding: 8px 0 0;
+  }
+}
+
+/* ---- S10 极窄屏（640px）：芯片全宽可读，横向滚动锁在容器内部，页面零横向溢出 ---- */
+@media (max-width: 640px) {
+  .app-sidebar,
+  .sidebar-scroll,
+  .sidebar-onboarding-slot {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .sidebar-group {
+    padding: 4px;
+  }
+
+  .sidebar-sub {
+    padding: 6px 12px;
+  }
+
+  .onboarding-card-actions {
+    flex-wrap: wrap;
+  }
+
+  .onboarding-replay-btn,
+  .onboarding-reset-btn {
+    flex: 1 1 auto;
+  }
+}
+

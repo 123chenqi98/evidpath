@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { ApplicationView } from '@/types';
 import { ApiError, createApplication, fetchApplications } from '@/lib/api';
 import { isTerminal } from './transitions';
+import { markOnboardingStep } from '@/features/onboarding/onboardingStore';
 
 interface JoinApplicationButtonProps {
   jobId: string;
@@ -41,6 +42,8 @@ export function JoinApplicationButton({ jobId }: JoinApplicationButtonProps) {
     setState({ kind: 'loading' });
     try {
       const body = await createApplication(jobId);
+      // S10 引导埋点 s4：真实建单成功才打勾（seed 预置记录不走此路径），不改变建单数据流
+      markOnboardingStep('s4_track');
       setState({ kind: 'joined', status: (body.item as ApplicationView).status });
     } catch (err: unknown) {
       if (err instanceof ApiError && err.code === 'duplicate_active_application') {

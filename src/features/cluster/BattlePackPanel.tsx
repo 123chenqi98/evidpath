@@ -7,6 +7,7 @@ import {
   fetchBattlePack,
   fetchBattlePackMarkdown,
 } from '@/lib/api';
+import { markOnboardingStep } from '@/features/onboarding/onboardingStore';
 
 interface BattlePackPanelProps {
   jobId: string;
@@ -72,6 +73,8 @@ export function BattlePackPanel({ jobId }: BattlePackPanelProps) {
     setJoinState({ kind: 'joining' });
     try {
       const res = await createApplication(jobId, recommendation?.suggestedNote);
+      // S10 引导埋点 s4：备战包建单同为真实建单入口，幂等打勾
+      markOnboardingStep('s4_track');
       setJoinState({ kind: 'joined', message: `已建单 ${res.item.id}，当前态：${res.item.status}` });
     } catch (err: unknown) {
       if (err instanceof ApiError && err.code === 'duplicate_active_application') {

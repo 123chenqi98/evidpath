@@ -5,6 +5,9 @@ import { ApplicationBoard } from './features/applications/ApplicationBoard';
 import { enterGuestMode, exitGuestMode, useGuestMode } from './features/applications/guestMode';
 import { fetchApplications, resetDemoData } from './lib/api';
 import type { ClusterLaunchSignal } from './features/cluster/ClusterWorkbench';
+import { Sidebar } from './components/layout/Sidebar';
+import { useOnboardingSnapshot } from './features/onboarding/onboardingStore';
+import type { TabKey } from './app/navConfig';
 
 // S7 决策集群工作台按需懒加载，不增加首屏包体
 const ClusterWorkbench = lazy(() =>
@@ -21,20 +24,10 @@ const Dashboard = lazy(() =>
   import('./features/dashboard/Dashboard').then((module) => ({ default: module.Dashboard })),
 );
 
-type TabKey = 'jobs' | 'resume' | 'applications' | 'cluster' | 'compare' | 'dashboard';
-
-const TABS: { key: TabKey; label: string }[] = [
-  { key: 'jobs', label: '岗位池' },
-  { key: 'resume', label: '简历解析' },
-  { key: 'applications', label: '投递看板' },
-  { key: 'cluster', label: '决策集群' },
-  { key: 'compare', label: '对比决策' },
-  { key: 'dashboard', label: '全景仪表盘' },
-];
-
 function App() {
   const [tab, setTab] = useState<TabKey>('jobs');
   const guestMode = useGuestMode();
+  const onboarding = useOnboardingSnapshot();
   // 游客入口触发的滚动信号：变化后看板平滑滚动到自身入口
   const [boardScrollSignal, setBoardScrollSignal] = useState<number | undefined>(undefined);
   // 岗位抽屉「启动决策集群」信号：带 jobId 切到集群 Tab
@@ -89,52 +82,43 @@ function App() {
           </div>
         )}
 
-        <nav className="app-tabs" aria-label="功能模块切换">
-          {TABS.map((item) => (
-            <button
-              key={item.key}
-              type="button"
-              className={tab === item.key ? 'app-tab app-tab-active' : 'app-tab'}
-              aria-pressed={tab === item.key}
-              onClick={() => setTab(item.key)}
-            >
-              {item.label}
-            </button>
-          ))}
-        </nav>
+        {/* S10 外壳：header → [侧边导航 | 内容面板] → footer，视图状态仍由 useState<TabKey> 持有 */}
+        <div className="app-shell-row">
+          <Sidebar activeTab={tab} onSelect={setTab} snapshot={onboarding} />
 
-        {/* 面板定高占位：切换 Tab 时页面高度稳定，不发生滚动跳动 */}
-        <div className="tab-panel">
-          {tab === 'jobs' && <JobPool onGuestEnter={handleGuestEnter} onLaunchCluster={handleLaunchCluster} />}
-          {tab === 'resume' && <ResumeParser />}
-          {tab === 'applications' && <ApplicationBoard scrollSignal={boardScrollSignal} />}
-          {tab === 'cluster' && (
-            <Suspense
-              fallback={
-                <div className="cluster-panel-placeholder drawer-status">正在载入决策集群工作台…</div>
-              }
-            >
-              <ClusterWorkbench launchSignal={clusterSignal} />
-            </Suspense>
-          )}
-          {tab === 'compare' && (
-            <Suspense
-              fallback={
-                <div className="cluster-panel-placeholder drawer-status">正在载入对比决策台…</div>
-              }
-            >
-              <CompareDesk />
-            </Suspense>
-          )}
-          {tab === 'dashboard' && (
-            <Suspense
-              fallback={
-                <div className="cluster-panel-placeholder drawer-status">正在载入全景仪表盘…</div>
-              }
-            >
-              <Dashboard />
-            </Suspense>
-          )}
+          {/* 面板定高占位：切换视图时页面高度稳定，不发生滚动跳动 */}
+          <div className="tab-panel">
+            {tab === 'jobs' && <JobPool onGuestEnter={handleGuestEnter} onLaunchCluster={handleLaunchCluster} />}
+            {tab === 'resume' && <ResumeParser />}
+            {tab === 'applications' && <ApplicationBoard scrollSignal={boardScrollSignal} />}
+            {tab === 'cluster' && (
+              <Suspense
+                fallback={
+                  <div className="cluster-panel-placeholder drawer-status">正在载入决策集群工作台…</div>
+                }
+              >
+                <ClusterWorkbench launchSignal={clusterSignal} />
+              </Suspense>
+            )}
+            {tab === 'compare' && (
+              <Suspense
+                fallback={
+                  <div className="cluster-panel-placeholder drawer-status">正在载入对比决策台…</div>
+                }
+              >
+                <CompareDesk />
+              </Suspense>
+            )}
+            {tab === 'dashboard' && (
+              <Suspense
+                fallback={
+                  <div className="cluster-panel-placeholder drawer-status">正在载入全景仪表盘…</div>
+                }
+              >
+                <Dashboard onGoApplications={() => setTab('applications')} />
+              </Suspense>
+            )}
+          </div>
         </div>
       </main>
 

@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import type { ParsedResume } from '@/types';
 import { parseResumeFromPdf, parseResumeFromSeed } from '@/lib/api';
+import { markOnboardingStep } from '@/features/onboarding/onboardingStore';
 
 // 把指标文本中的数字（含常见单位）高亮，其余原文保持不变
 function highlightMetrics(text: string) {
@@ -30,6 +31,8 @@ export function ResumeParser() {
       const parsed = await task();
       setResult(parsed);
       setSourceLabel(label);
+      // S10 引导埋点 s1：seed/PDF 任一入口解析成功即打勾，不改变解析数据流
+      markOnboardingStep('s1_resume');
     } catch (err: unknown) {
       setResult(null);
       setError(err instanceof Error ? err.message : '解析失败，请重试');
@@ -95,6 +98,9 @@ export function ResumeParser() {
             <p className="job-empty-desc">
               可一键载入样例李明档案，或上传文本型 PDF（扫描件无法提取文本时会返回明确错误）。
             </p>
+            <button type="button" className="filter-reset" onClick={handleSample} disabled={loading}>
+              使用样例李明档案
+            </button>
           </div>
         )}
 

@@ -2,9 +2,11 @@ import type { DashboardTodo } from '@/types';
 
 interface TodoPanelProps {
   todos: DashboardTodo[];
+  /** S10 空状态 CTA：跳转到投递看板执行真实操作，未传时不渲染按钮 */
+  onGoApplications?: () => void;
 }
 
-export function TodoPanel({ todos }: TodoPanelProps) {
+export function TodoPanel({ todos, onGoApplications }: TodoPanelProps) {
   return (
     <section className="dashboard-panel" aria-labelledby="dashboard-todo-title">
       <div className="dashboard-panel-head">
@@ -20,7 +22,12 @@ export function TodoPanel({ todos }: TodoPanelProps) {
 
       {todos.length === 0 ? (
         <div className="dashboard-empty" role="status">
-          暂无待推进的非终态投递记录，所有投递均已进入终态。
+          <p className="dashboard-empty-text">暂无待推进的非终态投递记录，所有投递均已进入终态。</p>
+          {onGoApplications && (
+            <button type="button" className="filter-reset dashboard-empty-cta" onClick={onGoApplications}>
+              前往投递看板
+            </button>
+          )}
         </div>
       ) : (
         <div className="dashboard-table-wrap">

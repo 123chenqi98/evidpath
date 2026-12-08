@@ -12,6 +12,7 @@ import { ClusterSteps } from './ClusterSteps';
 import { ClusterAgentCard } from './ClusterAgentCard';
 import { ClusterGate } from './ClusterGate';
 import { BattlePackPanel } from './BattlePackPanel';
+import { markOnboardingStep } from '@/features/onboarding/onboardingStore';
 
 export interface ClusterLaunchSignal {
   jobId: string;
@@ -70,6 +71,10 @@ export function ClusterWorkbench({ launchSignal }: ClusterWorkbenchProps) {
     dispatch({ type: 'run_start', stageKey });
     try {
       const res = await runClusterStage(state.jobId, stageKey);
+      // S10 引导埋点 s3：任一阶段 run 返回 done 即打勾，失败不打勾，不改变集群状态机
+      if (res.item.status === 'done') {
+        markOnboardingStep('s3_cluster');
+      }
       dispatch({
         type: 'run_success',
         stageKey,
