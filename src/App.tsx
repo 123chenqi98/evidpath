@@ -11,13 +11,19 @@ const ClusterWorkbench = lazy(() =>
   import('./features/cluster/ClusterWorkbench').then((module) => ({ default: module.ClusterWorkbench })),
 );
 
-type TabKey = 'jobs' | 'resume' | 'applications' | 'cluster';
+// S8 多岗位横向对比决策台按需懒加载，与集群 Tab 同一 Suspense 范式
+const CompareDesk = lazy(() =>
+  import('./features/compare/compareDesk').then((module) => ({ default: module.CompareDesk })),
+);
+
+type TabKey = 'jobs' | 'resume' | 'applications' | 'cluster' | 'compare';
 
 const TABS: { key: TabKey; label: string }[] = [
   { key: 'jobs', label: '岗位池' },
   { key: 'resume', label: '简历解析' },
   { key: 'applications', label: '投递看板' },
   { key: 'cluster', label: '决策集群' },
+  { key: 'compare', label: '对比决策' },
 ];
 
 function App() {
@@ -103,6 +109,15 @@ function App() {
               }
             >
               <ClusterWorkbench launchSignal={clusterSignal} />
+            </Suspense>
+          )}
+          {tab === 'compare' && (
+            <Suspense
+              fallback={
+                <div className="cluster-panel-placeholder drawer-status">正在载入对比决策台…</div>
+              }
+            >
+              <CompareDesk />
             </Suspense>
           )}
         </div>

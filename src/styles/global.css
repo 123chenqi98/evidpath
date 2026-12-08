@@ -2475,3 +2475,408 @@ body {
     justify-content: center;
   }
 }
+
+/* ---- S8 多岗位横向对比决策台：选择卡 + 对比表 + 推荐排序，纯既有 token，不引入新色值 ---- */
+.compare-desk {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  /* 异步内容只在容器内部变化，关闭滚动锚定，避免加载/展开时页面位置被浏览器自动调整 */
+  overflow-anchor: none;
+}
+
+.compare-head h2 {
+  margin: 0 0 6px;
+  font-size: 18px;
+  color: var(--text-strong);
+}
+
+.compare-head p {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text-muted);
+  line-height: 1.7;
+}
+
+/* 选择区：min-height 占位，勾选过程页面几何稳定 */
+.compare-selector {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  padding: 16px;
+  min-height: 240px;
+  min-width: 0;
+}
+
+.compare-selector-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.compare-selector-head h3 {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text-strong);
+}
+
+.compare-count {
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.compare-count b {
+  color: var(--color-primary-strong);
+  font-size: 14px;
+}
+
+.compare-pick-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 10px;
+}
+
+.compare-pick-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  cursor: pointer;
+  min-width: 0;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.compare-pick-card:hover {
+  border-color: var(--color-primary);
+}
+
+.compare-pick-card.is-checked {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+
+/* 原生复选框：固定盒尺寸，聚焦仅加 outline，不改变布局 */
+.compare-pick-check {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  accent-color: var(--color-primary);
+  cursor: pointer;
+}
+
+.compare-pick-check:focus-visible {
+  outline: 2px solid var(--color-primary-strong);
+  outline-offset: 2px;
+}
+
+.compare-pick-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.compare-pick-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
+.compare-pick-meta {
+  font-size: 12px;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.compare-action-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.compare-hint {
+  font-size: 12px;
+  color: var(--color-primary-strong);
+}
+
+.compare-hint-warn {
+  color: var(--text-muted);
+}
+
+/* 结果区：min-height 占位，加载/渲染/展开收起时页面不跳动 */
+.compare-result {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 360px;
+  min-width: 0;
+  overflow-anchor: none;
+}
+
+.compare-dedup-hint {
+  font-size: 12px;
+  color: var(--color-primary-strong);
+  background: var(--color-primary-soft);
+  border: 1px solid rgba(15, 118, 110, 0.25);
+  border-radius: var(--radius-card);
+  padding: 8px 12px;
+}
+
+/* 对比矩阵：表格在容器内部横向滚动，绝不撑破页面 */
+.compare-matrix-block {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  padding: 16px;
+  min-width: 0;
+}
+
+.compare-table-wrap {
+  overflow-x: auto;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+}
+
+.compare-table {
+  width: 100%;
+  min-width: 720px;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.compare-table th,
+.compare-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+  white-space: nowrap;
+}
+
+.compare-table thead th {
+  background: var(--canvas);
+  color: var(--text-strong);
+  font-weight: 600;
+}
+
+.compare-table tbody th {
+  background: var(--canvas);
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.compare-table-col-head {
+  min-width: 150px;
+}
+
+.compare-table-job {
+  display: block;
+  font-size: 13px;
+  color: var(--text-strong);
+  white-space: normal;
+}
+
+.compare-table-sub {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-muted);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.compare-table-jobid {
+  font-variant-numeric: tabular-nums;
+}
+
+.compare-cell-score {
+  font-size: 13px;
+  color: var(--text-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.compare-cell-risk {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  white-space: normal;
+}
+
+.compare-cell-empty {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* 推荐排序 */
+.compare-reco-block {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  padding: 16px;
+  min-width: 0;
+}
+
+.compare-rank-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+
+.compare-rank-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  min-width: 0;
+}
+
+.compare-rank-item-top {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+
+.compare-rank-num {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--canvas);
+  color: var(--color-primary-strong);
+  font-weight: 700;
+}
+
+.compare-rank-item-top .compare-rank-num {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: #fff;
+}
+
+.compare-rank-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+
+.compare-rank-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.compare-rank-head b {
+  font-size: 13px;
+  color: var(--text-strong);
+}
+
+.compare-rank-meta {
+  font-size: 12px;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.compare-rank-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.compare-rank-score {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.compare-reco-card {
+  margin-top: 4px;
+}
+
+.compare-evidence-item {
+  margin-top: 12px;
+}
+
+.compare-evidence-title {
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: var(--text-strong);
+}
+
+.compare-export {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.compare-footnote {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* ---- S8 对比决策台窄屏收口：置于文件末尾，同特异性下媒体规则才能覆盖基础规则 ---- */
+@media (max-width: 640px) {
+  /* 选择器单列堆叠，杜绝网格最小内容宽度撑破页面 */
+  .compare-pick-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .compare-action-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .compare-action-row .cluster-btn {
+    width: 100%;
+  }
+
+  .compare-selector,
+  .compare-matrix-block,
+  .compare-reco-block {
+    padding: 14px;
+  }
+
+  /* 对比表只允许容器内部横向滚动，页面本身保持 scrollWidth<=clientWidth */
+  .compare-table-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .compare-desk,
+  .compare-result,
+  .compare-rank-body,
+  .compare-pick-body,
+  .compare-rank-meta,
+  .compare-pick-meta {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+}

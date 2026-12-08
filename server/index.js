@@ -28,6 +28,9 @@ import {
   runStage,
 } from './orchestrator/orchestrator.js';
 import { CLUSTER_ENGINE_VERSION } from './orchestrator/clusterConstants.js';
+import { buildComparison, validateSelection } from './compare/compareEngine.js';
+import { renderComparisonCsv } from './compare/compareCsv.js';
+import { COMPARE_ENGINE_VERSION } from './compare/compareConstants.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = path.resolve(__dirname, '../dist');
@@ -333,6 +336,68 @@ app.delete('/api/applications/:id', (req, res) => {
 app.post('/api/demo/reset', (_req, res) => {
   const result = applicationStore.reset();
   res.json(result);
+});
+
+// ---- S8 多岗位横向对比决策台：对 getMatch 产物做纯规则聚合，不新增 LLM 调用 ----
+function sendCompareSelectionError(res, validation) {
+  const status = validation.code === 'job_not_found' ? 404 : 400;
+  return res.status(status).json({ error: { code: validation.code, message: validation.message } });
+}
+
+app.post('/api/compare', async (req, res) => {
+  const validation = validateSelection(req.body?.jobIds, jobsSeed);
+  if (!validation.ok) {
+    return sendCompareSelectionError(res, validation);
+  }
+  try {
+    const parsedResume = parseResumeFromJson(candidateSeed);
+    const comparison = await buildComparison({
+      jobIds: validation.jobIds,
+      jobs: jobsSeed,
+      candidate: candidateSeed,
+      parsedResume,
+      deduped: validation.deduped,
+    });
+    return res.json({
+      source: 'fictional_seed',
+      engineVersion: COMPARE_ENGINE_VERSION,
+      degraded: comparison.overallDegraded,
+      degradeReason: comparison.degradeReasons[0] ?? null,
+      item: comparison,
+    });
+  } catch (err) {
+    // buildComparison 内部已逐岗收敛，此处仅作兜底，不把异常抛成裸 500
+    console.error('[compare] engine error:', err);
+    return res.status(500).json({
+      error: { code: 'compare_engine_error', message: '横向对比引擎执行失败' },
+    });
+  }
+});
+
+app.post('/api/compare/csv', async (req, res) => {
+  const validation = validateSelection(req.body?.jobIds, jobsSeed);
+  if (!validation.ok) {
+    return sendCompareSelectionError(res, validation);
+  }
+  try {
+    const parsedResume = parseResumeFromJson(candidateSeed);
+    const comparison = await buildComparison({
+      jobIds: validation.jobIds,
+      jobs: jobsSeed,
+      candidate: candidateSeed,
+      parsedResume,
+      deduped: validation.deduped,
+    });
+    const csv = renderComparisonCsv(comparison);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="job-comparison.csv"');
+    return res.send(csv);
+  } catch (err) {
+    console.error('[compare csv] engine error:', err);
+    return res.status(500).json({
+      error: { code: 'compare_engine_error', message: '横向对比 CSV 渲染失败' },
+    });
+  }
 });
 
 // ---- S7 求职决策 Agent 集群：无状态编排，阶段逐个门禁推进，后端不持有集群进度 ----

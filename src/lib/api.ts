@@ -6,6 +6,7 @@ import type {
   BattlePackResponse,
   ClusterBlueprintResponse,
   ClusterStageResponse,
+  ComparisonResponse,
   DemoResetResponse,
   InterviewResponse,
   MatchResponse,
@@ -208,4 +209,28 @@ export async function fetchBattlePackMarkdown(jobId: string): Promise<string> {
 /** 服务器附件下载地址（Content-Disposition 由后端下发） */
 export function battlePackMarkdownUrl(jobId: string): string {
   return `/api/cluster/${encodeURIComponent(jobId)}/battle-pack.md`;
+}
+
+// ---- S8 多岗位横向对比决策台：纯规则聚合 getMatch 产物，不新增 LLM 调用 ----
+
+/** 生成横向对比：jobIds 须为 2–5 个去重岗位 id；400/404 走 {error:{code,message}} 信封 */
+export async function fetchComparison(jobIds: string[]): Promise<ComparisonResponse> {
+  const res = await fetch('/api/compare', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ jobIds }),
+  });
+  if (!res.ok) return readEnvelopeError(res);
+  return (await res.json()) as ComparisonResponse;
+}
+
+/** 拉取对比 CSV 文本（后端已带 UTF-8 BOM，前端直接 Blob 下载即可 Excel 兼容） */
+export async function exportComparisonCsv(jobIds: string[]): Promise<string> {
+  const res = await fetch('/api/compare/csv', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ jobIds }),
+  });
+  if (!res.ok) return readEnvelopeError(res);
+  return res.text();
 }

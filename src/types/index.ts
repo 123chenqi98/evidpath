@@ -68,3 +68,14 @@ export type {
   BattlePack,
   BattlePackResponse,
 } from './cluster';
+export type {
+  CompareRowStatus,
+  CompareEvidenceHint,
+  CompareRow,
+  CompareScoreBucket,
+  CompareRankingItem,
+  CompareRecommendationEvidence,
+  CompareRecommendation,
+  Comparison,
+  ComparisonResponse,
+} from './compare';
