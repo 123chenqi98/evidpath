@@ -1,16 +1,23 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { JobPool } from './features/jobPool/JobPool';
 import { ResumeParser } from './features/resume/ResumeParser';
 import { ApplicationBoard } from './features/applications/ApplicationBoard';
 import { enterGuestMode, exitGuestMode, useGuestMode } from './features/applications/guestMode';
 import { fetchApplications, resetDemoData } from './lib/api';
+import type { ClusterLaunchSignal } from './features/cluster/ClusterWorkbench';
 
-type TabKey = 'jobs' | 'resume' | 'applications';
+// S7 决策集群工作台按需懒加载，不增加首屏包体
+const ClusterWorkbench = lazy(() =>
+  import('./features/cluster/ClusterWorkbench').then((module) => ({ default: module.ClusterWorkbench })),
+);
+
+type TabKey = 'jobs' | 'resume' | 'applications' | 'cluster';
 
 const TABS: { key: TabKey; label: string }[] = [
   { key: 'jobs', label: '岗位池' },
   { key: 'resume', label: '简历解析' },
   { key: 'applications', label: '投递看板' },
+  { key: 'cluster', label: '决策集群' },
 ];
 
 function App() {
@@ -18,6 +25,8 @@ function App() {
   const guestMode = useGuestMode();
   // 游客入口触发的滚动信号：变化后看板平滑滚动到自身入口
   const [boardScrollSignal, setBoardScrollSignal] = useState<number | undefined>(undefined);
+  // 岗位抽屉「启动决策集群」信号：带 jobId 切到集群 Tab
+  const [clusterSignal, setClusterSignal] = useState<ClusterLaunchSignal | null>(null);
 
   async function handleGuestEnter() {
     enterGuestMode();
@@ -32,6 +41,11 @@ function App() {
     }
     setTab('applications');
     setBoardScrollSignal(Date.now());
+  }
+
+  function handleLaunchCluster(jobId: string) {
+    setClusterSignal({ jobId, at: Date.now() });
+    setTab('cluster');
   }
 
   return (
@@ -79,9 +93,18 @@ function App() {
 
         {/* 面板定高占位：切换 Tab 时页面高度稳定，不发生滚动跳动 */}
         <div className="tab-panel">
-          {tab === 'jobs' && <JobPool onGuestEnter={handleGuestEnter} />}
+          {tab === 'jobs' && <JobPool onGuestEnter={handleGuestEnter} onLaunchCluster={handleLaunchCluster} />}
           {tab === 'resume' && <ResumeParser />}
           {tab === 'applications' && <ApplicationBoard scrollSignal={boardScrollSignal} />}
+          {tab === 'cluster' && (
+            <Suspense
+              fallback={
+                <div className="cluster-panel-placeholder drawer-status">正在载入决策集群工作台…</div>
+              }
+            >
+              <ClusterWorkbench launchSignal={clusterSignal} />
+            </Suspense>
+          )}
         </div>
       </main>
 

@@ -1805,3 +1805,673 @@ body {
     padding: 8px 10px;
   }
 }
+
+/* ---- S7 求职决策 Agent 集群：卡片 + 步骤条 + 门禁，纯既有 token ---- */
+.cluster-workbench {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--space) * 2);
+}
+
+.cluster-head h2 {
+  margin: 0 0 6px;
+  font-size: 20px;
+  color: var(--text-strong);
+}
+
+.cluster-head p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+/* 岗位选择器：与筛选栏同视觉语言 */
+.cluster-job-selector {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  padding: 12px 16px;
+}
+
+.cluster-job-selector label {
+  flex: none;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
+.cluster-job-selector .filter-select {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 420px;
+}
+
+.cluster-job-meta {
+  flex: none;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* 懒加载/错误占位：定高防止 Tab 内几何跳动 */
+.cluster-panel-placeholder {
+  min-height: 420px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* 运行条：当前角色、进度、降级徽标、耗时 */
+.cluster-runbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 76px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--color-primary);
+  border-radius: var(--radius-card);
+  padding: 12px 16px;
+}
+
+.cluster-runbar-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.cluster-runbar-label {
+  flex: none;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.cluster-runbar-role {
+  font-size: 16px;
+  color: var(--color-primary-strong);
+}
+
+.cluster-runbar-stage {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.cluster-runbar-meta {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 12.5px;
+  color: var(--text-base);
+}
+
+.cluster-runbar-progress b {
+  color: var(--color-primary);
+  font-size: 14px;
+}
+
+.cluster-degraded-badge {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-warning);
+  background: rgba(180, 83, 9, 0.08);
+  border: 1px solid rgba(180, 83, 9, 0.25);
+  border-radius: var(--radius-pill);
+  padding: 2px 10px;
+}
+
+.cluster-runbar-duration {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 主体布局：左侧步骤条 + 右侧角色卡/门禁 */
+.cluster-layout {
+  display: grid;
+  grid-template-columns: 264px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.cluster-steps {
+  margin: 0;
+  padding: 14px;
+  list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  min-height: 480px;
+  display: flex;
+  flex-direction: column;
+}
+
+.cluster-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 8px;
+  border-radius: var(--radius-control);
+  min-width: 0;
+}
+
+.cluster-step + .cluster-step {
+  border-top: 1px solid var(--line);
+}
+
+.cluster-step-dot {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-pill);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--canvas);
+  color: var(--text-muted);
+  border: 1px solid var(--line-strong);
+}
+
+.cluster-step-copy {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 2px;
+}
+
+.cluster-step-role {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-base);
+}
+
+.cluster-step-status {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.cluster-step-active .cluster-step-dot {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.cluster-step-running .cluster-step-dot {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: #fff;
+}
+
+.cluster-step-blocked .cluster-step-dot {
+  background: rgba(180, 83, 9, 0.12);
+  border-color: rgba(180, 83, 9, 0.35);
+  color: var(--color-warning);
+}
+
+.cluster-step-done .cluster-step-dot {
+  background: var(--color-primary-soft);
+  border-color: var(--color-primary);
+  color: var(--color-primary-strong);
+}
+
+.cluster-step-failed .cluster-step-dot {
+  background: rgba(190, 18, 60, 0.1);
+  border-color: rgba(190, 18, 60, 0.35);
+  color: var(--color-danger);
+}
+
+.cluster-step-failed .cluster-step-status {
+  color: var(--color-danger);
+}
+
+.cluster-step-blocked .cluster-step-status {
+  color: var(--color-warning);
+}
+
+.cluster-step-done .cluster-step-status {
+  color: var(--color-primary-strong);
+}
+
+.cluster-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  /* 关闭滚动锚定：证据展开/收起只改变自身高度，不触发页面 scrollY 调整 */
+  overflow-anchor: none;
+}
+
+/* 子角色状态卡：与证据卡同底色/描边/圆角语言 */
+.cluster-agent-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  padding: 16px;
+  min-height: 360px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cluster-agent-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cluster-agent-id {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.cluster-agent-order {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.cluster-agent-role {
+  margin: 0;
+  font-size: 17px;
+  color: var(--text-strong);
+}
+
+.cluster-status-pill {
+  flex: none;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 3px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--canvas);
+  color: var(--text-muted);
+  border: 1px solid var(--line-strong);
+}
+
+.cluster-status-running {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: #fff;
+}
+
+.cluster-status-blocked {
+  background: rgba(180, 83, 9, 0.12);
+  border-color: rgba(180, 83, 9, 0.35);
+  color: var(--color-warning);
+}
+
+.cluster-status-done {
+  background: var(--color-primary-soft);
+  border-color: var(--color-primary);
+  color: var(--color-primary-strong);
+}
+
+.cluster-status-failed {
+  background: rgba(190, 18, 60, 0.1);
+  border-color: rgba(190, 18, 60, 0.35);
+  color: var(--color-danger);
+}
+
+.cluster-agent-duty {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.cluster-agent-degraded {
+  margin: 0;
+  font-size: 12px;
+  color: var(--color-warning);
+  background: rgba(180, 83, 9, 0.08);
+  border: 1px solid rgba(180, 83, 9, 0.25);
+  border-radius: var(--radius-tag);
+  padding: 6px 10px;
+}
+
+.cluster-agent-conclusion {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.7;
+  color: var(--text-strong);
+}
+
+.cluster-agent-error {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--color-danger);
+}
+
+.cluster-evidence-toggle {
+  margin-top: auto;
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--canvas);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-primary);
+  height: 36px;
+  padding: 0 12px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.cluster-evidence-toggle:hover:not(:disabled) {
+  border-color: var(--color-primary);
+}
+
+.cluster-evidence-toggle:disabled {
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+.cluster-evidence-toggle:focus-visible {
+  outline: 2px solid var(--color-primary-soft);
+  outline-offset: 1px;
+}
+
+.cluster-agent-body {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cluster-evidence-ref {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cluster-evidence-head {
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.cluster-evidence-head code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  color: var(--color-primary-strong);
+  background: var(--color-primary-soft);
+  border-radius: var(--radius-tag);
+  padding: 1px 6px;
+}
+
+.cluster-evidence-empty {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* 门禁操作区：min-height 锁定，一按钮与三按钮状态切换不跳动 */
+.cluster-gate {
+  min-height: 68px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.cluster-btn {
+  height: 36px;
+  padding: 0 16px;
+  border-radius: var(--radius-control);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.cluster-btn:focus-visible {
+  outline: 2px solid var(--color-primary-soft);
+  outline-offset: 1px;
+}
+
+/* 主按钮：实心溯源青，与 join-app-btn 同语言但独立类名 */
+.cluster-btn-primary {
+  border: 1px solid var(--color-primary);
+  background: var(--color-primary);
+  color: #fff;
+}
+
+.cluster-btn-primary:hover:not(:disabled) {
+  background: var(--color-primary-strong);
+  border-color: var(--color-primary-strong);
+}
+
+/* 次按钮：描边款，与主按钮明确分层，子级不复用父级实心样式 */
+.cluster-btn-secondary {
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--color-primary-strong);
+}
+
+.cluster-btn-secondary:hover:not(:disabled) {
+  border-color: var(--color-primary);
+}
+
+.cluster-btn:disabled {
+  border-color: var(--line-strong);
+  background: var(--surface);
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+.cluster-gate-done {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-primary-strong);
+  font-weight: 600;
+}
+
+/* 岗位抽屉内的集群入口：描边款，与实心「加入投递看板」分层 */
+.cluster-launch-btn {
+  width: 100%;
+  height: 38px;
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--color-primary-strong);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cluster-launch-btn:hover {
+  background: var(--color-primary-soft);
+}
+
+.cluster-launch-btn:focus-visible {
+  outline: 2px solid var(--color-primary-soft);
+  outline-offset: 1px;
+}
+
+/* 备战包 */
+.battle-pack {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-top: 4px solid var(--color-accent);
+  border-radius: var(--radius-card);
+  padding: 16px;
+  min-height: 240px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.battle-pack-head h3 {
+  margin: 0 0 4px;
+  font-size: 16px;
+  color: var(--text-strong);
+}
+
+.battle-pack-head p {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.battle-pack-catalog {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  overflow: hidden;
+}
+
+.battle-pack-chapter {
+  display: grid;
+  grid-template-columns: 36px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  font-size: 12.5px;
+  min-width: 0;
+}
+
+.battle-pack-chapter + .battle-pack-chapter {
+  border-top: 1px solid var(--line);
+}
+
+.battle-pack-chapter-order {
+  font-weight: 700;
+  color: var(--color-primary);
+}
+
+.battle-pack-chapter-role {
+  color: var(--text-base);
+  font-weight: 600;
+}
+
+.battle-pack-chapter-status {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.battle-pack-chapter-failed .battle-pack-chapter-status {
+  color: var(--color-danger);
+}
+
+.battle-pack-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.battle-pack-hint {
+  margin: 0;
+  font-size: 12.5px;
+}
+
+.battle-pack-hint-ok {
+  color: var(--color-success);
+}
+
+.battle-pack-footnote {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* ---- S7 决策集群窄屏收口：必须置于集群基础样式之后，同特异性下媒体规则才能覆盖基础规则 ---- */
+@media (max-width: 640px) {
+  /* 关键修复：撤销 264px 固定双列，步骤条与角色卡纵向堆叠，杜绝横向溢出 */
+  .cluster-layout {
+    grid-template-columns: 1fr;
+  }
+
+  /* 单列后步骤条不再需要 480px 定高占位，避免移动端大片空白 */
+  .cluster-steps {
+    min-height: 0;
+    padding: 10px;
+  }
+
+  .cluster-job-selector {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .cluster-job-selector .filter-select {
+    width: 100%;
+    max-width: none;
+  }
+
+  .cluster-runbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .cluster-runbar-meta {
+    flex-wrap: wrap;
+  }
+
+  .cluster-agent-card {
+    padding: 14px;
+  }
+
+  /* 长英文 token / locator / 引用原文强制断词，防止 intrinsic 最小内容宽度撑破容器 */
+  .cluster-agent-conclusion,
+  .cluster-agent-duty,
+  .cluster-evidence-head,
+  .cluster-evidence-head code,
+  .quote-text {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  .cluster-gate {
+    flex-wrap: wrap;
+  }
+
+  .cluster-gate .cluster-btn {
+    flex: 1 1 100%;
+  }
+
+  /* 窄屏按钮允许折行：最小高度 36px 兜底，替代固定高度导致的文字裁切 */
+  .cluster-btn {
+    white-space: normal;
+    height: auto;
+    min-height: 36px;
+    padding: 8px 14px;
+  }
+
+  .battle-pack-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .battle-pack-actions .cluster-btn {
+    justify-content: center;
+  }
+}

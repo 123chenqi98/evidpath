@@ -9,9 +9,10 @@ import { InterviewPrepPanel } from './InterviewPrepPanel';
 interface JobDrawerProps {
   job: Job;
   onClose: () => void;
+  onLaunchCluster: (jobId: string) => void;
 }
 
-export function JobDrawer({ job, onClose }: JobDrawerProps) {
+export function JobDrawer({ job, onClose, onLaunchCluster }: JobDrawerProps) {
   const [profile, setProfile] = useState<ParsedJobProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -76,6 +77,20 @@ export function JobDrawer({ job, onClose }: JobDrawerProps) {
               <section className="drawer-section">
                 <h3>投递看板 · 本地状态机跟踪</h3>
                 <JoinApplicationButton jobId={job.id} />
+              </section>
+
+              <section className="drawer-section">
+                <h3>求职决策 Agent 集群 · 五角色门禁编排</h3>
+                <div className="join-app-box">
+                  <button
+                    type="button"
+                    className="cluster-launch-btn"
+                    onClick={() => onLaunchCluster(job.id)}
+                  >
+                    启动决策集群
+                  </button>
+                  <p className="join-app-hint">带当前岗位进入「决策集群」Tab，逐阶段人工签批后产出岗位备战包。</p>
+                </div>
               </section>
 
               {profile.riskClues.length > 0 && (

@@ -3,6 +3,9 @@ import type {
   ApplicationMutationResponse,
   ApplicationStatus,
   ApplicationsListResponse,
+  BattlePackResponse,
+  ClusterBlueprintResponse,
+  ClusterStageResponse,
   DemoResetResponse,
   InterviewResponse,
   MatchResponse,
@@ -164,4 +167,45 @@ export async function resetDemoData(): Promise<DemoResetResponse> {
   const res = await fetch('/api/demo/reset', { method: 'POST' });
   if (!res.ok) return readEnvelopeError(res);
   return (await res.json()) as DemoResetResponse;
+}
+
+// ---- S7 求职决策 Agent 集群：后端无状态，阶段逐个人工门禁推进 ----
+
+/** 集群蓝图：五阶段顺序、角色名、门禁标记与一句话职责（前端不硬编码阶段定义） */
+export async function fetchClusterBlueprint(jobId: string): Promise<ClusterBlueprintResponse> {
+  const res = await fetch(`/api/cluster/${encodeURIComponent(jobId)}/blueprint`);
+  if (!res.ok) return readEnvelopeError(res);
+  return (await res.json()) as ClusterBlueprintResponse;
+}
+
+/** 跑单阶段：幂等，可重复调用；引擎失败时 item.status='failed'，HTTP 仍为 200 */
+export async function runClusterStage(
+  jobId: string,
+  stageKey: string,
+): Promise<ClusterStageResponse> {
+  const res = await fetch(
+    `/api/cluster/${encodeURIComponent(jobId)}/stages/${encodeURIComponent(stageKey)}/run`,
+    { method: 'POST', headers: { 'Content-Type': 'application/json' } },
+  );
+  if (!res.ok) return readEnvelopeError(res);
+  return (await res.json()) as ClusterStageResponse;
+}
+
+/** 聚合备战包 JSON */
+export async function fetchBattlePack(jobId: string): Promise<BattlePackResponse> {
+  const res = await fetch(`/api/cluster/${encodeURIComponent(jobId)}/battle-pack`);
+  if (!res.ok) return readEnvelopeError(res);
+  return (await res.json()) as BattlePackResponse;
+}
+
+/** 拉取备战包 Markdown 原文（前端 Blob 下载优先走这里，离线同样可用） */
+export async function fetchBattlePackMarkdown(jobId: string): Promise<string> {
+  const res = await fetch(`/api/cluster/${encodeURIComponent(jobId)}/battle-pack.md`);
+  if (!res.ok) return readEnvelopeError(res);
+  return res.text();
+}
+
+/** 服务器附件下载地址（Content-Disposition 由后端下发） */
+export function battlePackMarkdownUrl(jobId: string): string {
+  return `/api/cluster/${encodeURIComponent(jobId)}/battle-pack.md`;
 }

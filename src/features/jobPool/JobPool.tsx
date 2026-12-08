@@ -8,9 +8,10 @@ import { buildFilterOptions, EMPTY_FILTER, filterJobs, type JobFilterState } fro
 
 interface JobPoolProps {
   onGuestEnter: () => void;
+  onLaunchCluster: (jobId: string) => void;
 }
 
-export function JobPool({ onGuestEnter }: JobPoolProps) {
+export function JobPool({ onGuestEnter, onLaunchCluster }: JobPoolProps) {
   const [filter, setFilter] = useState<JobFilterState>(EMPTY_FILTER);
   const [selectedJob, setSelectedJob] = useState<Job | null>(null);
   const options = useMemo(() => buildFilterOptions(jobs), []);
@@ -62,7 +63,11 @@ export function JobPool({ onGuestEnter }: JobPoolProps) {
 
       {/* 就地展开的详情抽屉：fixed 覆盖层，不改变页面布局与滚动条，杜绝跳动 */}
       {selectedJob && (
-        <JobDrawer job={selectedJob} onClose={() => setSelectedJob(null)} />
+        <JobDrawer
+          job={selectedJob}
+          onClose={() => setSelectedJob(null)}
+          onLaunchCluster={onLaunchCluster}
+        />
       )}
     </section>
   );

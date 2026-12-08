@@ -20,6 +20,14 @@ import { PLAN_ENGINE_VERSION } from './planning/planningConstants.js';
 import { createApplicationStore, loadSeedRecords } from './applications/store.js';
 import { IllegalStatusTransitionError } from './applications/statusMachine.js';
 import { markMatchGenerated, getGeneratedDecision } from './applications/matchRegistry.js';
+import {
+  buildBattlePack,
+  ClusterStageError,
+  getBlueprint,
+  renderBattlePackMarkdown,
+  runStage,
+} from './orchestrator/orchestrator.js';
+import { CLUSTER_ENGINE_VERSION } from './orchestrator/clusterConstants.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = path.resolve(__dirname, '../dist');
@@ -325,6 +333,74 @@ app.delete('/api/applications/:id', (req, res) => {
 app.post('/api/demo/reset', (_req, res) => {
   const result = applicationStore.reset();
   res.json(result);
+});
+
+// ---- S7 求职决策 Agent 集群：无状态编排，阶段逐个门禁推进，后端不持有集群进度 ----
+app.get('/api/cluster/:jobId/blueprint', (req, res) => {
+  const job = jobsSeed.find((item) => item.id === req.params.jobId);
+  if (!job) {
+    return res.status(404).json({ error: 'job_not_found', id: req.params.jobId });
+  }
+  res.json({
+    source: 'fictional_seed',
+    engineVersion: CLUSTER_ENGINE_VERSION,
+    item: getBlueprint(),
+  });
+});
+
+// 跑单阶段：无状态、幂等；引擎异常由编排器收敛为 item.status='failed'，路由仍返回 200
+app.post('/api/cluster/:jobId/stages/:stageKey/run', async (req, res) => {
+  const job = jobsSeed.find((item) => item.id === req.params.jobId);
+  if (!job) {
+    return res.status(404).json({ error: 'job_not_found', id: req.params.jobId });
+  }
+  try {
+    const stage = await runStage({
+      job,
+      candidate: candidateSeed,
+      stageKey: req.params.stageKey,
+    });
+    return res.json({
+      source: 'fictional_seed',
+      engineVersion: CLUSTER_ENGINE_VERSION,
+      degraded: stage.degraded,
+      degradeReason: stage.degradeReason,
+      item: stage,
+    });
+  } catch (err) {
+    if (err instanceof ClusterStageError && err.code === 'unknown_cluster_stage') {
+      return res.status(400).json({ error: { code: err.code, message: err.message } });
+    }
+    throw err;
+  }
+});
+
+// 聚合备战包 JSON：五阶段顺序聚合，失败阶段保留 failed 状态，不阻断其余产物
+app.get('/api/cluster/:jobId/battle-pack', async (req, res) => {
+  const job = jobsSeed.find((item) => item.id === req.params.jobId);
+  if (!job) {
+    return res.status(404).json({ error: 'job_not_found', id: req.params.jobId });
+  }
+  const pack = await buildBattlePack({ jobId: job.id, jobs: jobsSeed, candidate: candidateSeed });
+  res.json({
+    source: 'fictional_seed',
+    engineVersion: CLUSTER_ENGINE_VERSION,
+    degraded: pack.overallDegraded,
+    item: pack,
+  });
+});
+
+// 备战包 Markdown 下载：纯字符串模板渲染，附件文件名带 jobId
+app.get('/api/cluster/:jobId/battle-pack.md', async (req, res) => {
+  const job = jobsSeed.find((item) => item.id === req.params.jobId);
+  if (!job) {
+    return res.status(404).json({ error: 'job_not_found', id: req.params.jobId });
+  }
+  const pack = await buildBattlePack({ jobId: job.id, jobs: jobsSeed, candidate: candidateSeed });
+  const markdown = renderBattlePackMarkdown(pack);
+  res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="battle-pack-${job.id}.md"`);
+  res.send(markdown);
 });
 
 // 未知 /api/* 一律返回 404 JSON（锁定契约，不回退 HTML）

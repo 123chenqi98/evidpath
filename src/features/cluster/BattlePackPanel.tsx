@@ -1,0 +1,165 @@
+import { useEffect, useState } from 'react';
+import type { BattlePack, ClusterTrackOutput } from '@/types';
+import {
+  ApiError,
+  battlePackMarkdownUrl,
+  createApplication,
+  fetchBattlePack,
+  fetchBattlePackMarkdown,
+} from '@/lib/api';
+
+interface BattlePackPanelProps {
+  jobId: string;
+}
+
+type JoinState =
+  | { kind: 'idle' }
+  | { kind: 'joining' }
+  | { kind: 'joined'; message: string }
+  | { kind: 'error'; message: string };
+
+export function BattlePackPanel({ jobId }: BattlePackPanelProps) {
+  const [pack, setPack] = useState<BattlePack | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
+  const [joinState, setJoinState] = useState<JoinState>({ kind: 'idle' });
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+    fetchBattlePack(jobId)
+      .then((res) => {
+        if (!cancelled) setPack(res.item);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) setError(err instanceof Error ? err.message : '备战包加载失败');
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [jobId]);
+
+  async function handleBlobDownload() {
+    setDownloadError(null);
+    try {
+      const markdown = await fetchBattlePackMarkdown(jobId);
+      const blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = `battle-pack-${jobId}.md`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+    } catch (err: unknown) {
+      setDownloadError(err instanceof Error ? err.message : 'Markdown 下载失败');
+    }
+  }
+
+  async function handleJoinBoard() {
+    const track = pack?.stages.find((stage) => stage.stageKey === 'track');
+    const recommendation = track ? (track.output as ClusterTrackOutput).recommendation : null;
+    const confirmed = window.confirm(
+      `确认以「待投递」初始态把岗位 ${jobId} 加入投递看板？\n（集群只读，建单走既有 POST /api/applications）`,
+    );
+    if (!confirmed) return;
+    setJoinState({ kind: 'joining' });
+    try {
+      const res = await createApplication(jobId, recommendation?.suggestedNote);
+      setJoinState({ kind: 'joined', message: `已建单 ${res.item.id}，当前态：${res.item.status}` });
+    } catch (err: unknown) {
+      if (err instanceof ApiError && err.code === 'duplicate_active_application') {
+        setJoinState({ kind: 'error', message: '该岗位已存在非终态投递记录，无需重复建单' });
+      } else {
+        setJoinState({
+          kind: 'error',
+          message: err instanceof Error ? err.message : '加入投递看板失败',
+        });
+      }
+    }
+  }
+
+  if (loading) {
+    return (
+      <section className="battle-pack">
+        <div className="drawer-status">正在聚合五阶段产物，生成岗位备战包…</div>
+      </section>
+    );
+  }
+
+  if (error || !pack) {
+    return (
+      <section className="battle-pack">
+        <div className="drawer-status drawer-status-error" role="alert">
+          {error ?? '备战包不可用'}
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <section className="battle-pack">
+      <header className="battle-pack-head">
+        <h3>岗位备战包 · {pack.jobTitle}</h3>
+        <p>
+          引擎 {pack.engineVersion} · 决策 {pack.decision ?? '暂无'} · 总分 {pack.totalScore ?? '暂无'}
+          {pack.overallDegraded ? ' · 离线分析快照' : ''}
+        </p>
+      </header>
+
+      <ol className="battle-pack-catalog">
+        {pack.stages.map((stage, index) => (
+          <li key={stage.stageKey} className={`battle-pack-chapter battle-pack-chapter-${stage.status}`}>
+            <span className="battle-pack-chapter-order">{index + 1}</span>
+            <span className="battle-pack-chapter-role">{stage.role}</span>
+            <span className="battle-pack-chapter-status">{stage.status === 'done' ? '已归档' : '失败'}</span>
+          </li>
+        ))}
+      </ol>
+
+      <div className="battle-pack-actions">
+        <button type="button" className="cluster-btn cluster-btn-primary" onClick={handleBlobDownload}>
+          下载 Markdown（前端 Blob）
+        </button>
+        <a
+          className="cluster-btn cluster-btn-secondary"
+          href={battlePackMarkdownUrl(jobId)}
+          download={`battle-pack-${jobId}.md`}
+        >
+          从服务器下载
+        </a>
+        <button
+          type="button"
+          className="cluster-btn cluster-btn-secondary"
+          onClick={handleJoinBoard}
+          disabled={joinState.kind === 'joining'}
+        >
+          {joinState.kind === 'joining' ? '正在建单…' : '加入投递看板'}
+        </button>
+      </div>
+
+      {downloadError && (
+        <p className="cluster-agent-error" role="alert">
+          {downloadError}
+        </p>
+      )}
+      {joinState.kind === 'joined' && (
+        <p className="battle-pack-hint battle-pack-hint-ok" role="status">
+          {joinState.message}
+        </p>
+      )}
+      {joinState.kind === 'error' && (
+        <p className="battle-pack-hint cluster-agent-error" role="alert">
+          {joinState.message}
+        </p>
+      )}
+      <p className="battle-pack-footnote">备战包全部演示数据均为虚构；Markdown 内保留 jdQuote / candidateQuote 原文证据引用。</p>
+    </section>
+  );
+}
