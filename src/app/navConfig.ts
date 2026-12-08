@@ -4,6 +4,9 @@ import type { OnboardingStepKey } from '@/features/onboarding/onboardingStore';
 
 export type TabKey = 'jobs' | 'resume' | 'applications' | 'cluster' | 'compare' | 'dashboard';
 
+/** S12 侧栏内联 SVG 图标键：由 SidebarIcons 按键返回零依赖内联 SVG */
+export type NavIconKey = 'resume' | 'jobs' | 'cluster' | 'compare' | 'applications' | 'dashboard';
+
 export interface NavSubItem {
   key: TabKey;
   label: string;
@@ -11,6 +14,8 @@ export interface NavSubItem {
   duty: string;
   /** 关联的新手引导步骤；无使命步骤的功能为 null（不显示对勾与 coachmark） */
   stepKey: OnboardingStepKey | null;
+  /** S12 侧栏图标键（可选，缺省时不渲染图标但保留固定图标槽位） */
+  icon?: NavIconKey;
 }
 
 export interface NavGroup {
@@ -27,7 +32,7 @@ export const NAV_GROUPS: NavGroup[] = [
     key: 'prep',
     label: '准备',
     items: [
-      { key: 'resume', label: '简历解析', duty: '解析简历形成结构化档案', stepKey: 's1_resume' },
+      { key: 'resume', label: '简历解析', duty: '解析简历形成结构化档案', stepKey: 's1_resume', icon: 'resume' },
     ],
   },
   {
@@ -35,7 +40,7 @@ export const NAV_GROUPS: NavGroup[] = [
     key: 'discover',
     label: '发现',
     items: [
-      { key: 'jobs', label: '岗位池', duty: '浏览虚构 JD 与硬门槛', stepKey: 's2_evidence' },
+      { key: 'jobs', label: '岗位池', duty: '浏览虚构 JD 与硬门槛', stepKey: 's2_evidence', icon: 'jobs' },
     ],
   },
   {
@@ -43,8 +48,8 @@ export const NAV_GROUPS: NavGroup[] = [
     key: 'decide',
     label: '决策',
     items: [
-      { key: 'cluster', label: '决策集群', duty: '证据化评分与五角色门禁', stepKey: 's3_cluster' },
-      { key: 'compare', label: '对比决策', duty: '多岗位横向证据取舍', stepKey: null },
+      { key: 'cluster', label: '决策集群', duty: '证据化评分与五角色门禁', stepKey: 's3_cluster', icon: 'cluster' },
+      { key: 'compare', label: '对比决策', duty: '多岗位横向证据取舍', stepKey: null, icon: 'compare' },
     ],
   },
   {
@@ -52,7 +57,7 @@ export const NAV_GROUPS: NavGroup[] = [
     key: 'track',
     label: '追踪',
     items: [
-      { key: 'applications', label: '投递看板', duty: '七态状态机跟踪投递', stepKey: 's4_track' },
+      { key: 'applications', label: '投递看板', duty: '七态状态机跟踪投递', stepKey: 's4_track', icon: 'applications' },
     ],
   },
   {
@@ -60,7 +65,7 @@ export const NAV_GROUPS: NavGroup[] = [
     key: 'review',
     label: '复盘',
     items: [
-      { key: 'dashboard', label: '全景仪表盘', duty: '漏斗/分布/缺口/待办总览', stepKey: null },
+      { key: 'dashboard', label: '全景仪表盘', duty: '漏斗/分布/缺口/待办总览', stepKey: null, icon: 'dashboard' },
     ],
   },
 ];

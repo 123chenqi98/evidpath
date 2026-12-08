@@ -96,57 +96,65 @@ function App() {
         </div>
       </header>
 
+      {/* S12 外壳：app-main 满宽通栏，左列侧栏贴视口左缘全高 sticky；限宽/居中/内边距下沉到右侧 app-content-inner */}
       <main className="app-main">
-        {guestMode && (
-          <div className="guest-banner" role="status">
-            <span>演示数据均为虚构，当前为游客体验</span>
-            <button
-              type="button"
-              className="guest-banner-close"
-              aria-label="关闭游客体验提示"
-              onClick={exitGuestMode}
-            >
-              ×
-            </button>
-          </div>
-        )}
-
-        {/* S10 外壳：header → [侧边导航 | 内容面板] → footer，视图状态仍由 useState<TabKey> 持有 */}
         <div className="app-shell-row">
           <Sidebar activeTab={tab} onSelect={setTab} snapshot={onboarding} />
 
-          {/* 面板定高占位：切换视图时页面高度稳定，不发生滚动跳动 */}
-          <div className="tab-panel">
-            {tab === 'jobs' && <JobPool onGuestEnter={handleGuestEnter} onLaunchCluster={handleLaunchCluster} />}
-            {tab === 'resume' && <ResumeParser />}
-            {tab === 'applications' && <ApplicationBoard scrollSignal={boardScrollSignal} />}
-            {tab === 'cluster' && (
-              <Suspense
-                fallback={
-                  <div className="cluster-panel-placeholder drawer-status">正在载入决策集群工作台…</div>
-                }
-              >
-                <ClusterWorkbench launchSignal={clusterSignal} />
-              </Suspense>
-            )}
-            {tab === 'compare' && (
-              <Suspense
-                fallback={
-                  <div className="cluster-panel-placeholder drawer-status">正在载入对比决策台…</div>
-                }
-              >
-                <CompareDesk />
-              </Suspense>
-            )}
-            {tab === 'dashboard' && (
-              <Suspense
-                fallback={
-                  <div className="cluster-panel-placeholder drawer-status">正在载入全景仪表盘…</div>
-                }
-              >
-                <Dashboard onGoApplications={() => setTab('applications')} />
-              </Suspense>
-            )}
+          <div className="app-content">
+            <div className="app-content-inner">
+              {guestMode && (
+                <div className="guest-banner" role="status">
+                  <span>演示数据均为虚构，当前为游客体验</span>
+                  <button
+                    type="button"
+                    className="guest-banner-close"
+                    aria-label="关闭游客体验提示"
+                    onClick={exitGuestMode}
+                  >
+                    ×
+                  </button>
+                </div>
+              )}
+
+              {/* 面板定高占位：切换视图时页面高度稳定，不发生滚动跳动 */}
+              <div className="tab-panel">
+                {tab === 'jobs' && (
+                  <JobPool onGuestEnter={handleGuestEnter} onLaunchCluster={handleLaunchCluster} />
+                )}
+                {tab === 'resume' && <ResumeParser />}
+                {tab === 'applications' && <ApplicationBoard scrollSignal={boardScrollSignal} />}
+                {tab === 'cluster' && (
+                  <Suspense
+                    fallback={
+                      <div className="cluster-panel-placeholder drawer-status">
+                        正在载入决策集群工作台…
+                      </div>
+                    }
+                  >
+                    <ClusterWorkbench launchSignal={clusterSignal} />
+                  </Suspense>
+                )}
+                {tab === 'compare' && (
+                  <Suspense
+                    fallback={
+                      <div className="cluster-panel-placeholder drawer-status">正在载入对比决策台…</div>
+                    }
+                  >
+                    <CompareDesk />
+                  </Suspense>
+                )}
+                {tab === 'dashboard' && (
+                  <Suspense
+                    fallback={
+                      <div className="cluster-panel-placeholder drawer-status">正在载入全景仪表盘…</div>
+                    }
+                  >
+                    <Dashboard onGoApplications={() => setTab('applications')} />
+                  </Suspense>
+                )}
+              </div>
+            </div>
           </div>
         </div>
       </main>
