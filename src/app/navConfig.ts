@@ -2,10 +2,24 @@
 // 仅持有静态配置与查表纯函数，不访问 DOM、不持有运行时状态。
 import type { OnboardingStepKey } from '@/features/onboarding/onboardingStore';
 
-export type TabKey = 'home' | 'jobs' | 'resume' | 'applications' | 'cluster' | 'compare';
+export type TabKey =
+  | 'home'
+  | 'jobs'
+  | 'resume'
+  | 'applications'
+  | 'cluster'
+  | 'compare'
+  | 'applyKit';
 
 /** S12 侧栏内联 SVG 图标键：由 SidebarIcons 按键返回零依赖内联 SVG */
-export type NavIconKey = 'home' | 'resume' | 'jobs' | 'cluster' | 'compare' | 'applications';
+export type NavIconKey =
+  | 'home'
+  | 'resume'
+  | 'jobs'
+  | 'cluster'
+  | 'compare'
+  | 'applications'
+  | 'applyKit';
 
 export interface NavSubItem {
   key: TabKey;
@@ -63,6 +77,13 @@ export const NAV_GROUPS: NavGroup[] = [
         duty: 'KPI/待办/七态表格与时间线一站式追踪',
         stepKey: 's4_track',
         icon: 'applications',
+      },
+      {
+        key: 'applyKit',
+        label: '网申助手',
+        duty: '插件教学与档案字段一键复制填表',
+        stepKey: null,
+        icon: 'applyKit',
       },
     ],
   },

@@ -5827,3 +5827,231 @@ body {
   }
 }
 
+/* ---- S21 网申助手：插件教学 + 档案字段一键复制（仅追加；只用 :root 既有 token，零新增颜色字面值/重要声明/视口媒体查询，不改任何既有盒尺寸） ---- */
+.apply-kit {
+  margin-top: calc(var(--space) * 3);
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--space) * 2.5);
+  min-width: 0;
+}
+
+.apply-kit-guide,
+.apply-kit-copy {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  padding: 18px;
+  box-shadow: var(--shadow-card);
+  min-width: 0;
+}
+
+.apply-kit-guide h3,
+.apply-kit-copy h3 {
+  margin: 0 0 6px;
+  font-size: 16px;
+  color: var(--text-strong);
+}
+
+/* 教学步骤：序号圆点 + 标题描述，卡片语言对齐 candidate-editor-exp-card */
+.apply-kit-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.apply-kit-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--canvas);
+  padding: 12px 14px;
+  min-width: 0;
+}
+
+.apply-kit-step-index {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-pill);
+  background: var(--color-primary-soft);
+  color: var(--color-primary-strong);
+  font-size: 12px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.apply-kit-step-body {
+  min-width: 0;
+}
+
+.apply-kit-step-body h4 {
+  margin: 0 0 4px;
+  font-size: 13px;
+  color: var(--text-strong);
+}
+
+.apply-kit-step-body p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--text-base);
+}
+
+/* 无插件声明：警告色仅取自 token，不引入新配色 */
+.apply-kit-notice {
+  margin: 14px 0 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--color-warning);
+  border-radius: var(--radius-card);
+  background: var(--canvas);
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--color-warning);
+}
+
+/* 商店入口卡：两列等宽，minmax(0,1fr) 保证窄屏只收缩不横向溢出 */
+.apply-kit-store-grid {
+  margin-top: 14px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.apply-kit-store-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  text-decoration: none;
+}
+
+.apply-kit-store-card:hover {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+
+.apply-kit-store-card:focus-visible {
+  outline: 2px solid var(--color-primary-soft);
+  outline-offset: 1px;
+}
+
+.apply-kit-store-label {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
+.apply-kit-store-hint {
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-muted);
+}
+
+.apply-kit-store-go {
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-primary);
+}
+
+/* 复制区区块头操作行：固定宽度反馈槽位 + 主按钮 */
+.apply-kit-copy-head-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: calc(var(--space) * 2);
+}
+
+.apply-kit-field-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.apply-kit-field-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--canvas);
+  padding: 12px 14px;
+  min-width: 0;
+}
+
+.apply-kit-field-main {
+  flex: 1 1 320px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.apply-kit-field-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.apply-kit-field-value {
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--text-base);
+  white-space: pre-wrap;
+  word-break: break-word;
+  min-width: 0;
+}
+
+.apply-kit-field-empty {
+  color: var(--text-muted);
+}
+
+.apply-kit-field-actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* 固定宽度反馈槽位：常渲染、空文案也占位，复制前后按钮盒尺寸与页面几何零位移 */
+.apply-kit-feedback {
+  flex: none;
+  width: 168px;
+  margin: 0;
+  font-size: 12px;
+  line-height: 36px;
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  color: var(--color-primary-strong);
+}
+
+.apply-kit-feedback-error {
+  color: var(--color-danger);
+}
+
+/* 禁用态仅调透明度与光标，不改变盒尺寸 */
+.apply-kit-copy-head-row .filter-reset:disabled,
+.apply-kit-field-actions .resume-upload-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+

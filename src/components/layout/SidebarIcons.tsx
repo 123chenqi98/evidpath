@@ -59,6 +59,14 @@ const ICON_PATHS: Record<NavIconKey, ReactNode> = {
       <path d="M5.5 8.5h2M11.5 8.5h2M17.5 8.5h.5" />
     </>
   ),
+  // 网申助手：剪贴板表单（板体 + 顶夹 + 行线）
+  applyKit: (
+    <>
+      <rect x="6" y="5" width="12" height="16" rx="2" />
+      <rect x="9.5" y="3" width="5" height="3.4" rx="1" />
+      <path d="M9.5 11.5h5M9.5 15h5M9.5 18.5h3" />
+    </>
+  ),
 };
 
 export function SidebarIcon({ name, className }: SidebarIconProps) {

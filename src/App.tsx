@@ -27,6 +27,11 @@ const CompareDesk = lazy(() =>
   import('./features/compare/compareDesk').then((module) => ({ default: module.CompareDesk })),
 );
 
+// S21 网申助手按需懒加载：插件教学 + 档案字段一键复制，不增加首屏包体
+const ApplyKit = lazy(() =>
+  import('./features/applyKit/ApplyKit').then((module) => ({ default: module.ApplyKit })),
+);
+
 // S13 工作台首页按需懒加载：默认落地页同样不增加首屏包体
 const Home = lazy(() =>
   import('./features/workbench/Home').then((module) => ({ default: module.Home })),
@@ -154,6 +159,17 @@ function App() {
                     }
                   >
                     <CompareDesk />
+                  </Suspense>
+                )}
+                {tab === 'applyKit' && (
+                  <Suspense
+                    fallback={
+                      <div className="cluster-panel-placeholder drawer-status">
+                        正在载入网申助手…
+                      </div>
+                    }
+                  >
+                    <ApplyKit />
                   </Suspense>
                 )}
               </div>
