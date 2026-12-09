@@ -24,7 +24,7 @@ export function RecommendationCard({ comparison }: RecommendationCardProps) {
 
   return (
     <div className="compare-reco-block">
-      <h3 className="parsed-subhead">推荐排序（确定性规则，每条结论挂接原文证据）</h3>
+      <h3 className="parsed-subhead">结论优先 · 推荐排序（确定性规则，每条结论挂接原文证据）</h3>
       <ol className="compare-rank-list">
         {ranking.map((item) => (
           <li

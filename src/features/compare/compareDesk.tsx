@@ -1,10 +1,16 @@
-import { useState } from 'react';
-import { jobs } from '@/data/seed';
-import type { Comparison } from '@/types';
-import { fetchComparison } from '@/lib/api';
+import { useEffect, useMemo, useState } from 'react';
+import type { Comparison, Job, JobCatalogResponse } from '@/types';
+import { fetchComparison, fetchJobs } from '@/lib/api';
 import { CompareMatrix } from './CompareMatrix';
 import { RecommendationCard } from './RecommendationCard';
 import { CsvExportButton } from './CsvExportButton';
+import {
+  buildCompareHint,
+  canSubmit,
+  isEngineEligible,
+  partitionJobs,
+  toggleSelection,
+} from './compareSelection';
 
 const COMPARE_MIN = 2;
 const COMPARE_MAX = 5;
@@ -15,33 +21,66 @@ export function CompareDesk() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const count = selected.size;
-  const canSubmit = count >= COMPARE_MIN && count <= COMPARE_MAX;
+  // S18：聚合岗位目录三态替代静态 seed import；cancelled-flag 范式与 JobPool/集群工作台一致
+  const [jobs, setJobs] = useState<Job[]>([]);
+  const [catalog, setCatalog] = useState<JobCatalogResponse | null>(null);
+  const [catalogLoading, setCatalogLoading] = useState(true);
+  const [catalogError, setCatalogError] = useState<string | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
 
-  function toggleJob(jobId: string) {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(jobId)) next.delete(jobId);
-      else next.add(jobId);
-      return next;
+  useEffect(() => {
+    let cancelled = false;
+    setCatalogLoading(true);
+    setCatalogError(null);
+    fetchJobs()
+      .then((response) => {
+        if (cancelled) return;
+        setCatalog(response);
+        setJobs(response.items);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) setCatalogError(err instanceof Error ? err.message : '岗位目录加载失败');
+      })
+      .finally(() => {
+        if (!cancelled) setCatalogLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadTick]);
+
+  // 引擎可选集合：仅非远程岗（与 S17 D1 隔离口径一致），远程岗可见不可选、永不进入 selected
+  const eligibleIds = useMemo(() => {
+    const ids = new Set<string>();
+    jobs.forEach((job) => {
+      if (isEngineEligible(job)) ids.add(job.id);
     });
+    return ids;
+  }, [jobs]);
+
+  const { eligible: eligibleJobs, remote: remoteJobs } = useMemo(
+    () => partitionJobs(jobs, eligibleIds),
+    [jobs, eligibleIds],
+  );
+
+  const count = selected.size;
+  const submittable = canSubmit(selected, eligibleIds, COMPARE_MIN, COMPARE_MAX);
+  const hint = buildCompareHint(count, COMPARE_MIN, COMPARE_MAX);
+  const catalogReady = !catalogLoading && !catalogError;
+
+  function toggleJob(job: Job) {
+    setSelected((prev) => toggleSelection(prev, job.id, isEngineEligible(job), COMPARE_MAX));
   }
 
-  const hint =
-    count === 0
-      ? `请勾选至少 ${COMPARE_MIN} 个岗位再发起对比`
-      : count < COMPARE_MIN
-        ? `再选至少 ${COMPARE_MIN - count} 个岗位（当前 ${count}/${COMPARE_MAX}）`
-        : count > COMPARE_MAX
-          ? `最多选择 ${COMPARE_MAX} 个岗位，请取消 ${count - COMPARE_MAX} 个（当前 ${count} 个）`
-          : `已满足发起条件（${count}/${COMPARE_MAX}），可生成对比`;
-
   async function handleGenerate() {
-    if (!canSubmit || loading) return;
+    if (!submittable || loading) return;
+    // 双保险：提交 payload 再按可选集合过滤一次，远程岗（AJOB- 前缀）绝不进入 /api/compare
+    const jobIds = [...selected].filter((id) => eligibleIds.has(id));
+    if (jobIds.length < COMPARE_MIN || jobIds.length > COMPARE_MAX) return;
     setLoading(true);
     setError(null);
     try {
-      const res = await fetchComparison([...selected]);
+      const res = await fetchComparison(jobIds);
       setComparison(res.item);
     } catch (err: unknown) {
       setComparison(null);
@@ -56,8 +95,8 @@ export function CompareDesk() {
       <div className="compare-head">
         <h2>多岗位横向对比决策台</h2>
         <p>
-          勾选 {COMPARE_MIN}–{COMPARE_MAX} 个岗位并排比较：高信息密度对比矩阵 + 带原文证据的确定性推荐排序，
-          可一键导出 CSV。全部演示数据均为虚构。
+          勾选 {COMPARE_MIN}–{COMPARE_MAX} 个虚构校招岗并排比较：高信息密度对比矩阵 + 带原文证据的确定性推荐排序，
+          可一键导出 CSV。虚构校招岗可运行引擎对比；远程校招岗仅展示并走官方外链，不进入对比引擎。
         </p>
       </div>
 
@@ -69,45 +108,123 @@ export function CompareDesk() {
           </span>
         </div>
 
-        <div className="compare-pick-grid" role="group" aria-label="岗位多选（复选框）">
-          {jobs.map((job) => {
-            const checked = selected.has(job.id);
-            return (
-              <label
-                key={job.id}
-                className={checked ? 'compare-pick-card is-checked' : 'compare-pick-card'}
-              >
-                <input
-                  type="checkbox"
-                  className="compare-pick-check"
-                  checked={checked}
-                  onChange={() => toggleJob(job.id)}
-                />
-                <span className="compare-pick-body">
-                  <span className="compare-pick-title">{job.title}</span>
-                  <span className="compare-pick-meta">
-                    {job.company} · {job.city}
-                  </span>
-                  <span className="compare-pick-meta">
-                    {job.educationRequired} · {job.cohortRequired} · {job.recruitType}
-                  </span>
-                </span>
-              </label>
-            );
-          })}
-        </div>
+        {catalogLoading && (
+          <div className="catalog-banner catalog-banner-loading" role="status">
+            正在聚合本地虚构快照与远程校招岗位…
+          </div>
+        )}
 
-        <div className="compare-action-row">
-          <span className={canSubmit ? 'compare-hint' : 'compare-hint compare-hint-warn'}>{hint}</span>
-          <button
-            type="button"
-            className="cluster-btn cluster-btn-primary"
-            disabled={!canSubmit || loading}
-            onClick={handleGenerate}
-          >
-            {loading ? '正在生成对比…' : '生成对比'}
-          </button>
-        </div>
+        {!catalogLoading && catalogError && (
+          <div className="catalog-banner catalog-banner-error" role="alert">
+            <strong>岗位目录加载失败</strong>
+            <span>{catalogError}</span>
+            <button
+              type="button"
+              className="filter-reset"
+              onClick={() => setReloadTick((tick) => tick + 1)}
+            >
+              重新加载
+            </button>
+          </div>
+        )}
+
+        {catalogReady && catalog?.degraded === true && (
+          <div className="catalog-banner catalog-banner-warn" role="status">
+            <strong>远程校招源暂不可用</strong>
+            <span>当前展示本地虚构快照岗位，远程服务恢复后将自动重新聚合。</span>
+          </div>
+        )}
+
+        {catalogReady && (
+          <>
+            <div className="compare-pick-grid" role="group" aria-label="岗位多选（复选框，仅虚构校招岗）">
+              {eligibleJobs.map((job) => {
+                const checked = selected.has(job.id);
+                const atLimit = count >= COMPARE_MAX;
+                return (
+                  <label
+                    key={job.id}
+                    className={checked ? 'compare-pick-card is-checked' : 'compare-pick-card'}
+                  >
+                    <input
+                      type="checkbox"
+                      className="compare-pick-check"
+                      checked={checked}
+                      disabled={atLimit && !checked}
+                      onChange={() => toggleJob(job)}
+                    />
+                    <span className="compare-pick-body">
+                      <span className="compare-pick-title">{job.title}</span>
+                      <span className="compare-pick-meta">
+                        {job.company} · {job.city}
+                      </span>
+                      <span className="compare-pick-meta">
+                        {job.educationRequired} · {job.cohortRequired} · {job.recruitType}
+                      </span>
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+
+            {remoteJobs.length > 0 && (
+              <>
+                <p className="compare-pick-group-label">
+                  远程校招源 · 仅展示与官方外链投递，不进入对比引擎
+                </p>
+                <div className="compare-pick-grid" role="group" aria-label="远程校招岗（不可选）">
+                  {remoteJobs.map((job) => (
+                    <div
+                      key={job.id}
+                      className="compare-pick-card compare-pick-card-remote"
+                      aria-disabled="true"
+                    >
+                      <span className="compare-pick-body">
+                        <span className="compare-pick-origin-badge">
+                          {job.origin?.sourceLabel ?? '远程校招源'}
+                        </span>
+                        <span className="compare-pick-title">{job.title}</span>
+                        <span className="compare-pick-meta">
+                          {job.company} · {job.city}
+                        </span>
+                        <span className="compare-pick-meta">
+                          {job.educationRequired} · {job.cohortRequired} · {job.recruitType}
+                        </span>
+                        <span className="compare-pick-isolate-note">
+                          远程校招源 · 暂不支持引擎对比
+                        </span>
+                        {job.origin?.applyUrl && (
+                          <a
+                            className="compare-pick-apply"
+                            href={job.origin.applyUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            官方外链投递
+                          </a>
+                        )}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+
+            <div className="compare-action-row">
+              <span className={submittable ? 'compare-hint' : 'compare-hint compare-hint-warn'}>
+                {hint}
+              </span>
+              <button
+                type="button"
+                className="cluster-btn cluster-btn-primary"
+                disabled={!submittable || loading}
+                onClick={handleGenerate}
+              >
+                {loading ? '正在生成对比…' : '生成对比'}
+              </button>
+            </div>
+          </>
+        )}
       </div>
 
       {error && (
@@ -138,10 +255,12 @@ export function CompareDesk() {
                 检测到重复岗位，已自动去重后再对比。
               </div>
             )}
-            <CompareMatrix comparison={comparison} />
             <RecommendationCard comparison={comparison} />
+            <CompareMatrix comparison={comparison} />
             <CsvExportButton jobIds={comparison.selectedJobIds} />
-            <p className="compare-footnote">对比与排序仅聚合现有匹配引擎产物，不新增模型调用；证据均为 JD / 简历原文子串。</p>
+            <p className="compare-footnote">
+              对比与排序仅聚合现有匹配引擎产物，不新增模型调用；证据均为后端下发的 JD / 简历原文子串；远程校招岗仅展示与外链投递，不进入对比引擎。
+            </p>
           </>
         )}
       </div>
