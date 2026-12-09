@@ -62,6 +62,33 @@ export interface ParsedExperience {
   toolStack: string[];
 }
 
+/** 字段证据：置信度 + 命中该取值的原文片段（未识别时 evidence 为 null，禁止伪造） */
+export interface FieldEvidence {
+  confidence: 'high' | 'medium' | 'low';
+  /** 命中该取值的原文片段；未识别时为 null */
+  evidence: string | null;
+}
+
+/** 联系方式（S14 真实版式解析新增，识别不到为 null） */
+export interface ParsedResumeContacts {
+  phone: string | null;
+  email: string | null;
+}
+
+/** 简历解析元信息：原始文本与各关键字段的证据/置信度 */
+export interface ParsedResumeMeta {
+  /** PDF 提取的原始文本，供前端做原文对照 */
+  rawText: string;
+  fields: {
+    name: FieldEvidence;
+    education: FieldEvidence;
+    cohort: FieldEvidence;
+    targetDirections: FieldEvidence;
+    preferredCities: FieldEvidence;
+    skills: FieldEvidence;
+  };
+}
+
 /** 简历确定性解析产物（JSON / PDF 双入口同构） */
 export interface ParsedResume {
   parserVersion: string;
@@ -70,4 +97,8 @@ export interface ParsedResume {
   basic: ParsedResumeBasic;
   skills: string[];
   experiences: ParsedExperience[];
+  /** S14 新增可选字段：联系方式（PDF 真实版式入口填充，JSON 入口可不填） */
+  contacts?: ParsedResumeContacts;
+  /** S14 新增可选字段：原文与字段证据/置信度（PDF 真实版式入口填充） */
+  meta?: ParsedResumeMeta;
 }

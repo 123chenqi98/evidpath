@@ -1,9 +1,27 @@
-// 循岗 EvidPath · S2 简历确定性解析器（纯函数，无 IO、无随机、无时间依赖）
-// 两条入口共用同一套规则：
-//   parseResumeFromJson(candidate) —— 结构化 JSON 档案
-//   parseResumeFromText(text)      —— PDF 提取文本（样例 PDF 与 JSON 同构生成）
+// 循岗 EvidPath · S14 简历确定性解析器（纯函数，无 IO、无随机、无时间依赖）
+// 两条入口：
+//   parseResumeFromJson(candidate) —— 结构化 JSON 档案（S2 行为保持不变）
+//   parseResumeFromText(text)      —— PDF 提取文本
+// S14 起 parseResumeFromText 分层解析：人造标签版式 → 真实章节启发式 → 词典兜底，
+// 并为关键字段附带 confidence/evidence 证据与 meta.rawText，供前端做原文对照。
 import { PARSER_VERSION } from './jobParser.js';
 import { ACTION_VERBS, EDUCATION_LEVELS, SKILL_LEXICON } from './lexicons.js';
+import {
+  deriveCohort,
+  extractContacts,
+  inferCities,
+  inferEducation,
+  inferExperiences,
+  inferName,
+  inferSkills,
+  inferTargetDirections,
+  lowEvidence,
+  normalizeText,
+  splitSections,
+} from './resumeSections.js';
+
+// 简历解析器独立版本号（与 JD 的 PARSER_VERSION 解耦，规则变更时在此递增）
+export const RESUME_PARSER_VERSION = 'resume-parser/v2';
 
 // 工具栈：复用技能词典在指定文本上命中，去重保序
 function extractToolStack(text) {
@@ -23,7 +41,7 @@ function stripNewlines(text) {
   return text.replace(/\s*\n\s*/g, '').trim();
 }
 
-// ---- 入口 A：结构化 JSON 档案 ----
+// ---- 入口 A：结构化 JSON 档案（S2 输出结构与顺序保持不变，不追加 contacts/meta）----
 export function parseResumeFromJson(candidate) {
   return {
     parserVersion: PARSER_VERSION,
@@ -49,7 +67,7 @@ export function parseResumeFromJson(candidate) {
 }
 
 // ---- 入口 B：PDF 提取文本 ----
-// 文本约定（与 scripts/generate-sample-pdf.js 对齐）：
+// 人造标签版式（与 scripts/generate-sample-pdf.js 对齐）：
 //   姓名：李明 / 学历：本科 / 届别：2027 届
 //   目标方向：A、B   偏好城市：A、B   技能清单：A、B
 //   【类型】名称｜角色｜时间 / 职责：… / 量化指标：- … - …
@@ -96,28 +114,76 @@ function parseExperienceBlock(block) {
 }
 
 export function parseResumeFromText(text) {
-  const normalized = text.replace(/\r/g, '');
-  const name = matchLabel(normalized, '姓名') || null;
-  const education = EDUCATION_LEVELS.find((level) => normalized.includes(level)) ?? null;
-  const cohortMatch = normalized.match(/(20\d{2})\s*届/);
-  const cohort = cohortMatch ? `${cohortMatch[1]} 届` : null;
-  const targetDirections = splitList(matchLabel(normalized, '目标方向'));
-  const preferredCities = splitList(matchLabel(normalized, '偏好城市'));
-  // 技能清单可能因 PDF 自动换行跨多行，按区块截取到首个经历标记为止
-  const skillSection = normalized.match(/技能清单[：:]([\s\S]*?)(?=【|$)/);
-  const skills = skillSection ? splitList(stripNewlines(skillSection[1])) : [];
+  const normalized = normalizeText(text);
+  const sections = splitSections(normalized);
+  const contacts = extractContacts(normalized);
 
-  const blocks = normalized
+  // 基本字段：标签 → 章节启发式 → 词典兜底，全部带证据与置信度
+  const nameResult = inferName(normalized, sections, contacts);
+  const educationResult = inferEducation(normalized, sections);
+  const cohortResult = deriveCohort(normalized, sections);
+  const targetResult = inferTargetDirections(normalized);
+  const cityResult = inferCities(normalized, sections);
+
+  // 人造标签经历块：样例 PDF 沿用 S2 精确解析，保证既有深比较断言零回归
+  const legacyBlocks = normalized
     .split(/(?=【)/)
-    .map((b) => b.trim())
-    .filter((b) => b.startsWith('【'));
-  const experiences = blocks.map(parseExperienceBlock);
+    .map((block) => block.trim())
+    .filter((block) => block.startsWith('【'));
+  const experiences =
+    legacyBlocks.length > 0
+      ? legacyBlocks.map(parseExperienceBlock)
+      : inferExperiences(sections);
+
+  // 技能：存在「技能清单：」标签块时只取标签块（避免全文补扫污染样例精确口径）；
+  // 真实版式走章节原文技能名 + 全文词典补扫合并。
+  const legacySkillSection = normalized.match(/技能清单[：:]([\s\S]*?)(?=【|$)/);
+  let skills;
+  let skillsEvidence;
+  if (legacySkillSection) {
+    skills = splitList(stripNewlines(legacySkillSection[1]));
+    skillsEvidence = { confidence: 'high', evidence: legacySkillSection[0].trim() };
+  } else {
+    const skillResult = inferSkills(normalized, sections);
+    skills = skillResult.values;
+    skillsEvidence = { confidence: skillResult.confidence, evidence: skillResult.evidence };
+  }
 
   return {
-    parserVersion: PARSER_VERSION,
+    parserVersion: RESUME_PARSER_VERSION,
     entry: 'pdf',
-    basic: { name, education, cohort, targetDirections, preferredCities },
+    basic: {
+      name: nameResult.value,
+      education: educationResult.value,
+      cohort: cohortResult.value,
+      targetDirections: targetResult.values,
+      preferredCities: cityResult.values,
+    },
     skills,
     experiences,
+    contacts,
+    meta: {
+      rawText: normalized,
+      fields: {
+        name: { confidence: nameResult.confidence, evidence: nameResult.evidence },
+        education: {
+          confidence: educationResult.confidence,
+          evidence: educationResult.evidence,
+        },
+        cohort: { confidence: cohortResult.confidence, evidence: cohortResult.evidence },
+        targetDirections: {
+          confidence: targetResult.confidence,
+          evidence: targetResult.evidence,
+        },
+        preferredCities: {
+          confidence: cityResult.confidence,
+          evidence: cityResult.evidence,
+        },
+        skills: skillsEvidence,
+      },
+    },
   };
 }
+
+// 供测试与后续模块复用的空证据构造
+export { lowEvidence };

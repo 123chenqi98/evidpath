@@ -81,3 +81,57 @@ export const RISK_LEXICON = [
   { keyword: '预研', label: '入职前预研任务' },
   { keyword: '考核', label: '考核定岗' },
 ];
+
+// ============================================================================
+// S14 真实版式简历解析新增词典（只增不改：以下常量不影响 S2 既有解析口径）
+// 全部为静态常量，解析过程无 IO、无随机、无时间依赖，同输入必同输出。
+// ============================================================================
+
+// 联系方式正则：手机号 11 位（1[3-9] 开头）、常规邮箱
+export const PHONE_PATTERN = /1[3-9]\d{9}/;
+export const EMAIL_PATTERN = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/;
+
+// 姓名标签（人造标签版式兜底，样例 PDF 使用）
+export const NAME_LABELS = ['姓名'];
+
+// 求职意向 / 目标方向标签
+export const TARGET_DIRECTION_LABELS = ['目标方向', '求职意向', '意向岗位', '求职目标'];
+
+// 偏好城市标签
+export const CITY_PREFERENCE_LABELS = ['偏好城市', '意向城市', '工作地点', '期望城市'];
+
+// 学历标签、届别标签（标签分支用）
+export const EDUCATION_LABELS = ['学历', '最高学历'];
+export const COHORT_LABELS = ['届别'];
+
+// 技能章节 / 标签（长标题在前，匹配时按最长标题命中，避免「技能」抢先命中「技能清单」）
+export const SKILL_SECTION_TITLES = ['专业技能', '技能特长', '技能清单', '技能'];
+
+// 真实简历章节词典：key 为归一化章节类型，titles 为可能出现的章节标题。
+// 同一 key 内长标题在前；章节切分按「最长标题优先」匹配，允许中英文冒号与空格差异。
+export const RESUME_SECTION_RULES = [
+  { key: 'profile', titles: ['个人信息', '基本信息', '个人概况', '基本情况'] },
+  { key: 'education', titles: ['教育背景', '教育经历', '教育情况', '学历背景'] },
+  { key: 'internship', titles: ['实习经历', '实习经验', '工作经历', '工作经验', '实践经历'] },
+  { key: 'project', titles: ['项目经历', '项目经验', '项目介绍', '项目实战'] },
+  { key: 'skill', titles: ['专业技能', '技能特长', '技能清单', '技能'] },
+  { key: 'campus', titles: ['校园经历', '社团经历', '在校经历'] },
+  { key: 'honor', titles: ['荣誉奖项', '荣誉证书', '获奖情况', '获得荣誉', '证书'] },
+  { key: 'evaluation', titles: ['自我评价', '个人评价', '自我总结'] },
+];
+
+// 章节类型 → 经历 kind 的映射（ParsedExperience.kind 沿用既有字符串口径）
+export const SECTION_KIND_MAP = {
+  internship: '实习',
+  work: '工作',
+  project: '项目',
+  campus: '校园',
+};
+
+// 经历条目日期区间模式：20xx.xx-20xx.xx / 20xx年x月 / 至今，区间部分可选（兼容单起始日期）
+export const PERIOD_PATTERN =
+  /20\d{2}\s*[.\-年/]\s*\d{1,2}\s*月?\s*(?:[-–—~至到]\s*(?:20\d{2}\s*[.\-年/]\s*\d{1,2}\s*月?|至今|今))?/;
+
+// 毕业时间推导届别模式：毕业时间 2027.06 / 2027-06 / 2027 年 6 月
+export const GRADUATION_DATE_PATTERN =
+  /毕业(?:时间|年份)?\s*[：:]?\s*(20\d{2})\s*[.\-年/]\s*\d{1,2}\s*月?/;
