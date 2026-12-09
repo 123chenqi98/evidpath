@@ -4697,3 +4697,281 @@ body {
   }
 }
 
+/* ---- S15 我的档案校正编辑器：仅复用 :root token，零新色值；auto-fit 网格自适应窄屏，不新开媒体查询 ---- */
+.candidate-editor {
+  margin-top: calc(var(--space) * 3);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  padding: 18px;
+  box-shadow: var(--shadow-card);
+}
+
+.candidate-editor-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.candidate-editor-head h3 {
+  margin: 0 0 6px;
+  font-size: 14px;
+  color: var(--text-strong);
+}
+
+.candidate-editor-head p {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.candidate-editor-badge {
+  flex: none;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--canvas);
+  border: 1px solid var(--line-strong);
+  color: var(--text-muted);
+}
+
+.candidate-editor-badge-edited {
+  background: var(--color-primary-soft);
+  border-color: transparent;
+  color: var(--color-primary);
+}
+
+.candidate-editor-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.candidate-editor-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.candidate-editor-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+/* 输入控件几何锁定 36px：聚焦只换边框/outline 颜色，盒尺寸恒定，杜绝页面位移 */
+.candidate-editor-input,
+.candidate-editor-select {
+  width: 100%;
+  height: 36px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text-base);
+  font: inherit;
+  font-size: 13px;
+  padding: 0 12px;
+  outline: none;
+  min-width: 0;
+}
+
+.candidate-editor-select {
+  cursor: pointer;
+}
+
+.candidate-editor-input:focus,
+.candidate-editor-select:focus,
+.candidate-editor-textarea:focus {
+  border-color: var(--color-primary);
+  outline: 2px solid var(--color-primary-soft);
+  outline-offset: 0;
+}
+
+.candidate-editor-textarea {
+  width: 100%;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text-base);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.6;
+  padding: 8px 12px;
+  outline: none;
+  resize: vertical;
+  min-width: 0;
+}
+
+.candidate-editor-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  min-height: 36px;
+  padding: 4px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+
+.candidate-editor-chips:focus-within {
+  border-color: var(--color-primary);
+  outline: 2px solid var(--color-primary-soft);
+  outline-offset: 0;
+}
+
+.candidate-editor-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  padding: 3px 8px;
+  border-radius: var(--radius-tag);
+  background: var(--canvas);
+  border: 1px solid var(--line);
+  color: var(--text-base);
+}
+
+.candidate-editor-chip-x {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 1;
+  padding: 0 0 0 2px;
+  cursor: pointer;
+}
+
+.candidate-editor-chip-x:hover {
+  color: var(--color-danger);
+}
+
+.candidate-editor-chip-input {
+  flex: 1 1 160px;
+  min-width: 140px;
+  border: none;
+  outline: none;
+  height: 26px;
+  padding: 0;
+}
+
+.candidate-editor-chip-input:focus {
+  outline: none;
+  border-color: transparent;
+}
+
+.candidate-editor-exp-headline {
+  margin: 16px 0 10px;
+}
+
+.candidate-editor-exp-headline h4 {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-strong);
+}
+
+.candidate-editor-exp-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.candidate-editor-exp-card {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--canvas);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.candidate-editor-exp-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.candidate-editor-exp-index {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
+.candidate-editor-link-danger {
+  border: none;
+  background: transparent;
+  color: var(--color-danger);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  padding: 0;
+}
+
+.candidate-editor-add-btn {
+  margin-top: 12px;
+}
+
+.candidate-editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.candidate-editor-btn-ghost {
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text-base);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.candidate-editor-btn-ghost:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.candidate-editor-btn-ghost:focus-visible {
+  outline: 2px solid var(--color-primary-soft);
+  outline-offset: 1px;
+}
+
+.candidate-editor .filter-reset:disabled,
+.candidate-editor-btn-ghost:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.candidate-editor-status {
+  font-size: 12px;
+}
+
+.candidate-editor-status-success {
+  color: var(--color-primary-strong);
+}
+
+.candidate-editor-status-error {
+  color: var(--color-danger);
+}
+
+.candidate-editor-load-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+}
+

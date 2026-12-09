@@ -1,10 +1,6 @@
-// 表 2 · candidate：求职者档案（固定虚构候选人「李明」）
-import type {
-  EducationLevel,
-  GraduationCohort,
-  JobDirection,
-  SeedSource,
-} from './common';
+// 表 2 · candidate：求职者档案
+// S15 起 name/targetDirections 放宽为自由文本，承载真实简历校正后的档案（D2）
+import type { EducationLevel, GraduationCohort, SeedSource } from './common';
 
 /** 一段虚构经历，必须含量化指标 */
 export interface ExperienceItem {
@@ -23,12 +19,12 @@ export interface ExperienceItem {
 }
 
 export interface Candidate {
-  /** 候选人 id，固定 CAND-LIMING */
+  /** 候选人 id，服务端锁死为种子 id */
   id: string;
-  /** 固定虚构姓名「李明」 */
-  name: '李明';
-  /** 目标方向（可多选） */
-  targetDirections: JobDirection[];
+  /** 姓名（S15 放宽为自由文本，支持真实简历校正） */
+  name: string;
+  /** 目标方向（可多选；S15 放宽为自由文本，真实简历方向可能超出既有枚举） */
+  targetDirections: string[];
   /** 偏好城市 */
   preferredCities: string[];
   /** 学历 */

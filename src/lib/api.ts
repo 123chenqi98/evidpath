@@ -4,6 +4,9 @@ import type {
   ApplicationStatus,
   ApplicationsListResponse,
   BattlePackResponse,
+  CandidateDraftResponse,
+  CandidateProfileResponse,
+  CandidateResetResponse,
   ClusterBlueprintResponse,
   ClusterStageResponse,
   ComparisonResponse,
@@ -15,6 +18,7 @@ import type {
   ParsedJobProfile,
   ParsedResume,
   PlanResponse,
+  SaveCandidateRequest,
 } from '@/types';
 
 async function readError(res: Response): Promise<never> {
@@ -251,4 +255,42 @@ export async function fetchDashboardOverview(): Promise<DashboardOverviewRespons
   const res = await fetch('/api/dashboard/overview');
   if (!res.ok) return readEnvelopeError(res);
   return (await res.json()) as DashboardOverviewResponse;
+}
+
+// ---- S15 我的档案：内存 store 校正闭环，错误统一走 {error:{code,message}} 信封 ----
+
+/** 拉取当前候选人档案与 edited 标识（内存 store，进程重启回种子） */
+export async function fetchCurrentCandidate(): Promise<CandidateProfileResponse> {
+  const res = await fetch('/api/candidate');
+  if (!res.ok) return readEnvelopeError(res);
+  return (await res.json()) as CandidateProfileResponse;
+}
+
+/** 保存人工校正：可全量或部分字段；id 锁死/source 托管由服务端保证 */
+export async function saveCandidate(patch: SaveCandidateRequest): Promise<CandidateProfileResponse> {
+  const res = await fetch('/api/candidate', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(patch),
+  });
+  if (!res.ok) return readEnvelopeError(res);
+  return (await res.json()) as CandidateProfileResponse;
+}
+
+/** 把 S14 解析结果映射为 Candidate 草稿：只返回草稿，不写 store */
+export async function buildCandidateDraft(parsed: ParsedResume): Promise<CandidateDraftResponse> {
+  const res = await fetch('/api/candidate/draft', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ parsed }),
+  });
+  if (!res.ok) return readEnvelopeError(res);
+  return (await res.json()) as CandidateDraftResponse;
+}
+
+/** 仅恢复候选人种子档案（不影响投递记录），供编辑器二次确认后调用 */
+export async function resetCandidate(): Promise<CandidateResetResponse> {
+  const res = await fetch('/api/candidate/reset', { method: 'POST' });
+  if (!res.ok) return readEnvelopeError(res);
+  return (await res.json()) as CandidateResetResponse;
 }

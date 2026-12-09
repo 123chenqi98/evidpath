@@ -1,7 +1,36 @@
-import { useRef, useState } from 'react';
-import type { ParsedResume } from '@/types';
-import { parseResumeFromPdf, parseResumeFromSeed } from '@/lib/api';
+import { useEffect, useRef, useState } from 'react';
+import type { Candidate, ExperienceItem, ParsedResume } from '@/types';
+import {
+  buildCandidateDraft,
+  fetchCurrentCandidate,
+  parseResumeFromPdf,
+  parseResumeFromSeed,
+  resetCandidate,
+  saveCandidate,
+} from '@/lib/api';
 import { markOnboardingStep } from '@/features/onboarding/onboardingStore';
+
+// 学历与经历类型为服务端锁定的四值枚举，下拉选项固定
+const EDUCATION_OPTIONS = ['大专', '本科', '硕士', '博士'];
+const EXPERIENCE_KINDS = ['实习', '项目', '竞赛', '校园'];
+
+type ChipField = 'targetDirections' | 'preferredCities' | 'skills';
+
+function cloneCandidate(candidate: Candidate): Candidate {
+  return JSON.parse(JSON.stringify(candidate)) as Candidate;
+}
+
+function isSameCandidate(a: Candidate, b: Candidate): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+/** chip 输入切词：中英文逗号分割、trim、过滤空串 */
+function splitChipInput(raw: string): string[] {
+  return raw
+    .split(/[,，]/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+}
 
 // 把指标文本中的数字（含常见单位）高亮，其余原文保持不变
 function highlightMetrics(text: string) {
@@ -17,12 +46,114 @@ function highlightMetrics(text: string) {
   );
 }
 
+/** chip 输入器：回车/逗号添加、点 × 删除，支持自由文本；仅边框换色，盒尺寸恒定 */
+function ChipEditor({
+  label,
+  placeholder,
+  values,
+  onAdd,
+  onRemove,
+}: {
+  label: string;
+  placeholder: string;
+  values: string[];
+  onAdd: (additions: string[]) => void;
+  onRemove: (value: string) => void;
+}) {
+  const [text, setText] = useState('');
+
+  function commit() {
+    const additions = splitChipInput(text);
+    if (additions.length > 0) onAdd(additions);
+    setText('');
+  }
+
+  function handleChange(next: string) {
+    // 输入逗号即把逗号前的完整词条入库，逗号后文本留在输入框继续编辑
+    if (/[,，]/.test(next)) {
+      const additions = splitChipInput(next);
+      const remainder = next.split(/[,，]/).pop()?.trim() ?? '';
+      if (additions.length > 0) onAdd(additions);
+      setText(remainder);
+    } else {
+      setText(next);
+    }
+  }
+
+  return (
+    <div className="candidate-editor-field">
+      <span className="candidate-editor-label">{label}</span>
+      <div className="candidate-editor-chips">
+        {values.map((value) => (
+          <span key={value} className="candidate-editor-chip">
+            {value}
+            <button
+              type="button"
+              className="candidate-editor-chip-x"
+              aria-label={`删除 ${value}`}
+              onClick={() => onRemove(value)}
+            >
+              ×
+            </button>
+          </span>
+        ))}
+        <input
+          className="candidate-editor-input candidate-editor-chip-input"
+          value={text}
+          placeholder={placeholder}
+          onChange={(event) => handleChange(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') {
+              event.preventDefault();
+              commit();
+            }
+          }}
+          onBlur={commit}
+        />
+      </div>
+    </div>
+  );
+}
+
 export function ResumeParser() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [result, setResult] = useState<ParsedResume | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sourceLabel, setSourceLabel] = useState<string>('');
+
+  // S15 我的档案：profile 为服务端已存档案，draft 为编辑器工作副本（不自动保存）
+  const [profile, setProfile] = useState<Candidate | null>(null);
+  const [draft, setDraft] = useState<Candidate | null>(null);
+  const [profileEdited, setProfileEdited] = useState(false);
+  const [profileLoading, setProfileLoading] = useState(true);
+  const [profileError, setProfileError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [editorStatus, setEditorStatus] = useState<{
+    kind: 'success' | 'error';
+    text: string;
+  } | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const response = await fetchCurrentCandidate();
+        if (cancelled) return;
+        setProfile(response.item);
+        setDraft(cloneCandidate(response.item));
+        setProfileEdited(response.edited);
+      } catch (err: unknown) {
+        if (cancelled) return;
+        setProfileError(err instanceof Error ? err.message : '档案加载失败，请刷新重试');
+      } finally {
+        if (!cancelled) setProfileLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   async function runParsing(task: () => Promise<ParsedResume>, label: string) {
     setLoading(true);
@@ -52,6 +183,132 @@ export function ResumeParser() {
     // 允许重复选择同一文件时仍触发 change
     event.target.value = '';
   }
+
+  // 解析结果 → Candidate 草稿填充编辑器，不自动保存
+  async function handleLoadDraft(parsed: ParsedResume) {
+    try {
+      const response = await buildCandidateDraft(parsed);
+      setDraft(response.item);
+      setEditorStatus({
+        kind: 'success',
+        text: '已把解析结果载入档案草稿，校正后请点击「保存校正」（当前尚未写入档案）。',
+      });
+    } catch (err: unknown) {
+      setEditorStatus({
+        kind: 'error',
+        text: err instanceof Error ? err.message : '草稿生成失败，请重试',
+      });
+    }
+  }
+
+  function patchDraft(patch: Partial<Candidate>) {
+    setDraft((current) => (current ? { ...current, ...patch } : current));
+  }
+
+  function addChip(field: ChipField, additions: string[]) {
+    setDraft((current) => {
+      if (!current) return current;
+      const merged = [...current[field]];
+      for (const item of additions) {
+        if (!merged.includes(item)) merged.push(item);
+      }
+      return { ...current, [field]: merged };
+    });
+  }
+
+  function removeChip(field: ChipField, value: string) {
+    setDraft((current) =>
+      current ? { ...current, [field]: current[field].filter((item) => item !== value) } : current,
+    );
+  }
+
+  function updateExperience(index: number, patch: Partial<ExperienceItem>) {
+    setDraft((current) => {
+      if (!current) return current;
+      const experiences = current.experiences.map((exp, i) =>
+        i === index ? { ...exp, ...patch } : exp,
+      );
+      return { ...current, experiences };
+    });
+  }
+
+  function addExperience() {
+    setDraft((current) => {
+      if (!current) return current;
+      const blank: ExperienceItem = {
+        kind: '实习',
+        name: '',
+        role: '',
+        period: '',
+        description: '',
+        metrics: [],
+      };
+      return { ...current, experiences: [...current.experiences, blank] };
+    });
+  }
+
+  function removeExperience(index: number) {
+    setDraft((current) => {
+      if (!current) return current;
+      return { ...current, experiences: current.experiences.filter((_, i) => i !== index) };
+    });
+  }
+
+  async function handleSave() {
+    if (!draft || !profile || saving) return;
+    if (isSameCandidate(profile, draft)) return;
+    setSaving(true);
+    setEditorStatus(null);
+    try {
+      // 只发可编辑字段；id/source 由服务端托管
+      const response = await saveCandidate({
+        name: draft.name,
+        education: draft.education,
+        cohort: draft.cohort,
+        targetDirections: draft.targetDirections,
+        preferredCities: draft.preferredCities,
+        skills: draft.skills,
+        experiences: draft.experiences,
+      });
+      setProfile(response.item);
+      setDraft(cloneCandidate(response.item));
+      setProfileEdited(response.edited);
+      setEditorStatus({
+        kind: 'success',
+        text: response.edited ? '已保存校正 · 当前档案与种子不同' : '已保存 · 当前为种子档案内容',
+      });
+    } catch (err: unknown) {
+      setEditorStatus({
+        kind: 'error',
+        text: err instanceof Error ? err.message : '保存失败，请重试',
+      });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleReset() {
+    if (saving) return;
+    if (!window.confirm('确定恢复为种子档案？当前未保存的校正将被清除。')) return;
+    setSaving(true);
+    setEditorStatus(null);
+    try {
+      const response = await resetCandidate();
+      setProfile(response.item);
+      setDraft(cloneCandidate(response.item));
+      setProfileEdited(false);
+      setEditorStatus({ kind: 'success', text: '已恢复种子档案，评分链路已同步回到种子事实源。' });
+    } catch (err: unknown) {
+      setEditorStatus({
+        kind: 'error',
+        text: err instanceof Error ? err.message : '恢复失败，请重试',
+      });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const dirty = profile !== null && draft !== null && !isSameCandidate(profile, draft);
 
   return (
     <section className="resume-parser">
@@ -190,10 +447,254 @@ export function ResumeParser() {
                   </article>
                 ))}
               </div>
+
+              <div className="candidate-editor-load-bar">
+                <button
+                  type="button"
+                  className="resume-upload-btn"
+                  onClick={() => void handleLoadDraft(result)}
+                >
+                  载入到我的档案
+                </button>
+                <span className="resume-source-label">仅填充下方草稿，不会自动保存</span>
+              </div>
             </section>
           </>
         )}
       </div>
+
+      {/* S15 我的档案校正编辑器：常驻渲染、不折叠，避免展开收起造成 scrollY 位移 */}
+      <section className="candidate-editor">
+        <div className="candidate-editor-head">
+          <div>
+            <h3>我的档案（可校正）</h3>
+            <p>校正保存后，匹配/方案/面试/对比/集群/仪表盘全部评分链路立即以当前档案为事实源</p>
+          </div>
+          {!profileLoading && !profileError && (
+            <span
+              className={`candidate-editor-badge${
+                profileEdited ? ' candidate-editor-badge-edited' : ''
+              }`}
+            >
+              {profileEdited ? '已校正 · 与种子不同' : '种子档案'}
+            </span>
+          )}
+        </div>
+
+        {profileLoading && <div className="drawer-status">正在载入我的档案…</div>}
+        {profileError && (
+          <div className="drawer-status drawer-status-error" role="alert">
+            {profileError}
+          </div>
+        )}
+
+        {draft && !profileLoading && !profileError && (
+          <>
+            <div className="candidate-editor-grid">
+              <label className="candidate-editor-field">
+                <span className="candidate-editor-label">姓名</span>
+                <input
+                  className="candidate-editor-input"
+                  value={draft.name}
+                  onChange={(event) => patchDraft({ name: event.target.value })}
+                />
+              </label>
+
+              <label className="candidate-editor-field">
+                <span className="candidate-editor-label">学历</span>
+                <select
+                  className="candidate-editor-select"
+                  value={EDUCATION_OPTIONS.includes(draft.education) ? draft.education : ''}
+                  onChange={(event) =>
+                    patchDraft({ education: event.target.value as Candidate['education'] })
+                  }
+                >
+                  {!EDUCATION_OPTIONS.includes(draft.education) && (
+                    <option value="" disabled>
+                      请选择学历
+                    </option>
+                  )}
+                  {EDUCATION_OPTIONS.map((option) => (
+                    <option key={option} value={option}>
+                      {option}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="candidate-editor-field">
+                <span className="candidate-editor-label">届别</span>
+                <input
+                  className="candidate-editor-input"
+                  value={draft.cohort}
+                  onChange={(event) => patchDraft({ cohort: event.target.value })}
+                />
+              </label>
+            </div>
+
+            <div className="candidate-editor-grid">
+              <ChipEditor
+                label="目标方向（回车/逗号添加，支持自由文本）"
+                placeholder="如：数据运营"
+                values={draft.targetDirections}
+                onAdd={(additions) => addChip('targetDirections', additions)}
+                onRemove={(value) => removeChip('targetDirections', value)}
+              />
+              <ChipEditor
+                label="偏好城市（回车/逗号添加）"
+                placeholder="如：杭州"
+                values={draft.preferredCities}
+                onAdd={(additions) => addChip('preferredCities', additions)}
+                onRemove={(value) => removeChip('preferredCities', value)}
+              />
+            </div>
+
+            <ChipEditor
+              label="技能（回车/逗号添加，点 × 删除）"
+              placeholder="如：SQL"
+              values={draft.skills}
+              onAdd={(additions) => addChip('skills', additions)}
+              onRemove={(value) => removeChip('skills', value)}
+            />
+
+            <div className="candidate-editor-exp-headline">
+              <h4>经历（{draft.experiences.length} 段，可增删改，允许为 0）</h4>
+            </div>
+
+            <div className="candidate-editor-exp-list">
+              {draft.experiences.map((exp, index) => (
+                <article key={`exp-${index}`} className="candidate-editor-exp-card">
+                  <div className="candidate-editor-exp-card-head">
+                    <span className="candidate-editor-exp-index">经历 {index + 1}</span>
+                    <button
+                      type="button"
+                      className="candidate-editor-link-danger"
+                      onClick={() => removeExperience(index)}
+                    >
+                      删除本段
+                    </button>
+                  </div>
+
+                  <div className="candidate-editor-grid">
+                    <label className="candidate-editor-field">
+                      <span className="candidate-editor-label">类型</span>
+                      <select
+                        className="candidate-editor-select"
+                        value={EXPERIENCE_KINDS.includes(exp.kind) ? exp.kind : ''}
+                        onChange={(event) =>
+                          updateExperience(index, {
+                            kind: event.target.value as ExperienceItem['kind'],
+                          })
+                        }
+                      >
+                        {!EXPERIENCE_KINDS.includes(exp.kind) && (
+                          <option value="" disabled>
+                            请选择类型
+                          </option>
+                        )}
+                        {EXPERIENCE_KINDS.map((kind) => (
+                          <option key={kind} value={kind}>
+                            {kind}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+
+                    <label className="candidate-editor-field">
+                      <span className="candidate-editor-label">名称</span>
+                      <input
+                        className="candidate-editor-input"
+                        value={exp.name}
+                        placeholder="组织或项目名"
+                        onChange={(event) => updateExperience(index, { name: event.target.value })}
+                      />
+                    </label>
+
+                    <label className="candidate-editor-field">
+                      <span className="candidate-editor-label">角色</span>
+                      <input
+                        className="candidate-editor-input"
+                        value={exp.role}
+                        onChange={(event) => updateExperience(index, { role: event.target.value })}
+                      />
+                    </label>
+
+                    <label className="candidate-editor-field">
+                      <span className="candidate-editor-label">起止时间</span>
+                      <input
+                        className="candidate-editor-input"
+                        value={exp.period}
+                        placeholder="如 2026.06–2026.09"
+                        onChange={(event) => updateExperience(index, { period: event.target.value })}
+                      />
+                    </label>
+                  </div>
+
+                  <label className="candidate-editor-field">
+                    <span className="candidate-editor-label">描述</span>
+                    <textarea
+                      className="candidate-editor-textarea"
+                      rows={3}
+                      value={exp.description}
+                      onChange={(event) =>
+                        updateExperience(index, { description: event.target.value })
+                      }
+                    />
+                  </label>
+
+                  <label className="candidate-editor-field">
+                    <span className="candidate-editor-label">量化指标（每行一条，空行自动过滤）</span>
+                    <textarea
+                      className="candidate-editor-textarea"
+                      rows={3}
+                      value={exp.metrics.join('\n')}
+                      onChange={(event) =>
+                        updateExperience(index, {
+                          metrics: event.target.value
+                            .split('\n')
+                            .map((line) => line.trim())
+                            .filter(Boolean),
+                        })
+                      }
+                    />
+                  </label>
+                </article>
+              ))}
+            </div>
+
+            <button type="button" className="filter-reset candidate-editor-add-btn" onClick={addExperience}>
+              新增一段经历
+            </button>
+
+            <div className="candidate-editor-actions">
+              <button
+                type="button"
+                className="filter-reset"
+                onClick={() => void handleSave()}
+                disabled={!dirty || saving}
+              >
+                {saving ? '保存中…' : '保存校正'}
+              </button>
+              <button
+                type="button"
+                className="candidate-editor-btn-ghost"
+                onClick={() => void handleReset()}
+                disabled={saving}
+              >
+                恢复种子档案
+              </button>
+              {editorStatus && (
+                <span
+                  role="status"
+                  className={`candidate-editor-status candidate-editor-status-${editorStatus.kind}`}
+                >
+                  {editorStatus.text}
+                </span>
+              )}
+            </div>
+          </>
+        )}
+      </section>
     </section>
   );
 }
