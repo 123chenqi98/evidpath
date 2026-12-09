@@ -2,10 +2,10 @@
 // 仅持有静态配置与查表纯函数，不访问 DOM、不持有运行时状态。
 import type { OnboardingStepKey } from '@/features/onboarding/onboardingStore';
 
-export type TabKey = 'jobs' | 'resume' | 'applications' | 'cluster' | 'compare' | 'dashboard';
+export type TabKey = 'home' | 'jobs' | 'resume' | 'applications' | 'cluster' | 'compare' | 'dashboard';
 
 /** S12 侧栏内联 SVG 图标键：由 SidebarIcons 按键返回零依赖内联 SVG */
-export type NavIconKey = 'resume' | 'jobs' | 'cluster' | 'compare' | 'applications' | 'dashboard';
+export type NavIconKey = 'home' | 'resume' | 'jobs' | 'cluster' | 'compare' | 'applications' | 'dashboard';
 
 export interface NavSubItem {
   key: TabKey;
@@ -70,11 +70,30 @@ export const NAV_GROUPS: NavGroup[] = [
   },
 ];
 
-export const ALL_TAB_KEYS: TabKey[] = NAV_GROUPS.flatMap((group) =>
-  group.items.map((item) => item.key),
-);
+/**
+ * S13 工作台首页：独立顶级入口，不混入五级漏斗（无 01–05 序号、stepKey 为 null）。
+ * stepKey=null 表示首页是概览页，不参与 S10 四步使命打勾，也不产生 coachmark 锚点。
+ */
+export const HOME_TAB_KEY = 'home' as const;
 
-const ALL_SUB_ITEMS: NavSubItem[] = NAV_GROUPS.flatMap((group) => group.items);
+export const HOME_NAV_ITEM: NavSubItem = {
+  key: HOME_TAB_KEY,
+  label: '工作台首页',
+  duty: '求职进度与今日待办总览',
+  stepKey: null,
+  icon: 'home',
+};
+
+/** 首页始终排在查表首位，其后才是五级漏斗现有六项（NAV_GROUPS 顺序与内容保持不变） */
+export const ALL_TAB_KEYS: TabKey[] = [
+  HOME_TAB_KEY,
+  ...NAV_GROUPS.flatMap((group) => group.items.map((item) => item.key)),
+];
+
+const ALL_SUB_ITEMS: NavSubItem[] = [
+  HOME_NAV_ITEM,
+  ...NAV_GROUPS.flatMap((group) => group.items),
+];
 
 export function findNavSubItem(tab: TabKey): NavSubItem | null {
   return ALL_SUB_ITEMS.find((item) => item.key === tab) ?? null;

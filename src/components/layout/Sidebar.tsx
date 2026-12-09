@@ -2,7 +2,7 @@
 // 同一套 DOM 两种形态，不做汉堡菜单、不弹弹窗；coachmark 绝对定位锚定当前使命项，不占文档流。
 // 分组折叠态仅组件内存承载（默认全展开，刷新还原），含当前 coachmark 步骤的分组强制展开不可折叠。
 import { useState } from 'react';
-import { NAV_GROUPS } from '@/app/navConfig';
+import { HOME_NAV_ITEM, HOME_TAB_KEY, NAV_GROUPS } from '@/app/navConfig';
 import type { TabKey } from '@/app/navConfig';
 import { Coachmark } from '@/features/onboarding/Coachmark';
 import { OnboardingChecklist } from '@/features/onboarding/OnboardingChecklist';
@@ -42,6 +42,27 @@ export function Sidebar({ activeTab, onSelect, snapshot }: SidebarProps) {
   return (
     <nav className="app-sidebar" aria-label="功能分组导航">
       <div className="sidebar-scroll">
+        {/* S13 工作台首页：独立于五级漏斗之外的顶级入口，stepKey=null，不参与折叠/打勾/coachmark */}
+        <div className="sidebar-home-slot">
+          <button
+            type="button"
+            className={['sidebar-sub', activeTab === HOME_TAB_KEY ? 'sidebar-sub-active' : '']
+              .join(' ')
+              .trim()}
+            aria-pressed={activeTab === HOME_TAB_KEY}
+            aria-current={activeTab === HOME_TAB_KEY ? 'page' : undefined}
+            onClick={() => onSelect(HOME_TAB_KEY)}
+          >
+            <span className="sidebar-sub-icon" aria-hidden="true">
+              {HOME_NAV_ITEM.icon ? <SidebarIcon name={HOME_NAV_ITEM.icon} /> : null}
+            </span>
+            <span className="sidebar-sub-text">
+              <span className="sidebar-sub-label">{HOME_NAV_ITEM.label}</span>
+              <span className="sidebar-sub-duty">{HOME_NAV_ITEM.duty}</span>
+            </span>
+          </button>
+        </div>
+
         {NAV_GROUPS.map((group) => {
           const collapsed = isGroupCollapsed(collapse, group.key, lockedGroupKey);
           const locked = group.key === lockedGroupKey;

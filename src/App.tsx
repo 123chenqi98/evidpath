@@ -32,8 +32,14 @@ const Dashboard = lazy(() =>
   import('./features/dashboard/Dashboard').then((module) => ({ default: module.Dashboard })),
 );
 
+// S13 工作台首页按需懒加载：默认落地页同样不增加首屏包体
+const Home = lazy(() =>
+  import('./features/workbench/Home').then((module) => ({ default: module.Home })),
+);
+
 function App() {
-  const [tab, setTab] = useState<TabKey>('jobs');
+  // S13：首次打开与刷新都默认落在工作台首页，不再默认 jobs
+  const [tab, setTab] = useState<TabKey>('home');
   const guestMode = useGuestMode();
   const onboarding = useOnboardingSnapshot();
   // 游客入口触发的滚动信号：变化后看板平滑滚动到自身入口
@@ -119,6 +125,17 @@ function App() {
 
               {/* 面板定高占位：切换视图时页面高度稳定，不发生滚动跳动 */}
               <div className="tab-panel">
+                {tab === 'home' && (
+                  <Suspense
+                    fallback={
+                      <div className="cluster-panel-placeholder drawer-status">
+                        正在载入工作台首页…
+                      </div>
+                    }
+                  >
+                    <Home onNavigate={setTab} />
+                  </Suspense>
+                )}
                 {tab === 'jobs' && (
                   <JobPool onGuestEnter={handleGuestEnter} onLaunchCluster={handleLaunchCluster} />
                 )}

@@ -4422,3 +4422,282 @@ body {
   }
 }
 
+/* ====================================================================
+   S13 工作台首页 + 侧栏首页入口（本区块全部为新增选择器，不改动任何既有规则）
+   纪律：色值只取 :root 既有 token；各态切换与 CTA 跳转页面 scrollY 零位移；
+   进度条/指标卡固定槽位，数值变化只换宽度/文本，盒尺寸恒定。
+   ==================================================================== */
+
+/* ---- 侧栏首页入口：桌面端位于所有漏斗分组之前，内部按钮复用 .sidebar-sub 视觉语言 ---- */
+.sidebar-home-slot {
+  position: relative;
+  margin-bottom: calc(var(--space) * 2);
+}
+
+/* ---- 首页容器：与仪表盘同密度的纵向网格，关闭滚动锚定，异步加载只在容器内部变化 ---- */
+.workbench {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  min-height: 560px;
+  overflow-anchor: none;
+}
+
+.workbench-head h2 {
+  margin: 0 0 6px;
+  font-size: 18px;
+  color: var(--text-strong);
+}
+
+.workbench-head p {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text-muted);
+  line-height: 1.7;
+}
+
+.workbench-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  overflow-anchor: none;
+}
+
+/* 第一块：欢迎区 + 使命进度条 */
+.workbench-welcome-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-strong);
+}
+
+.workbench-welcome-copy {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text-muted);
+  line-height: 1.7;
+}
+
+.workbench-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.workbench-progress-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+
+.workbench-progress-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
+.workbench-progress-count {
+  flex: none;
+  font-size: 12px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 固定 8px 轨道槽位：进度变化只改 value 宽度百分比，轨道盒尺寸恒定、零重排 */
+.workbench-progress-track {
+  width: 100%;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--canvas);
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+
+.workbench-progress-value {
+  height: 100%;
+  background: var(--color-primary);
+  border-radius: var(--radius-pill);
+  transition: width 0.2s ease;
+}
+
+.workbench-progress-value-done {
+  background: var(--color-success);
+}
+
+/* 第二块：快速开始 CTA 网格，宽屏两行三列撑满内容区 */
+.workbench-cta-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  min-width: 0;
+}
+
+.workbench-cta {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  background: var(--canvas);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  min-width: 0;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.workbench-cta:hover {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+
+.workbench-cta:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+/* 建议下一步：只换底色与描边色，1px 边框槽位不变，盒尺寸恒定、零位移 */
+.workbench-cta-suggested,
+.workbench-cta-suggested:hover {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+
+.workbench-cta-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text-strong);
+}
+
+.workbench-cta-badge {
+  margin-left: auto;
+  flex: none;
+}
+
+.workbench-cta-desc {
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-muted);
+}
+
+/* 第三块：今日待办列表 */
+.workbench-todo-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.workbench-todo-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--canvas);
+  min-width: 0;
+}
+
+.workbench-todo-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.workbench-todo-status {
+  flex: none;
+}
+
+.workbench-todo-next {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  justify-content: flex-end;
+  max-width: 42%;
+}
+
+.workbench-todo-all {
+  align-self: flex-start;
+}
+
+/* 第四块：关键指标四卡一行，复用 dashboard-stat-card 视觉语言 */
+.workbench-metric-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  min-width: 0;
+}
+
+.workbench-metric-card {
+  align-items: flex-start;
+}
+
+.workbench-metric-hint {
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+/* ---- S13 窄屏降级（960px）：首页入口作为首个 flex:none 芯片参与容器内横向滚动，网格降列 ---- */
+@media (max-width: 960px) {
+  .sidebar-home-slot {
+    flex: none;
+    margin-bottom: 0;
+  }
+
+  .workbench-cta-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .workbench-metric-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ---- S13 极窄屏（640px）：滚动锁在容器内部，页面级零横向溢出 ---- */
+@media (max-width: 640px) {
+  .sidebar-home-slot,
+  .workbench,
+  .workbench-body,
+  .workbench-cta-grid,
+  .workbench-metric-grid,
+  .workbench-todo-item {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .workbench-cta-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .workbench-metric-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .workbench-todo-item {
+    flex-wrap: wrap;
+  }
+
+  .workbench-todo-next {
+    max-width: 100%;
+    justify-content: flex-start;
+  }
+}
+

@@ -9,6 +9,14 @@ interface SidebarIconProps {
 }
 
 const ICON_PATHS: Record<NavIconKey, ReactNode> = {
+  // 工作台首页：房屋（屋顶 + 墙体 + 门）
+  home: (
+    <>
+      <path d="M4.5 11 12 4.5 19.5 11" />
+      <path d="M6.5 10v9.5h11V10" />
+      <path d="M10.5 19.5v-5h3v5" />
+    </>
+  ),
   // 简历：文档 + 文本行
   resume: (
     <>
