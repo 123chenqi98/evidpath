@@ -1,5 +1,5 @@
 // S12 侧栏图标：按 NavIconKey 返回内联 SVG 的纯组件，零第三方依赖，全部 aria-hidden、currentColor 描边。
-// 进度环同样为内联 SVG，描边偏移随 deriveProgress 的 done/total 变化，盒尺寸恒定、不引起重排。
+// S22：使命进度环已随使命清单卡一并退役，本文件只保留导航图标。
 import type { ReactNode } from 'react';
 import type { NavIconKey } from '@/app/navConfig';
 
@@ -86,46 +86,5 @@ export function SidebarIcon({ name, className }: SidebarIconProps) {
     >
       {ICON_PATHS[name]}
     </svg>
-  );
-}
-
-interface ProgressRingProps {
-  done: number;
-  total: number;
-  allDone: boolean;
-}
-
-const RING_RADIUS = 15;
-const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
-
-export function ProgressRing({ done, total, allDone }: ProgressRingProps) {
-  const ratio = total === 0 ? 0 : done / total;
-  return (
-    <span className="sidebar-progress-ring" role="img" aria-label={`使命进度 ${done}/${total}`}>
-      <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true" focusable="false">
-        <circle
-          className="sidebar-progress-ring-track"
-          cx="18"
-          cy="18"
-          r={RING_RADIUS}
-          fill="none"
-          strokeWidth="3"
-        />
-        <circle
-          className="sidebar-progress-ring-value"
-          cx="18"
-          cy="18"
-          r={RING_RADIUS}
-          fill="none"
-          strokeWidth="3"
-          strokeLinecap="round"
-          strokeDasharray={RING_CIRCUMFERENCE}
-          strokeDashoffset={RING_CIRCUMFERENCE * (1 - ratio)}
-        />
-      </svg>
-      <span className="sidebar-progress-ring-num" aria-hidden="true">
-        {allDone ? '✓' : done}
-      </span>
-    </span>
   );
 }

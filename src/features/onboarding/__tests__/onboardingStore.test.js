@@ -39,7 +39,7 @@ describe('onboardingStore 初始空状态', () => {
     }
     expect(deriveProgress(snapshot.state)).toEqual({ done: 0, total: 4, allDone: false });
     expect(snapshot.active).toBe(true);
-    expect(snapshot.checklistOpen).toBe(true);
+    expect(snapshot.tourStepIndex).toBe(0);
   });
 });
 
@@ -131,29 +131,85 @@ describe('seen 持久化与重置', () => {
     const snapshot = rehydrated.getSnapshot();
     expect(snapshot.state.seen).toBe(true);
     expect(deriveProgress(snapshot.state).done).toBe(4);
-    // 老用户不再自动弹出引导
+    // 老用户不再自动弹出漫游，内存态步骤索引回到初始 0
     expect(snapshot.active).toBe(false);
-    expect(snapshot.checklistOpen).toBe(false);
+    expect(snapshot.tourStepIndex).toBe(0);
 
     rehydrated.resetProgress();
     const reset = rehydrated.getSnapshot();
     expect(reset.state).toEqual(createInitialState());
     expect(reset.active).toBe(true);
+    expect(reset.tourStepIndex).toBe(0);
     expect(storage.getItem(ONBOARDING_STORAGE_KEYS.seen)).toBeNull();
     expect(storage.getItem(ONBOARDING_STORAGE_KEYS.steps)).toBeNull();
   });
 
-  it('replay 仅重新开启引导，不清空已完成进度；dismissCoachmark 关闭本次', () => {
-    const store = createOnboardingStore(createMemoryStorage());
+  it('dismissTour 关闭漫游并写 seen，重开 store 不再自动弹出；startTour 不清 completed 且回到首步', () => {
+    const storage = createMemoryStorage();
+    const store = createOnboardingStore(storage);
     store.markStep('s1_resume');
-    store.dismissCoachmark();
-    expect(store.getSnapshot().active).toBe(false);
+    store.setTourStep(3);
 
-    store.replay();
+    store.dismissTour();
+    const dismissed = store.getSnapshot();
+    expect(dismissed.active).toBe(false);
+    expect(dismissed.state.seen).toBe(true);
+    // 跳过/完成同源：seen 持久化后刷新不再自动弹
+    expect(storage.getItem(ONBOARDING_STORAGE_KEYS.seen)).toBe('1');
+    const rehydrated = createOnboardingStore(storage);
+    expect(rehydrated.getSnapshot().active).toBe(false);
+
+    store.startTour();
     const replayed = store.getSnapshot();
     expect(replayed.active).toBe(true);
-    expect(replayed.checklistOpen).toBe(true);
+    expect(replayed.tourStepIndex).toBe(0);
+    // 重放只重开漫游，不清空已完成的使命进度、不删 steps 存储
     expect(replayed.state.completed.s1_resume).toBe(true);
+    expect(storage.getItem(ONBOARDING_STORAGE_KEYS.steps)).not.toBeNull();
+  });
+
+  it('setTourStep 经钳制后更新内存索引，重复写入同值返回同一快照引用', () => {
+    const store = createOnboardingStore(createMemoryStorage());
+    store.setTourStep(2);
+    expect(store.getSnapshot().tourStepIndex).toBe(2);
+
+    const before = store.getSnapshot();
+    store.setTourStep(2);
+    expect(store.getSnapshot()).toBe(before);
+
+    store.setTourStep(99);
+    expect(store.getSnapshot().tourStepIndex).toBe(5);
+    store.setTourStep(-1);
+    expect(store.getSnapshot().tourStepIndex).toBe(0);
+  });
+
+  it('setTourStep 纯内存推进，不写任何 localStorage key', () => {
+    const touchedKeys = new Set();
+    const map = new Map();
+    const probeStorage = {
+      getItem(key) {
+        touchedKeys.add(key);
+        return map.has(key) ? map.get(key) : null;
+      },
+      setItem(key, value) {
+        touchedKeys.add(key);
+        map.set(key, value);
+      },
+      removeItem(key) {
+        touchedKeys.add(key);
+        map.delete(key);
+      },
+    };
+
+    const store = createOnboardingStore(probeStorage);
+    touchedKeys.clear();
+    store.setTourStep(1);
+    store.setTourStep(4);
+    store.setTourStep(99);
+
+    expect(store.getSnapshot().tourStepIndex).toBe(5);
+    expect([...touchedKeys]).toEqual([]);
+    expect(map.size).toBe(0);
   });
 });
 

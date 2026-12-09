@@ -6,7 +6,7 @@ import { enterGuestMode, exitGuestMode, useGuestMode } from './features/applicat
 import { fetchApplications, resetDemoData } from './lib/api';
 import type { ClusterLaunchSignal } from './features/cluster/ClusterWorkbench';
 import { Sidebar } from './components/layout/Sidebar';
-import { useOnboardingSnapshot } from './features/onboarding/onboardingStore';
+import { ProductTour } from './features/onboarding/ProductTour';
 import { AssistantFab } from './features/assistant/AssistantFab';
 import { AssistantPanel } from './features/assistant/AssistantPanel';
 import {
@@ -41,7 +41,6 @@ function App() {
   // S13：首次打开与刷新都默认落在工作台首页，不再默认 jobs
   const [tab, setTab] = useState<TabKey>('home');
   const guestMode = useGuestMode();
-  const onboarding = useOnboardingSnapshot();
   // 游客入口触发的滚动信号：变化后看板平滑滚动到自身入口
   const [boardScrollSignal, setBoardScrollSignal] = useState<number | undefined>(undefined);
   // 岗位抽屉「启动决策集群」信号：带 jobId 切到集群 Tab
@@ -105,7 +104,7 @@ function App() {
       {/* S12 外壳：app-main 满宽通栏，左列侧栏贴视口左缘全高 sticky；限宽/居中/内边距下沉到右侧 app-content-inner */}
       <main className="app-main">
         <div className="app-shell-row">
-          <Sidebar activeTab={tab} onSelect={setTab} snapshot={onboarding} />
+          <Sidebar activeTab={tab} onSelect={setTab} />
 
           <div className="app-content">
             <div className="app-content-inner">
@@ -193,6 +192,9 @@ function App() {
         onNavigate={handleAssistantNavigate}
         onFirstSend={handleAssistantFirstSend}
       />
+
+      {/* S22 交互式产品漫游：fixed 浮层不占文档流，每步经 setTab 切到真实页面，z-index 盖住助手浮层 */}
+      <ProductTour onNavigate={setTab} />
     </div>
   );
 }

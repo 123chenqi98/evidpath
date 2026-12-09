@@ -1,10 +1,13 @@
-// S10 交互式新手引导 store：teach-by-doing 四步使命清单。
+// 新手引导 store：S22 起由交互式产品漫游（ProductTour）接替原就地锚点气泡 + 使命清单卡。
 // 纪律：
 // 1. 持久化只用 localStorage，key 统一 evidpath:onboarding:v1:* 前缀（seen、steps 两个）；
-//    所有存储访问全程 try/catch，隐私模式/配额失败降级内存态，绝不抛错。
+//    所有存储访问全程 try/catch，隐私模式/配额失败降级内存态，绝不抛错。S22 不新增任何 key，
+//    tourStepIndex/active 仅内存态，刷新按 seen 重新推导。
 // 2. 与 guestMode.ts 机制相互独立：游客标记是会话内存态且禁用 localStorage，本模块是独立持久化模块，禁止合并。
 // 3. 核心逻辑全部写成不依赖 DOM 的纯函数，存储以接口注入，node 环境可直接单测。
+// 4. state.completed/seen、markStep/deriveProgress/nextPendingStep 链路原样保留，供 workbench 与 5 处埋点继续消费。
 import { useSyncExternalStore } from 'react';
+import { clampTourStep } from './tourModel';
 
 export type OnboardingStepKey = 's1_resume' | 's2_evidence' | 's3_cluster' | 's4_track';
 
@@ -37,13 +40,13 @@ export interface OnboardingStorage {
   removeItem(key: string): void;
 }
 
-/** 运行时快照：state 走持久化，active/checklistOpen 仅内存态，刷新按 seen 重新推导 */
+/** 运行时快照：state 走持久化，active/tourStepIndex 仅内存态，刷新按 seen 重新推导 */
 export interface OnboardingSnapshot {
   state: OnboardingState;
-  /** coachmark 流程是否进行中（ESC 可关闭本次，重放可再次开启） */
+  /** 产品漫游是否进行中（ESC/跳过/完成可关闭本次，重放可再次开启） */
   active: boolean;
-  /** 侧边栏底部清单卡片是否展开 */
-  checklistOpen: boolean;
+  /** 漫游当前步骤索引，纯内存态，不写存储；初始 0 */
+  tourStepIndex: number;
 }
 
 export interface OnboardingStepCopy {
@@ -207,9 +210,12 @@ export interface OnboardingStore {
   getSnapshot(): OnboardingSnapshot;
   subscribe(listener: () => void): () => void;
   markStep(stepKey: OnboardingStepKey): void;
-  replay(): void;
-  dismissCoachmark(): void;
-  toggleChecklist(): void;
+  /** 重放/首次进入：开启漫游并回到首步，不清 completed、不写存储 */
+  startTour(): void;
+  /** 跳过/完成/ESC 同源：关闭漫游并持久化 seen，之后不再自动弹出 */
+  dismissTour(): void;
+  /** 纯内存推进漫游步骤，经 clampTourStep 钳制，不写存储 */
+  setTourStep(index: number): void;
   resetProgress(): void;
 }
 
@@ -229,9 +235,9 @@ export function createOnboardingStore(storage: OnboardingStorage): OnboardingSto
 
   let snapshot: OnboardingSnapshot = {
     state,
-    // 首次访问（无 seen）自动启动引导并展开清单；老用户默认收起
+    // 首次访问（无 seen）自动启动产品漫游；老用户不再自动弹出
     active: !state.seen,
-    checklistOpen: !state.seen,
+    tourStepIndex: 0,
   };
 
   const listeners = new Set<() => void>();
@@ -278,18 +284,30 @@ export function createOnboardingStore(storage: OnboardingStorage): OnboardingSto
       update({ ...snapshot, state: withSeen });
     },
 
-    replay() {
-      if (snapshot.active && snapshot.checklistOpen) return;
-      update({ ...snapshot, active: true, checklistOpen: true });
+    startTour() {
+      // 已在漫游中则不重复重置；重放入口只会在 active=false 时触发
+      if (snapshot.active) return;
+      update({ ...snapshot, active: true, tourStepIndex: 0 });
     },
 
-    dismissCoachmark() {
-      if (!snapshot.active) return;
-      update({ ...snapshot, active: false });
+    dismissTour() {
+      // 跳过与完成同源：都写 seen，刷新后不再自动弹出
+      const nextState = snapshot.state.seen
+        ? snapshot.state
+        : { ...snapshot.state, seen: true };
+      try {
+        storage.setItem(ONBOARDING_STORAGE_KEYS.seen, '1');
+      } catch {
+        // 存储不可用时降级：内存态仍关闭，当次会话不再弹出
+      }
+      if (snapshot.active === false && nextState === snapshot.state) return;
+      update({ ...snapshot, state: nextState, active: false });
     },
 
-    toggleChecklist() {
-      update({ ...snapshot, checklistOpen: !snapshot.checklistOpen });
+    setTourStep(index) {
+      const nextIndex = clampTourStep(index);
+      if (nextIndex === snapshot.tourStepIndex) return;
+      update({ ...snapshot, tourStepIndex: nextIndex });
     },
 
     resetProgress() {
@@ -299,7 +317,7 @@ export function createOnboardingStore(storage: OnboardingStorage): OnboardingSto
       } catch {
         // 存储异常不阻塞内存重置
       }
-      update({ state: createInitialState(), active: true, checklistOpen: true });
+      update({ state: createInitialState(), active: true, tourStepIndex: 0 });
     },
   };
 }
@@ -316,16 +334,16 @@ export function markOnboardingStep(stepKey: OnboardingStepKey): void {
   defaultStore.markStep(stepKey);
 }
 
-export function replayOnboarding(): void {
-  defaultStore.replay();
+export function startTour(): void {
+  defaultStore.startTour();
 }
 
-export function dismissOnboardingCoachmark(): void {
-  defaultStore.dismissCoachmark();
+export function dismissTour(): void {
+  defaultStore.dismissTour();
 }
 
-export function toggleOnboardingChecklist(): void {
-  defaultStore.toggleChecklist();
+export function setTourStep(index: number): void {
+  defaultStore.setTourStep(index);
 }
 
 export function resetOnboardingProgress(): void {
