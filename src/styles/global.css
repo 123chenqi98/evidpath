@@ -3218,7 +3218,7 @@ body {
   min-width: 0;
 }
 
-/* ---- 桌面侧边栏：224px 深色全高 sticky，左缘贴视口，右侧 1px 白色低透明分割线 ---- */
+/* ---- 桌面侧边栏：224px 浅色全高 sticky，左缘贴视口，右侧 1px 中性分割线，与右侧画布同色系 ---- */
 .app-sidebar {
   flex: 0 0 224px;
   width: 224px;
@@ -3228,8 +3228,8 @@ body {
   max-height: 100vh;
   display: flex;
   flex-direction: column;
-  background: var(--color-header-bg);
-  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--canvas);
+  border-right: 1px solid var(--line);
   overflow: hidden;
 }
 
@@ -3239,7 +3239,7 @@ body {
   overflow-y: auto;
   padding: calc(var(--space) * 2) 0;
   scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+  scrollbar-color: var(--line-strong) transparent;
 }
 
 .sidebar-scroll::-webkit-scrollbar {
@@ -3247,7 +3247,7 @@ body {
 }
 
 .sidebar-scroll::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.22);
+  background: var(--line-strong);
   border-radius: var(--radius-pill);
 }
 
@@ -3271,7 +3271,7 @@ body {
   font: inherit;
   text-align: left;
   cursor: pointer;
-  color: var(--text-on-dark-muted);
+  color: var(--text-muted);
 }
 
 .sidebar-group-head:focus-visible {
@@ -3286,7 +3286,7 @@ body {
 .sidebar-group-order {
   font-size: 11px;
   line-height: 1.4;
-  color: var(--text-on-dark-muted);
+  color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
 
@@ -3295,7 +3295,7 @@ body {
   font-weight: 700;
   letter-spacing: 0.08em;
   line-height: 1.4;
-  color: var(--text-on-dark-muted);
+  color: var(--text-muted);
 }
 
 /* caret 为固定槽位，折叠只做 transform 旋转，零布局位移 */
@@ -3303,7 +3303,7 @@ body {
   margin-left: auto;
   font-size: 12px;
   line-height: 1;
-  color: var(--text-on-dark-muted);
+  color: var(--text-muted);
   transition: transform 0.15s ease;
 }
 
@@ -3322,32 +3322,29 @@ body {
   position: relative;
 }
 
-/* 子项按钮：独立于胶囊 Tab 的导航语言（无 999 圆角，左侧 2px 指示条 + 白色低透明高亮） */
+/* 子项按钮：浅色工作台卡片语言（8px 圆角，左右内缩形成卡片槽位；默认/悬停/选中三态同尺寸，只换底色与文字色） */
 .sidebar-sub {
-  width: 100%;
   display: flex;
   align-items: flex-start;
   gap: 8px;
   text-align: left;
-  padding: 8px calc(var(--space) * 2);
+  margin: 0 calc(var(--space));
+  padding: 8px 12px;
   border: none;
-  /* 预留指示条槽位，激活态只换颜色，盒尺寸恒定 */
-  border-left: 2px solid transparent;
-  border-radius: 0;
+  border-radius: var(--radius-control);
   background: transparent;
-  color: var(--text-on-dark);
+  color: var(--text-base);
   font: inherit;
   cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .sidebar-sub:hover {
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--line);
 }
 
 .sidebar-sub-active {
-  background: rgba(255, 255, 255, 0.12);
-  border-left-color: var(--color-accent);
+  background: var(--color-primary-soft);
 }
 
 /* 固定 18px 图标槽位：任何状态下盒尺寸恒定，仅颜色随态过渡 */
@@ -3358,16 +3355,16 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: var(--text-on-dark-muted);
+  color: var(--text-muted);
   transition: color 0.15s ease;
 }
 
 .sidebar-sub:hover .sidebar-sub-icon {
-  color: var(--text-on-dark);
+  color: var(--text-base);
 }
 
 .sidebar-sub-active .sidebar-sub-icon {
-  color: var(--color-accent);
+  color: var(--color-primary);
 }
 
 .sidebar-sub-text {
@@ -3384,22 +3381,22 @@ body {
   font-size: 13px;
   font-weight: 600;
   line-height: 1.4;
-  color: var(--text-on-dark);
+  color: var(--text-strong);
   transition: color 0.15s ease;
 }
 
 .sidebar-sub-active .sidebar-sub-label {
-  color: var(--text-on-dark);
+  color: var(--color-primary-strong);
 }
 
 .sidebar-sub-duty {
   font-size: 13px;
   line-height: 1.45;
-  color: var(--text-on-dark-muted);
+  color: var(--text-muted);
 }
 
 .sidebar-sub-check {
-  color: var(--color-accent);
+  color: var(--color-primary);
   font-weight: 700;
 }
 
@@ -3467,8 +3464,8 @@ body {
 .sidebar-onboarding-slot {
   flex: none;
   padding: calc(var(--space) * 1.5);
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(255, 255, 255, 0.04);
+  border-top: 1px solid var(--line);
+  background: transparent;
 }
 
 /* 进度概览：数据来自 deriveProgress，与下方清单是「概览 + 明细」关系，非第二份数据源 */
@@ -3490,11 +3487,11 @@ body {
 }
 
 .sidebar-progress-ring-track {
-  stroke: rgba(255, 255, 255, 0.14);
+  stroke: var(--line);
 }
 
 .sidebar-progress-ring-value {
-  stroke: var(--color-accent);
+  stroke: var(--color-primary);
   transform: rotate(-90deg);
   transform-origin: center;
   /* 仅描边偏移过渡，不触发重排 */
@@ -3509,7 +3506,7 @@ body {
   justify-content: center;
   font-size: 11px;
   font-weight: 700;
-  color: var(--text-on-dark);
+  color: var(--text-strong);
   font-variant-numeric: tabular-nums;
 }
 
@@ -3522,20 +3519,20 @@ body {
 
 .sidebar-progress-label {
   font-size: 12px;
-  color: var(--text-on-dark-muted);
+  color: var(--text-muted);
 }
 
 .sidebar-progress-count {
   font-size: 13px;
   font-weight: 700;
-  color: var(--text-on-dark);
+  color: var(--text-strong);
   font-variant-numeric: tabular-nums;
 }
 
 .onboarding-card {
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--line);
   border-radius: var(--radius-control);
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--surface);
   overflow: hidden;
 }
 
@@ -3548,8 +3545,8 @@ body {
   padding: 8px 10px;
   border: none;
   border-radius: 0;
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--text-on-dark);
+  background: var(--canvas);
+  color: var(--text-strong);
   font: inherit;
   font-size: 13px;
   font-weight: 700;
@@ -3595,14 +3592,14 @@ body {
   align-items: flex-start;
   gap: 8px;
   padding: 6px 8px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--line);
   border-radius: var(--radius-control);
-  background: rgba(255, 255, 255, 0.04);
+  background: transparent;
 }
 
 .onboarding-step-current {
-  border-color: var(--color-accent);
-  background: rgba(255, 255, 255, 0.1);
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
 }
 
 .onboarding-step-mark {
@@ -3613,8 +3610,8 @@ body {
   align-items: center;
   justify-content: center;
   border-radius: var(--radius-pill);
-  background: rgba(255, 255, 255, 0.12);
-  color: var(--text-on-dark-muted);
+  background: var(--line);
+  color: var(--text-muted);
   font-size: 11px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -3641,7 +3638,7 @@ body {
   font: inherit;
   font-size: 13px;
   font-weight: 600;
-  color: var(--text-on-dark);
+  color: var(--text-strong);
   cursor: pointer;
 }
 
@@ -3651,23 +3648,23 @@ body {
 }
 
 .onboarding-step-done .onboarding-step-go {
-  color: var(--text-on-dark-muted);
+  color: var(--text-muted);
 }
 
 .onboarding-step-status {
   font-size: 12px;
-  color: var(--text-on-dark-muted);
+  color: var(--text-muted);
 }
 
 .onboarding-step-current .onboarding-step-status {
-  color: var(--color-accent);
+  color: var(--color-primary);
 }
 
 .onboarding-complete {
   padding: 8px 10px;
   border-radius: var(--radius-control);
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--text-on-dark);
+  background: var(--color-primary-soft);
+  color: var(--color-primary-strong);
   font-size: 12px;
   line-height: 1.5;
   font-weight: 600;
@@ -3699,10 +3696,10 @@ body {
 .onboarding-reset-btn {
   flex: none;
   padding: 6px 8px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  border: 1px solid var(--line-strong);
   border-radius: var(--radius-control);
   background: transparent;
-  color: var(--text-on-dark-muted);
+  color: var(--text-muted);
   font: inherit;
   font-size: 12px;
   cursor: pointer;
@@ -3723,7 +3720,7 @@ body {
   margin-top: 10px;
 }
 
-/* ---- S10/S12 窄屏降级（960px）：深色侧栏切换为顶部横向可滚动两级芯片条，不做汉堡菜单 ---- */
+/* ---- S10/S12 窄屏降级（960px）：浅色侧栏切换为顶部横向可滚动两级芯片条，不做汉堡菜单 ---- */
 @media (max-width: 960px) {
   .app-shell-row {
     flex-direction: column;
@@ -3742,7 +3739,7 @@ body {
     width: 100%;
     max-height: none;
     border-right: none;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    border-bottom: 1px solid var(--line);
     overflow: visible;
   }
 
@@ -3755,7 +3752,7 @@ body {
     overflow-y: hidden;
     padding: 8px 0;
     scrollbar-width: thin;
-    scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+    scrollbar-color: var(--line-strong) transparent;
   }
 
   .sidebar-scroll::-webkit-scrollbar {
@@ -3770,7 +3767,8 @@ body {
     gap: 6px;
     margin: 0;
     padding: 4px 6px;
-    background: rgba(255, 255, 255, 0.05);
+    background: var(--surface);
+    border: 1px solid var(--line);
     border-radius: var(--radius-control);
   }
 
@@ -3795,23 +3793,21 @@ body {
 
   .sidebar-sub {
     width: auto;
+    margin: 0;
     padding: 6px 10px;
-    border-left: none;
-    border-bottom: 2px solid transparent;
+    border: none;
     border-radius: var(--radius-control);
-    background: rgba(255, 255, 255, 0.06);
+    background: transparent;
     white-space: nowrap;
     gap: 6px;
   }
 
   .sidebar-sub:hover {
-    background: rgba(255, 255, 255, 0.12);
+    background: var(--line);
   }
 
   .sidebar-sub-active {
-    border-left-color: transparent;
-    border-bottom-color: var(--color-accent);
-    background: rgba(255, 255, 255, 0.14);
+    background: var(--color-primary-soft);
   }
 
   /* 芯片条图标收一档，与芯片高度协调 */
