@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
-import { jobs } from '@/data/seed';
-import type { Job } from '@/types';
+import { useEffect, useMemo, useState } from 'react';
+import type { Job, JobCatalogResponse } from '@/types';
+import { fetchJobs } from '@/lib/api';
 import { JobCard } from './JobCard';
 import { JobDrawer } from './JobDrawer';
 import { JobFilterBar } from './JobFilterBar';
@@ -14,8 +14,37 @@ interface JobPoolProps {
 export function JobPool({ onGuestEnter, onLaunchCluster }: JobPoolProps) {
   const [filter, setFilter] = useState<JobFilterState>(EMPTY_FILTER);
   const [selectedJob, setSelectedJob] = useState<Job | null>(null);
-  const options = useMemo(() => buildFilterOptions(jobs), []);
-  const visibleJobs = useMemo(() => filterJobs(jobs, filter), [filter]);
+  const [jobs, setJobs] = useState<Job[]>([]);
+  const [catalog, setCatalog] = useState<JobCatalogResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
+
+  // S16：挂载时拉聚合目录替代静态 import；远程故障由后端收敛为 degraded 信封，此处不白屏
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+    fetchJobs()
+      .then((response) => {
+        if (cancelled) return;
+        setCatalog(response);
+        setJobs(response.items);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) setError(err instanceof Error ? err.message : '岗位目录加载失败');
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadTick]);
+
+  const options = useMemo(() => buildFilterOptions(jobs), [jobs]);
+  const visibleJobs = useMemo(() => filterJobs(jobs, filter), [jobs, filter]);
+  const degraded = catalog?.degraded === true;
 
   return (
     <section className="job-pool">
@@ -44,13 +73,41 @@ export function JobPool({ onGuestEnter, onLaunchCluster }: JobPoolProps) {
         onReset={() => setFilter(EMPTY_FILTER)}
       />
 
-      {/* min-height 占位：结果为空时容器高度不塌陷，避免页面滚动跳动 */}
+      {/* min-height 占位：结果为空/加载/报错时容器高度不塌陷，避免页面滚动跳动 */}
       <div className="job-list" role="list">
-        {visibleJobs.length > 0 ? (
+        {loading && (
+          <div className="catalog-banner catalog-banner-loading" role="status">
+            正在聚合本地虚构快照与远程校招岗位…
+          </div>
+        )}
+
+        {!loading && error && (
+          <div className="catalog-banner catalog-banner-error" role="alert">
+            <strong>岗位目录加载失败</strong>
+            <span>{error}</span>
+            <button
+              type="button"
+              className="filter-reset"
+              onClick={() => setReloadTick((tick) => tick + 1)}
+            >
+              重新加载
+            </button>
+          </div>
+        )}
+
+        {!loading && !error && degraded && (
+          <div className="catalog-banner catalog-banner-warn" role="status">
+            <strong>远程校招源暂不可用</strong>
+            <span>当前展示本地虚构快照岗位，远程服务恢复后将自动重新聚合。</span>
+          </div>
+        )}
+
+        {!loading && !error && visibleJobs.length > 0 &&
           visibleJobs.map((job) => (
             <JobCard key={job.id} job={job} onSelect={setSelectedJob} />
-          ))
-        ) : (
+          ))}
+
+        {!loading && !error && visibleJobs.length === 0 && (
           <div className="job-empty" role="status">
             <p className="job-empty-title">没有符合当前筛选条件的岗位</p>
             <p className="job-empty-desc">试试放宽条件，或清除全部筛选后重新浏览。</p>

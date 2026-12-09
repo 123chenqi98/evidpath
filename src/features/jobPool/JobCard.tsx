@@ -7,6 +7,7 @@ interface JobCardProps {
 
 export function JobCard({ job, onSelect }: JobCardProps) {
   const clickable = typeof onSelect === 'function';
+  const isRemote = job.origin?.kind === 'remote';
   return (
     <article
       className={clickable ? 'job-card job-card-clickable' : 'job-card'}
@@ -29,6 +30,11 @@ export function JobCard({ job, onSelect }: JobCardProps) {
         <div>
           <h3 className="job-title">{job.title}</h3>
           <p className="job-company">{job.company}</p>
+          {isRemote && (
+            <p className="job-origin-line">
+              <span className="job-origin-badge">{job.origin?.sourceLabel}</span>
+            </p>
+          )}
         </div>
         <span className="job-type-badge">{job.recruitType}</span>
       </div>
@@ -51,7 +57,10 @@ export function JobCard({ job, onSelect }: JobCardProps) {
         ))}
       </div>
 
-      {clickable && <p className="job-card-cta">点击查看 JD 解析详情</p>}
+      {clickable && !isRemote && <p className="job-card-cta">点击查看 JD 解析详情</p>}
+      {clickable && isRemote && (
+        <p className="job-origin-hint">真实校招岗 · 打开详情走官方外链投递</p>
+      )}
     </article>
   );
 }

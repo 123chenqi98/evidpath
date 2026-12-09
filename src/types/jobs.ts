@@ -1,4 +1,4 @@
-// 表 1 · jobs：校招岗位（全部为虚构 JD 种子）
+// 表 1 · jobs：校招岗位（虚构 JD 种子 + S16 远程真实校招岗聚合）
 import type {
   CampusRecruitType,
   EducationLevel,
@@ -6,6 +6,22 @@ import type {
   JobDirection,
   SeedSource,
 } from './common';
+
+/** S16 多源聚合：岗位来源归属（可选字段，种子岗缺省时按既有外观渲染） */
+export interface JobOrigin {
+  /** 来源归属：种子虚构岗或远程真实岗 */
+  kind: 'seed' | 'remote';
+  /** 来源展示名，如「实习面经看板」 */
+  sourceLabel: string;
+  /** 远程快照时间（ISO 字符串），种子岗可不填 */
+  snapshotAt?: string;
+  /** 真实投递外链，远程岗填写；种子岗为 null/缺省 */
+  applyUrl?: string | null;
+  /** 公告原文链接 */
+  announcementUrl?: string | null;
+  /** 投递截止时间原文 */
+  deadline?: string | null;
+}
 
 export interface Job {
   /** 岗位 id，形如 JOB-001 */
@@ -38,4 +54,6 @@ export interface Job {
   riskClues: string[];
   /** 来源（固定标注虚构） */
   source: SeedSource;
+  /** S16 来源归属：种子岗装配 seed，远程岗装配 remote；旧数据缺省不影响既有渲染 */
+  origin?: JobOrigin;
 }

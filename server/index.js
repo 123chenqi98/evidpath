@@ -35,6 +35,7 @@ import { renderComparisonCsv } from './compare/compareCsv.js';
 import { COMPARE_ENGINE_VERSION } from './compare/compareConstants.js';
 import { buildOverview } from './dashboard/dashboardEngine.js';
 import { DASHBOARD_ENGINE_VERSION } from './dashboard/dashboardConstants.js';
+import { createJobCatalog } from './jobs/jobCatalog.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = path.resolve(__dirname, '../dist');
@@ -65,6 +66,14 @@ const applicationStore = createApplicationStore({
 // S15 我的档案：评分链路唯一候选人事实源。内存态、进程重启回种子、不写文件，
 // 所有评分路由统一从 candidateStore.getCandidate() 取当前档案，不再直读 candidateSeed。
 const candidateStore = createCandidateStore({ seedCandidate: candidateSeed });
+
+// S16 岗位聚合目录：内存 TTL 缓存，启动即有种子数据，首次请求懒拉 ai-job 远程校招岗；
+// 出站失败显式 degraded 回退种子、HTTP 恒 200。时钟在装配层注入，catalog 模块自身不引用 Date。
+const jobCatalog = createJobCatalog({
+  seedJobs: jobsSeed,
+  now: () => Date.now(),
+  isoNow: () => new Date().toISOString(),
+});
 
 // 只读联表拼装：岗位标题/城市放进 job 嵌套对象，不改 Application 本体；
 // decision 角标仅对本进程内已生成过 MatchResult 的岗位出现
@@ -116,25 +125,30 @@ app.get('/api/health', (_req, res) => {
   });
 });
 
-app.get('/api/jobs', (_req, res) => {
-  res.json({ source: 'fictional_seed', count: jobsSeed.length, items: jobsSeed });
+// S16 聚合目录：远程校招岗（≤40）在前、种子岗在后；远程故障由 catalog 收敛为 degraded 且 HTTP 仍 200
+app.get('/api/jobs', async (_req, res) => {
+  const catalog = await jobCatalog.getCatalog();
+  res.json(catalog);
 });
 
-app.get('/api/jobs/:id', (req, res) => {
-  const hit = jobsSeed.find((job) => job.id === req.params.id);
+app.get('/api/jobs/:id', async (req, res) => {
+  const hit = await jobCatalog.findJob(req.params.id);
   if (!hit) {
     return res.status(404).json({ error: 'job_not_found', id: req.params.id });
   }
-  res.json({ source: 'fictional_seed', item: hit });
+  const source = hit.origin?.kind === 'remote' ? 'aijob_remote' : 'fictional_seed';
+  res.json({ source, item: hit });
 });
 
-app.get('/api/jobs/:id/parsed', (req, res) => {
-  const hit = jobsSeed.find((job) => job.id === req.params.id);
+app.get('/api/jobs/:id/parsed', async (req, res) => {
+  const hit = await jobCatalog.findJob(req.params.id);
   if (!hit) {
     return res.status(404).json({ error: 'job_not_found', id: req.params.id });
   }
+  // 远程岗五个派生数组为空，parseJobProfile 从 jdRawText 现算，零改动复用既有解析器
+  const source = hit.origin?.kind === 'remote' ? 'aijob_remote' : 'fictional_seed';
   res.json({
-    source: 'fictional_seed',
+    source,
     parser: 'deterministic',
     item: parseJobProfile(hit),
   });

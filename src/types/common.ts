@@ -12,10 +12,10 @@ export type JobDirection = '数据分析' | 'AI 数据分析' | 'BI 分析' | '�
 /** 校招类型（本产品只收录校招岗，不含实习） */
 export type CampusRecruitType = '秋招' | '春招' | '提前批';
 
-/** 虚构数据来源标注 */
+/** 数据来源标注（S16 放宽为 boolean：种子岗 true，ai-job 远程真实岗 false） */
 export type SeedSource = {
-  /** 固定标注，全库种子均为虚构 */
-  isFictional: true;
+  /** 虚构标注：种子岗恒为 true，远程聚合岗为 false */
+  isFictional: boolean;
   /** 来源说明，例如「虚构校招 JD 种子」 */
   label: string;
 };

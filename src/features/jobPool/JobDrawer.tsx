@@ -16,6 +16,7 @@ export function JobDrawer({ job, onClose, onLaunchCluster }: JobDrawerProps) {
   const [profile, setProfile] = useState<ParsedJobProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const isRemote = job.origin?.kind === 'remote';
 
   useEffect(() => {
     let cancelled = false;
@@ -58,6 +59,11 @@ export function JobDrawer({ job, onClose, onLaunchCluster }: JobDrawerProps) {
           <div>
             <h2 className="drawer-title">{job.title}</h2>
             <p className="drawer-subtitle">{job.company}</p>
+            {isRemote && (
+              <p className="job-origin-line">
+                <span className="job-origin-badge">{job.origin?.sourceLabel}</span>
+              </p>
+            )}
           </div>
           <button type="button" className="drawer-close" onClick={onClose} aria-label="关闭详情">
             ×
@@ -74,26 +80,78 @@ export function JobDrawer({ job, onClose, onLaunchCluster }: JobDrawerProps) {
 
           {profile && (
             <>
-              <section className="drawer-section">
-                <h3>投递看板 · 本地状态机跟踪</h3>
-                <JoinApplicationButton jobId={job.id} />
-              </section>
+              {/* S16 远程岗模式：真实外链投递承接，不走本地投递状态机与评分/决策引擎 */}
+              {isRemote && (
+                <section className="drawer-section remote-apply-box">
+                  <h3>真实外链投递 · 不进本地状态机</h3>
+                  {job.origin?.applyUrl ? (
+                    <a
+                      className="remote-apply-btn"
+                      href={job.origin.applyUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      去官方入口投递
+                    </a>
+                  ) : (
+                    <>
+                      <a
+                        className="remote-apply-btn remote-apply-btn-disabled"
+                        role="link"
+                        aria-disabled="true"
+                      >
+                        去官方入口投递
+                      </a>
+                      <p className="remote-apply-note">
+                        该岗位暂未提供官方投递链接，请以公告原文入口为准。
+                      </p>
+                    </>
+                  )}
+                  <div className="remote-apply-meta">
+                    {job.origin?.deadline && (
+                      <span className="remote-apply-deadline">
+                        投递截止：{job.origin.deadline}
+                      </span>
+                    )}
+                    {job.origin?.announcementUrl && (
+                      <a
+                        className="remote-apply-link"
+                        href={job.origin.announcementUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        查看公告原文
+                      </a>
+                    )}
+                  </div>
+                </section>
+              )}
 
-              <section className="drawer-section">
-                <h3>求职决策 Agent 集群 · 五角色门禁编排</h3>
-                <div className="join-app-box">
-                  <button
-                    type="button"
-                    className="cluster-launch-btn"
-                    onClick={() => onLaunchCluster(job.id)}
-                  >
-                    启动决策集群
-                  </button>
-                  <p className="join-app-hint">带当前岗位进入「决策集群」Tab，逐阶段人工签批后产出岗位备战包。</p>
-                </div>
-              </section>
+              {!isRemote && (
+                <section className="drawer-section">
+                  <h3>投递看板 · 本地状态机跟踪</h3>
+                  <JoinApplicationButton jobId={job.id} />
+                </section>
+              )}
 
-              {profile.riskClues.length > 0 && (
+              {!isRemote && (
+                <section className="drawer-section">
+                  <h3>求职决策 Agent 集群 · 五角色门禁编排</h3>
+                  <div className="join-app-box">
+                    <button
+                      type="button"
+                      className="cluster-launch-btn"
+                      onClick={() => onLaunchCluster(job.id)}
+                    >
+                      启动决策集群
+                    </button>
+                    <p className="join-app-hint">带当前岗位进入「决策集群」Tab，逐阶段人工签批后产出岗位备战包。</p>
+                  </div>
+                </section>
+              )}
+
+              {/* 种子岗风险区块：保持既有条件渲染与证据结构原样 */}
+              {!isRemote && profile.riskClues.length > 0 && (
                 <section className="drawer-section drawer-risk">
                   <h3>风险线索 · 置顶核验</h3>
                   <div className="risk-tag-row">
@@ -114,20 +172,54 @@ export function JobDrawer({ job, onClose, onLaunchCluster }: JobDrawerProps) {
                 </section>
               )}
 
-              <section className="drawer-section">
-                <h3>匹配分析 · 混合评分引擎</h3>
-                <MatchAnalysis jobId={job.id} />
-              </section>
+              {/* 远程岗风险区块：解析为空时如实提示，不造假线索 */}
+              {isRemote && (
+                <section className="drawer-section drawer-risk">
+                  <h3>风险线索 · 置顶核验</h3>
+                  {profile.riskClues.length > 0 ? (
+                    <>
+                      <div className="risk-tag-row">
+                        {profile.riskClues.map((clue) => (
+                          <span key={clue.keyword} className="risk-tag">
+                            {clue.label}
+                          </span>
+                        ))}
+                      </div>
+                      <ul className="risk-evidence-list">
+                        {profile.riskClues.map((clue) => (
+                          <li key={clue.keyword} className="risk-evidence-item">
+                            <span className="risk-evidence-label">{clue.label}</span>
+                            <span className="risk-evidence-quote">「{clue.evidence}」</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </>
+                  ) : (
+                    <p className="remote-apply-note">暂未识别到风险线索，请结合公告原文自行核验。</p>
+                  )}
+                </section>
+              )}
 
-              <section className="drawer-section">
-                <h3>定向简历方案 · 四步证据链驱动</h3>
-                <TargetedPlan jobId={job.id} />
-              </section>
+              {!isRemote && (
+                <section className="drawer-section">
+                  <h3>匹配分析 · 混合评分引擎</h3>
+                  <MatchAnalysis jobId={job.id} />
+                </section>
+              )}
 
-              <section className="drawer-section">
-                <h3>文字版面试题单 · 仅文字题与应答要点</h3>
-                <InterviewPrepPanel jobId={job.id} />
-              </section>
+              {!isRemote && (
+                <section className="drawer-section">
+                  <h3>定向简历方案 · 四步证据链驱动</h3>
+                  <TargetedPlan jobId={job.id} />
+                </section>
+              )}
+
+              {!isRemote && (
+                <section className="drawer-section">
+                  <h3>文字版面试题单 · 仅文字题与应答要点</h3>
+                  <InterviewPrepPanel jobId={job.id} />
+                </section>
+              )}
 
               <section className="drawer-section">
                 <h3>JD 原文</h3>

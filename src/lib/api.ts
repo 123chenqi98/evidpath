@@ -13,7 +13,7 @@ import type {
   DashboardOverviewResponse,
   DemoResetResponse,
   InterviewResponse,
-  JobsListResponse,
+  JobCatalogResponse,
   MatchResponse,
   ParsedJobProfile,
   ParsedResume,
@@ -124,11 +124,14 @@ async function readEnvelopeError(res: Response): Promise<never> {
   throw new ApiError(code, message);
 }
 
-/** S11 岗位列表：供循岗助手「找岗位」意图拉全量后在前端按关键词过滤，列表信封 {source,count,items} */
-export async function fetchJobs(): Promise<JobsListResponse> {
+/**
+ * S16 聚合岗位目录：远程校招岗（≤40）+ 本地种子合并信封，含 degraded/sources 等目录元数据。
+ * 路径与函数名不变，循岗助手仅消费 items，零改动兼容。
+ */
+export async function fetchJobs(): Promise<JobCatalogResponse> {
   const res = await fetch('/api/jobs');
   if (!res.ok) return readEnvelopeError(res);
-  return (await res.json()) as JobsListResponse;
+  return (await res.json()) as JobCatalogResponse;
 }
 
 /** S5 投递看板：全量记录（服务端按 updatedAt 倒序，含 job 联表对象） */

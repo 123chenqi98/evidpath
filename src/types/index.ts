@@ -1,6 +1,7 @@
 // 四张表类型统一出口
 import type { Candidate, ExperienceItem } from './candidate';
 import type { EducationLevel } from './common';
+import type { Job } from './jobs';
 import type { ParsedResume } from './parsed';
 
 export type {
@@ -11,7 +12,7 @@ export type {
   SeedSource,
   ISOTimestamp,
 } from './common';
-export type { Job } from './jobs';
+export type { Job, JobOrigin } from './jobs';
 export type { Candidate, ExperienceItem } from './candidate';
 export type {
   MatchDimension,
@@ -158,3 +159,33 @@ export type CandidateErrorCode =
   | 'invalid_education'
   | 'invalid_experience_kind'
   | 'candidate_id_locked';
+
+// ---- S16 岗位池多源聚合：聚合目录信封（本区块仅新增，不改既有类型）----
+
+/** 目录来源计数项：远程降级为 0 条时 sources 中不出现 remote 项 */
+export interface JobCatalogSource {
+  kind: 'seed' | 'remote';
+  label: string;
+  count: number;
+}
+
+/** 远程降级机器可读原因，与服务端 aiJobAdapter 错误码一一对齐 */
+export type JobCatalogDegradeReason =
+  | 'aijob_timeout'
+  | 'aijob_http_error'
+  | 'aijob_bad_payload'
+  | 'aijob_unreachable';
+
+/** GET /api/jobs 聚合目录信封：远程校招岗在前、种子岗在后；故障时 degraded=true 且 HTTP 仍 200 */
+export interface JobCatalogResponse {
+  source: 'aggregated_catalog';
+  snapshotAt: string | null;
+  degraded: boolean;
+  degradeReason: JobCatalogDegradeReason | null;
+  /** 预留翻页字段，本任务不做加载更多，远程第一页拉完通常为 true */
+  hasMore: boolean;
+  pageToken: string | null;
+  count: number;
+  sources: JobCatalogSource[];
+  items: Job[];
+}
