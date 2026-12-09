@@ -183,7 +183,7 @@ async function resolveCompare(route: IntentRoute): Promise<AssistantCard> {
 async function resolveProgress(): Promise<AssistantCard> {
   const response = await fetchDashboardOverview();
   const { funnel, todos } = response.item;
-  const text = `投递记录共 ${funnel.total} 条 · 待办 ${todos.length} 项。漏斗各阶段明细与待办流转可在「04 追踪 · 投递看板」处理。`;
+  const text = `投递记录共 ${funnel.total} 条 · 待办 ${todos.length} 项。漏斗各阶段明细与待办流转可在「04 追踪 · 投递追踪」处理。`;
   return {
     kind: 'progress',
     degraded: response.degraded,

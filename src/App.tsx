@@ -27,11 +27,6 @@ const CompareDesk = lazy(() =>
   import('./features/compare/compareDesk').then((module) => ({ default: module.CompareDesk })),
 );
 
-// S9 求职全景仪表盘按需懒加载，不增加首屏包体
-const Dashboard = lazy(() =>
-  import('./features/dashboard/Dashboard').then((module) => ({ default: module.Dashboard })),
-);
-
 // S13 工作台首页按需懒加载：默认落地页同样不增加首屏包体
 const Home = lazy(() =>
   import('./features/workbench/Home').then((module) => ({ default: module.Home })),
@@ -159,15 +154,6 @@ function App() {
                     }
                   >
                     <CompareDesk />
-                  </Suspense>
-                )}
-                {tab === 'dashboard' && (
-                  <Suspense
-                    fallback={
-                      <div className="cluster-panel-placeholder drawer-status">正在载入全景仪表盘…</div>
-                    }
-                  >
-                    <Dashboard onGoApplications={() => setTab('applications')} />
                   </Suspense>
                 )}
               </div>

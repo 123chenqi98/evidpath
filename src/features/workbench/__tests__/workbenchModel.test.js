@@ -160,7 +160,7 @@ describe('buildWorkbenchModel 建议下一步 CTA 映射', () => {
     expect(suggestedTabs(model)).toEqual(['cluster']);
   });
 
-  it('完成 s1+s2+s3：建议下一步高亮投递看板（applications）', () => {
+  it('完成 s1+s2+s3：建议下一步高亮投递追踪（applications）', () => {
     let state = markStep(createInitialState(), 's1_resume');
     state = markStep(state, 's2_evidence');
     state = markStep(state, 's3_cluster');
@@ -183,14 +183,13 @@ describe('buildWorkbenchModel 建议下一步 CTA 映射', () => {
     expect(model.progressPercent).toBe(100);
   });
 
-  it('CTA 静态配置覆盖六个现有功能且每张卡字段完整', () => {
+  it('CTA 静态配置覆盖五个现有功能且每张卡字段完整', () => {
     expect(WORKBENCH_CTAS.map((cta) => cta.tab)).toEqual([
       'resume',
       'jobs',
       'cluster',
       'compare',
       'applications',
-      'dashboard',
     ]);
     for (const cta of WORKBENCH_CTAS) {
       expect(typeof cta.title).toBe('string');

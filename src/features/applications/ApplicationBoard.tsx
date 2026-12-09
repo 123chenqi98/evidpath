@@ -1,26 +1,47 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ApplicationStatus, ApplicationView } from '@/types';
+// S19 投递追踪整合容器：KPI 条 / 行内可写待办 / 全部投递七态表格 / 行内时间线 / 折叠复盘区。
+// 纪律：
+// 1. 双取数解耦：applications 可写主链失败仅影响记录表格；overview 失败只让 KPI/待办/复盘区内联降级，
+//    记录表格与全部写操作仍可用。overview 不新增任何存储，失败可独立重试。
+// 2. 所有请求只走 src/lib/api.ts 既有封装，本目录不出现直接 fetch；写后刷新 applications，并静默刷新 overview。
+// 3. 保留 reset/scrollSignal/actionError 既有范式；游客滚动信号、409 错误横幅、window.confirm 删除口径不变。
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { ApplicationStatus, ApplicationView, DashboardOverview } from '@/types';
 import {
   ApiError,
   deleteApplicationRecord,
   fetchApplications,
+  fetchDashboardOverview,
   patchApplicationStatus,
   resetDemoData,
 } from '@/lib/api';
-import { ApplicationCard } from './ApplicationCard';
-import { nextPrimaryStatus, STATUS_ORDER } from './transitions';
+import { ApplicationRow, TodoActionCell } from './ApplicationCard';
+import { nextPrimaryStatus } from './transitions';
+import { buildTrackingKpi } from './trackingModel';
+
+// 折叠复盘区按需懒加载：三个只读面板随独立分包载入，不增加首屏包体
+const ReviewFold = lazy(() =>
+  import('./ReviewFold').then((module) => ({ default: module.ReviewFold })),
+);
 
 interface ApplicationBoardProps {
-  /** 游客模式触发时传入的时间戳信号：变化后平滑滚动到看板入口，不跳页面 */
+  /** 游客模式触发时传入的时间戳信号：变化后平滑滚动到追踪页入口，不跳页面 */
   scrollSignal?: number;
+}
+
+function errorMessage(err: unknown, fallback: string): string {
+  return err instanceof ApiError ? err.message : err instanceof Error ? err.message : fallback;
 }
 
 export function ApplicationBoard({ scrollSignal }: ApplicationBoardProps) {
   const [items, setItems] = useState<ApplicationView[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [overview, setOverview] = useState<DashboardOverview | null>(null);
+  const [overviewLoading, setOverviewLoading] = useState(true);
+  const [overviewError, setOverviewError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [reviewOpen, setReviewOpen] = useState(false);
   const boardRef = useRef<HTMLElement>(null);
 
   const load = useCallback(async () => {
@@ -29,15 +50,31 @@ export function ApplicationBoard({ scrollSignal }: ApplicationBoardProps) {
       setItems(body.items);
       setError(null);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : '投递记录加载失败');
+      setError(errorMessage(err, '投递记录加载失败'));
     } finally {
       setLoading(false);
     }
   }, []);
 
+  // initial=true 用于首屏与手动重试（展示占位）；写后静默刷新传 false，避免占位闪烁与盒高跳动
+  const loadOverview = useCallback(async (initial: boolean) => {
+    if (initial) setOverviewLoading(true);
+    setOverviewError(null);
+    try {
+      const body = await fetchDashboardOverview();
+      setOverview(body.item);
+    } catch (err: unknown) {
+      setOverview(null);
+      setOverviewError(errorMessage(err, '求职概览数据加载失败'));
+    } finally {
+      if (initial) setOverviewLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     void load();
-  }, [load]);
+    void loadOverview(true);
+  }, [load, loadOverview]);
 
   // 游客入口滚动：同页平滑滚动，无路由跳转、无全屏刷新
   useEffect(() => {
@@ -45,14 +82,23 @@ export function ApplicationBoard({ scrollSignal }: ApplicationBoardProps) {
     boardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, [scrollSignal]);
 
+  // 待办行用 applicationId 关联完整记录后再调 patch；overview 未到达或记录缺失时不渲染伪按钮
+  const itemById = useMemo(() => {
+    const map = new Map<string, ApplicationView>();
+    for (const item of items) map.set(item.id, item);
+    return map;
+  }, [items]);
+
   async function runAction(action: () => Promise<unknown>) {
     setBusy(true);
     setActionError(null);
     try {
       await action();
       await load();
+      // 概览静默刷新：失败只让概览区块内联降级，不影响写操作主链
+      void loadOverview(false);
     } catch (err: unknown) {
-      setActionError(err instanceof ApiError ? err.message : err instanceof Error ? err.message : '操作失败');
+      setActionError(errorMessage(err, '操作失败'));
     } finally {
       setBusy(false);
     }
@@ -80,19 +126,22 @@ export function ApplicationBoard({ scrollSignal }: ApplicationBoardProps) {
     try {
       await resetDemoData();
       await load(); // 原地刷新：列表区 min-height 锁定，重置前后零滚动跳动
+      void loadOverview(false);
     } catch (err: unknown) {
-      setActionError(err instanceof Error ? err.message : '重置失败');
+      setActionError(errorMessage(err, '重置失败'));
     } finally {
       setBusy(false);
     }
   }
 
+  const kpis = overview ? buildTrackingKpi(overview) : [];
+
   return (
-    <section className="application-board" ref={boardRef}>
+    <section className="application-board track-page" ref={boardRef}>
       <div className="board-head">
         <div>
-          <h2>投递看板</h2>
-          <p>本地状态机驱动：七态流转确定性校验，服务端内存态、重启即回演示种子</p>
+          <h2>投递追踪</h2>
+          <p>KPI、行内待办、七态表格与时间线一站式追踪；服务端内存态、重启即回演示种子</p>
         </div>
         <div className="board-head-right">
           <span className="board-count">共 {items.length} 条</span>
@@ -108,26 +157,207 @@ export function ApplicationBoard({ scrollSignal }: ApplicationBoardProps) {
         </div>
       )}
 
-      {/* min-height 锁定列表区：加载/重置/流转前后盒高不塌陷，杜绝滚动跳动 */}
-      <div className="kanban-grid" aria-busy={busy}>
-        {STATUS_ORDER.map((status) => {
-          const columnItems = items.filter((item) => item.status === status);
-          return (
-            <div key={status} className="kanban-col">
-              <div className="kanban-col-head">
-                <span className="kanban-col-name">{status}</span>
-                <span className="kanban-col-count">{columnItems.length}</span>
+      {/* 区块 1：KPI 条（overview 真实字段，零值兜底、无 NaN） */}
+      <section className="dashboard-panel" aria-labelledby="track-kpi-title">
+        <div className="dashboard-panel-head">
+          <div>
+            <h3 id="track-kpi-title" className="dashboard-panel-title">
+              关键指标
+            </h3>
+            <p className="dashboard-panel-source">
+              数据来源：GET /api/dashboard/overview 真实字段；仅展示当前快照，零值兜底不伪造趋势
+            </p>
+          </div>
+        </div>
+        {overviewLoading && !overview ? (
+          <div className="cluster-panel-placeholder drawer-status" role="status">
+            正在聚合关键指标…
+          </div>
+        ) : overviewError && !overview ? (
+          <div className="dashboard-error-block" role="alert">
+            <div className="drawer-status drawer-status-error">{overviewError}</div>
+            <button
+              type="button"
+              className="cluster-btn cluster-btn-secondary dashboard-retry-btn"
+              onClick={() => void loadOverview(true)}
+            >
+              重新加载
+            </button>
+          </div>
+        ) : (
+          overview && (
+            <>
+              {overview.overallDegraded && (
+                <div className="degraded-banner" role="status">
+                  离线分析快照：语义层未连通，当前指标由确定性规则与预置证据聚合生成，数字口径仍可完整追溯。
+                </div>
+              )}
+              <div className="track-kpi-grid">
+                {kpis.map((kpi) => (
+                  <div key={kpi.key} className="dashboard-stat-card">
+                    <span className="dashboard-stat-num">{kpi.value}</span>
+                    <span className="dashboard-stat-label">{kpi.label}</span>
+                    <span className="track-kpi-hint">{kpi.hint}</span>
+                  </div>
+                ))}
               </div>
-              <div className="kanban-col-body">
-                {loading ? (
-                  <div className="kanban-col-empty">加载中…</div>
-                ) : error ? (
-                  <div className="kanban-col-empty kanban-col-error">{error}</div>
-                ) : columnItems.length === 0 ? (
-                  <div className="kanban-col-empty">暂无记录</div>
-                ) : (
-                  columnItems.map((item) => (
-                    <ApplicationCard
+            </>
+          )
+        )}
+      </section>
+
+      {/* 区块 2：行内待办（可写，overview.todos 驱动，关联完整记录后直接调 patch，不再跳页） */}
+      <section className="dashboard-panel" aria-labelledby="track-todo-title">
+        <div className="dashboard-panel-head">
+          <div>
+            <h3 id="track-todo-title" className="dashboard-panel-title">
+              待推进待办（可就地处理）
+            </h3>
+            <p className="dashboard-panel-source">
+              数据来源：overview.todos 非终态记录 + 状态机 nextStatuses；主推进与关闭/拒绝直接写入，无需跳页
+            </p>
+          </div>
+        </div>
+        {overviewLoading && !overview ? (
+          <div className="cluster-panel-placeholder drawer-status" role="status">
+            正在拉取待办清单…
+          </div>
+        ) : overviewError && !overview ? (
+          <div className="dashboard-error-block" role="alert">
+            <div className="drawer-status drawer-status-error">{overviewError}</div>
+            <button
+              type="button"
+              className="cluster-btn cluster-btn-secondary dashboard-retry-btn"
+              onClick={() => void loadOverview(true)}
+            >
+              重新加载
+            </button>
+          </div>
+        ) : overview && overview.todos.length === 0 ? (
+          <div className="dashboard-empty" role="status">
+            暂无待推进的非终态投递记录，所有投递均已进入终态。
+          </div>
+        ) : (
+          overview && (
+            <div className="dashboard-table-wrap">
+              <table className="compare-table dashboard-table">
+                <thead>
+                  <tr>
+                    <th scope="col" className="compare-table-index">
+                      记录 ID
+                    </th>
+                    <th scope="col">岗位</th>
+                    <th scope="col">当前态</th>
+                    <th scope="col">合法下一步</th>
+                    <th scope="col">备注</th>
+                    <th scope="col">操作</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {overview.todos.map((todo) => {
+                    const linked = itemById.get(todo.applicationId);
+                    return (
+                      <tr key={todo.applicationId} className="track-row">
+                        <th scope="row" className="dashboard-cell-token track-cell-id">
+                          {todo.applicationId}
+                        </th>
+                        <td>
+                          <div className="track-cell-job">
+                            <span className="dashboard-todo-title">{todo.title ?? todo.jobId}</span>
+                            <span className="compare-table-sub dashboard-cell-token">{todo.jobId}</span>
+                          </div>
+                        </td>
+                        <td>
+                          <span className="verdict-pill verdict-partial">{todo.status}</span>
+                        </td>
+                        <td className="dashboard-cell-next">
+                          {todo.nextStatuses.length === 0 ? (
+                            <span className="compare-cell-empty">无</span>
+                          ) : (
+                            todo.nextStatuses.map((next) => (
+                              <span key={next} className="dashboard-next-tag">
+                                {next}
+                              </span>
+                            ))
+                          )}
+                        </td>
+                        <td className="dashboard-cell-note">
+                          {todo.note || <span className="compare-cell-empty">—</span>}
+                        </td>
+                        <td>
+                          {linked ? (
+                            <TodoActionCell
+                              item={linked}
+                              busy={busy}
+                              onAdvance={handleAdvance}
+                              onTransition={handleTransition}
+                            />
+                          ) : (
+                            <span className="compare-cell-empty">记录加载中，暂不可操作</span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )
+        )}
+      </section>
+
+      {/* 区块 3 + 4：全部投递七态表格（替代 kanban）与行内时间线展开 */}
+      <section className="dashboard-panel" aria-labelledby="track-table-title">
+        <div className="dashboard-panel-head">
+          <div>
+            <h3 id="track-table-title" className="dashboard-panel-title">
+              全部投递（七态状态机）
+            </h3>
+            <p className="dashboard-panel-source">
+              数据来源：GET /api/applications 全量记录（服务端按 updatedAt 倒序）；展开行可查看确定性推导的记录时间线
+            </p>
+          </div>
+        </div>
+        {/* min-height 560px 锁定：加载/流转/重置/展开前后盒高不塌陷，杜绝滚动跳动 */}
+        <div className="track-table-body">
+          {loading ? (
+            <div className="cluster-panel-placeholder drawer-status" role="status">
+              正在载入投递记录…
+            </div>
+          ) : error ? (
+            <div className="dashboard-error-block" role="alert">
+              <div className="drawer-status drawer-status-error">{error}</div>
+              <button
+                type="button"
+                className="cluster-btn cluster-btn-secondary dashboard-retry-btn"
+                onClick={() => void load()}
+              >
+                重新加载
+              </button>
+            </div>
+          ) : items.length === 0 ? (
+            <div className="dashboard-empty" role="status">
+              暂无投递记录，可在岗位抽屉或岗位备战包中点击「加入投递看板」新建。
+            </div>
+          ) : (
+            <div className="dashboard-table-wrap">
+              <table className="compare-table dashboard-table">
+                <thead>
+                  <tr>
+                    <th scope="col" className="compare-table-index">
+                      记录 ID
+                    </th>
+                    <th scope="col">岗位</th>
+                    <th scope="col">当前态</th>
+                    <th scope="col">备注</th>
+                    <th scope="col">投递时间</th>
+                    <th scope="col">更新时间</th>
+                    <th scope="col">操作</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {items.map((item) => (
+                    <ApplicationRow
                       key={item.id}
                       item={item}
                       busy={busy}
@@ -135,13 +365,58 @@ export function ApplicationBoard({ scrollSignal }: ApplicationBoardProps) {
                       onTransition={handleTransition}
                       onDelete={handleDelete}
                     />
-                  ))
-                )}
-              </div>
+                  ))}
+                </tbody>
+              </table>
             </div>
-          );
-        })}
-      </div>
+          )}
+        </div>
+      </section>
+
+      {/* 区块 5：折叠复盘区（默认收起，懒加载整块复用三个既有只读面板，面板内部零改动） */}
+      <section className="track-review-fold" aria-labelledby="track-review-title">
+        <button
+          type="button"
+          className="track-review-head"
+          aria-expanded={reviewOpen}
+          onClick={() => setReviewOpen((open) => !open)}
+        >
+          <span className="track-review-title" id="track-review-title">
+            复盘分析（投递漏斗 / 分数与档位分布 / 能力缺口）
+          </span>
+          <span className={reviewOpen ? 'evidence-caret evidence-caret-open' : 'evidence-caret'}>▾</span>
+        </button>
+        {reviewOpen && (
+          <>
+            {overviewLoading && !overview ? (
+              <div className="cluster-panel-placeholder drawer-status" role="status">
+                正在聚合复盘分析数据…
+              </div>
+            ) : overviewError && !overview ? (
+              <div className="dashboard-error-block" role="alert">
+                <div className="drawer-status drawer-status-error">{overviewError}</div>
+                <button
+                  type="button"
+                  className="cluster-btn cluster-btn-secondary dashboard-retry-btn"
+                  onClick={() => void loadOverview(true)}
+                >
+                  重新加载
+                </button>
+              </div>
+            ) : (
+              overview && (
+                <Suspense
+                  fallback={
+                    <div className="cluster-panel-placeholder drawer-status">正在载入复盘分析面板…</div>
+                  }
+                >
+                  <ReviewFold overview={overview} />
+                </Suspense>
+              )
+            )}
+          </>
+        )}
+      </section>
     </section>
   );
 }

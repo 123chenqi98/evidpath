@@ -51,20 +51,12 @@ const ICON_PATHS: Record<NavIconKey, ReactNode> = {
       <path d="M7 8.5h.5M7 12h.5M7 15.5h.5M16.5 8.5H17M16.5 12H17M16.5 15.5H17" />
     </>
   ),
-  // 投递看板：三列看板
+  // 投递追踪：三列看板
   applications: (
     <>
       <rect x="3.5" y="4.5" width="17" height="15" rx="2" />
       <path d="M9 4.5v15M15 4.5v15" />
       <path d="M5.5 8.5h2M11.5 8.5h2M17.5 8.5h.5" />
-    </>
-  ),
-  // 全景仪表盘：仪表
-  dashboard: (
-    <>
-      <path d="M4 14a8 8 0 1 1 16 0" />
-      <path d="M12 14l3.5-3.5" />
-      <circle cx="12" cy="14" r="1.6" />
     </>
   ),
 };

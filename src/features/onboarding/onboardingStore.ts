@@ -72,7 +72,7 @@ export const ONBOARDING_STEP_COPY: Record<OnboardingStepKey, OnboardingStepCopy>
   s4_track: {
     mission: '跟踪一条投递',
     action: '在岗位抽屉或岗位备战包中点击「加入投递看板」，真实新建一条投递记录。',
-    outcome: '七态状态机接管后续流转，全景仪表盘的待办与漏斗会同步更新。',
+    outcome: '七态状态机接管后续流转，投递追踪页的待办、漏斗与时间线会同步更新。',
   },
 };
 

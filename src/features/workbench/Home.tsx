@@ -158,7 +158,7 @@ export function Home({ onNavigate }: HomeProps) {
                   今日待办
                 </h3>
                 <p className="dashboard-panel-source">
-                  数据来源：投递看板非终态记录 + 状态机 nextStatuses（合法下一步，首页只读不可变更状态），最多展示前 5 条
+                  数据来源：投递追踪非终态记录 + 状态机 nextStatuses（合法下一步，首页只读不可变更状态），最多展示前 5 条
                 </p>
               </div>
             </div>
@@ -171,7 +171,7 @@ export function Home({ onNavigate }: HomeProps) {
                   className="filter-reset dashboard-empty-cta"
                   onClick={() => onNavigate('applications')}
                 >
-                  前往投递看板
+                  前往投递追踪
                 </button>
               </div>
             ) : (
@@ -213,7 +213,7 @@ export function Home({ onNavigate }: HomeProps) {
             )}
 
             <p className="dashboard-footnote">
-              首页只读：状态推进、备注编辑与建单请前往「投递看板」操作，首页不做任何写入。
+              首页只读：状态推进、备注编辑与建单请前往「投递追踪」操作，首页不做任何写入。
             </p>
           </section>
 

@@ -1374,7 +1374,7 @@ body {
   outline-offset: 1px;
 }
 
-/* ---- S5 投递看板：七列状态看板 ---- */
+/* ---- S19 投递追踪：页头/重置/错误横幅（沿用 S5 看板头部语言） ---- */
 .board-head {
   display: flex;
   align-items: flex-start;
@@ -1450,124 +1450,216 @@ body {
   margin-bottom: calc(var(--space) * 2);
 }
 
-/* min-height 锁定列表区：重置/流转/加载前后盒高不塌陷，杜绝滚动跳动与布局位移 */
-.kanban-grid {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 12px;
-  min-height: 560px;
-  align-items: start;
+/* ---- S19 投递追踪：KPI/行内待办/七态表格/时间线/折叠复盘，复用 dashboard 表格语言与 app-card 菜单 ---- */
+
+/* 页面纵向节奏：异步区块只在容器内部改变高度，关闭滚动锚定保证 scrollY 零位移 */
+.track-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  overflow-anchor: none;
 }
 
-.kanban-col {
-  background: var(--canvas);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  padding: 10px;
+/* KPI 四张统计卡：卡片复用 dashboard-stat-card，仅网格由三列改四列 */
+.track-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.track-kpi-hint {
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+/* 表格区 560px 占位：与原 kanban-grid 锁定值一致，加载/流转/重置/展开前后盒高不塌陷 */
+.track-table-body {
   min-height: 560px;
   display: flex;
   flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  overflow-anchor: none;
 }
 
-.kanban-col-head {
+/* 岗位单元格：标题/岗位 id/决策徽标纵向堆叠，min-width:0 防 flex 溢出 */
+.track-cell-job {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.track-cell-id {
+  white-space: nowrap;
+}
+
+.track-cell-time {
+  font-size: 12px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* 行内操作区：推进按钮 + 菜单 + 时间线开关同排，复用 app-card-* 按钮语言 */
+.track-row-actions {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 2px 4px 10px;
+  gap: 6px;
+  flex-wrap: wrap;
 }
 
-.kanban-col-name {
-  font-size: 13px;
+.track-row-actions .app-card-actions {
+  margin-top: 0;
+}
+
+.track-timeline-toggle {
+  flex: none;
+}
+
+/* 行内时间线：overflow-anchor:none 保证展开/收起 scrollY 零位移 */
+.track-timeline-row td {
+  background: var(--canvas);
+}
+
+.track-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 14px;
+  background: var(--canvas);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  min-width: 0;
+  overflow-anchor: none;
+}
+
+.track-timeline-nodes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.track-timeline-node {
+  flex: 1 1 120px;
+  min-width: 120px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-tag);
+}
+
+.track-timeline-node.is-current {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+
+.track-timeline-node.is-pending {
+  opacity: 0.55;
+}
+
+.track-timeline-status {
+  font-size: 12.5px;
   font-weight: 700;
   color: var(--text-strong);
 }
 
-.kanban-col-count {
-  flex: none;
-  min-width: 22px;
-  height: 20px;
-  padding: 0 6px;
-  border-radius: var(--radius-pill);
-  background: var(--color-primary-soft);
-  color: var(--color-primary-strong);
-  font-size: 12px;
-  font-weight: 700;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.kanban-col-body {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  flex: 1;
-}
-
-.kanban-col-empty {
-  border: 1px dashed var(--line-strong);
-  border-radius: var(--radius-tag);
-  padding: 16px 8px;
-  text-align: center;
-  font-size: 12px;
+.track-timeline-state {
+  font-size: 11px;
   color: var(--text-muted);
 }
 
-.kanban-col-error {
-  color: var(--color-danger);
-  border-color: rgba(190, 18, 60, 0.35);
+.track-timeline-time {
+  font-size: 11px;
+  color: var(--text-base);
+  font-variant-numeric: tabular-nums;
 }
 
-/* 看板卡片 */
-.app-card {
+/* 已拒绝/已关闭终态分支：只用语义 token，不新增色值 */
+.track-terminal-branch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.track-terminal-pill {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--line-strong);
+}
+
+.track-terminal-pill.is-rejected {
+  color: var(--color-danger);
+  border-color: var(--color-danger);
+}
+
+.track-terminal-pill.is-closed {
+  color: var(--text-muted);
+}
+
+.track-terminal-time {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 折叠复盘区：默认收起，头部固定 min-height 占位，展开只在容器内部改变高度 */
+.track-review-fold {
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
-  padding: 12px;
+  padding: 16px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  box-shadow: var(--shadow-card);
+  gap: 12px;
+  min-width: 0;
+  overflow-anchor: none;
 }
 
-.app-card-head {
+.track-review-head {
+  width: 100%;
+  min-height: 40px;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 12px;
+  border: none;
+  background: none;
+  padding: 0;
+  font: inherit;
+  cursor: pointer;
 }
 
-.app-card-title {
-  margin: 0;
-  font-size: 13.5px;
-  line-height: 1.5;
+.track-review-head:focus-visible {
+  outline: 2px solid var(--color-primary-soft);
+  outline-offset: 1px;
+}
+
+.track-review-title {
+  font-size: 15px;
+  font-weight: 700;
   color: var(--text-strong);
+  text-align: left;
 }
 
-.app-card-meta {
+.track-review-body {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
-.app-card-note {
-  margin: 0;
-  font-size: 12px;
-  line-height: 1.6;
-  color: var(--text-base);
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.app-card-time {
-  margin: 0;
-  font-size: 11.5px;
-  color: var(--text-muted);
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  overflow-anchor: none;
 }
 
 .app-card-actions {
@@ -1740,14 +1832,9 @@ body {
 
 /* ---- 窄屏适配（项目首个媒体查询，仅复用既有令牌）---- */
 @media (max-width: 960px) {
-  /* 七列看板降级为纵向分组，保留状态分组结构 */
-  .kanban-grid {
-    grid-template-columns: 1fr;
-    min-height: 0;
-  }
-
-  .kanban-col {
-    min-height: 0;
+  /* S19 KPI 四列降为两列；宽表继续走 dashboard-table-wrap 容器内横向滚动，页面零横向溢出 */
+  .track-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .guest-entry-bar {
@@ -3291,38 +3378,7 @@ body {
   }
 }
 
-/* ---- S9 求职全景仪表盘：只读统计卡 + 表格，纯既有 token，不引入任何图形图表与新色值 ---- */
-.dashboard {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  min-width: 0;
-  /* 异步加载与证据展开只在容器内部改变高度，关闭滚动锚定，页面 scrollY 位移为 0 */
-  overflow-anchor: none;
-  min-height: 560px;
-}
-
-.dashboard-head h2 {
-  margin: 0 0 6px;
-  font-size: 18px;
-  color: var(--text-strong);
-}
-
-.dashboard-head p {
-  margin: 0;
-  font-size: 12.5px;
-  color: var(--text-muted);
-  line-height: 1.7;
-}
-
-.dashboard-body {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  min-width: 0;
-  overflow-anchor: none;
-}
-
+/* ---- S9 复盘只读面板（S19 起由投递追踪折叠区 ReviewFold 懒加载复用）：统计卡 + 表格，纯既有 token ---- */
 /* 面板：与对比表/推荐卡同一卡片语言，min-height 占位保证加载与展开时盒高不塌陷 */
 .dashboard-panel {
   background: var(--surface);
@@ -3581,8 +3637,6 @@ body {
     -webkit-overflow-scrolling: touch;
   }
 
-  .dashboard,
-  .dashboard-body,
   .dashboard-panel,
   .dashboard-cell-note,
   .dashboard-quote,

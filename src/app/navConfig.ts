@@ -1,11 +1,11 @@
-// S10 信息架构唯一事实来源：六个功能按「求职漏斗五级」分组，全前端禁止再硬编码第二份导航结构。
+// S10 信息架构唯一事实来源：五个功能按「求职漏斗四级」分组，全前端禁止再硬编码第二份导航结构。
 // 仅持有静态配置与查表纯函数，不访问 DOM、不持有运行时状态。
 import type { OnboardingStepKey } from '@/features/onboarding/onboardingStore';
 
-export type TabKey = 'home' | 'jobs' | 'resume' | 'applications' | 'cluster' | 'compare' | 'dashboard';
+export type TabKey = 'home' | 'jobs' | 'resume' | 'applications' | 'cluster' | 'compare';
 
 /** S12 侧栏内联 SVG 图标键：由 SidebarIcons 按键返回零依赖内联 SVG */
-export type NavIconKey = 'home' | 'resume' | 'jobs' | 'cluster' | 'compare' | 'applications' | 'dashboard';
+export type NavIconKey = 'home' | 'resume' | 'jobs' | 'cluster' | 'compare' | 'applications';
 
 export interface NavSubItem {
   key: TabKey;
@@ -57,15 +57,13 @@ export const NAV_GROUPS: NavGroup[] = [
     key: 'track',
     label: '追踪',
     items: [
-      { key: 'applications', label: '投递看板', duty: '七态状态机跟踪投递', stepKey: 's4_track', icon: 'applications' },
-    ],
-  },
-  {
-    order: '05',
-    key: 'review',
-    label: '复盘',
-    items: [
-      { key: 'dashboard', label: '全景仪表盘', duty: '漏斗/分布/缺口/待办总览', stepKey: null, icon: 'dashboard' },
+      {
+        key: 'applications',
+        label: '投递追踪',
+        duty: 'KPI/待办/七态表格与时间线一站式追踪',
+        stepKey: 's4_track',
+        icon: 'applications',
+      },
     ],
   },
 ];
@@ -84,7 +82,7 @@ export const HOME_NAV_ITEM: NavSubItem = {
   icon: 'home',
 };
 
-/** 首页始终排在查表首位，其后才是五级漏斗现有六项（NAV_GROUPS 顺序与内容保持不变） */
+/** 首页始终排在查表首位，其后才是漏斗现有五项（NAV_GROUPS 顺序与内容保持不变） */
 export const ALL_TAB_KEYS: TabKey[] = [
   HOME_TAB_KEY,
   ...NAV_GROUPS.flatMap((group) => group.items.map((item) => item.key)),

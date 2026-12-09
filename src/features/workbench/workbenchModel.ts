@@ -24,12 +24,12 @@ const NEXT_STEP_TAB: Record<OnboardingStepKey, TabKey> = {
   s4_track: 'applications',
 };
 
-/** 快速开始 CTA 静态配置：覆盖六个现有功能，顺序即建议动线顺序 */
+/** 快速开始 CTA 静态配置：覆盖五个现有功能，顺序即建议动线顺序 */
 export interface WorkbenchCtaConfig {
   tab: TabKey;
   title: string;
   desc: string;
-  /** 关联的使命步骤；对比决策/仪表盘不参与四步打勾，为 null */
+  /** 关联的使命步骤；对比决策不参与四步打勾，为 null */
   stepKey: OnboardingStepKey | null;
 }
 
@@ -60,15 +60,9 @@ export const WORKBENCH_CTAS: WorkbenchCtaConfig[] = [
   },
   {
     tab: 'applications',
-    title: '投递看板',
-    desc: '七态状态机跟踪投递，处理真实待办流转。',
+    title: '投递追踪',
+    desc: 'KPI、行内待办、七态表格与时间线一站式追踪。',
     stepKey: 's4_track',
-  },
-  {
-    tab: 'dashboard',
-    title: '全景仪表盘',
-    desc: '漏斗、分布、缺口、待办的完整只读总览。',
-    stepKey: null,
   },
 ];
 
