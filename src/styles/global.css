@@ -5581,3 +5581,249 @@ body {
   text-decoration: underline;
 }
 
+/* ---- S20 简历打印导出与岗位差距分析：仅复用 :root 既有 token，零新色值；不新增视口媒体断点、不改既有 min-height ---- */
+.resume-print-block {
+  margin-top: calc(var(--space) * 3);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  padding: 18px;
+  box-shadow: var(--shadow-card);
+  min-width: 0;
+}
+
+.resume-print-block .resume-upload-btn:disabled {
+  background: var(--canvas);
+  color: var(--text-muted);
+  border-color: var(--line-strong);
+  cursor: not-allowed;
+}
+
+.resume-print-hint {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+/* 纸张预览：白底描边，宽度上限自适配内容区；打印态由文件末尾唯一 @media print 块接管 */
+.resume-print-sheet {
+  width: 100%;
+  max-width: 820px;
+  margin-top: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-card);
+  padding: 24px;
+  color: var(--text-base);
+  min-width: 0;
+}
+
+.resume-print-name {
+  margin: 0 0 10px;
+  font-size: 20px;
+  color: var(--text-strong);
+}
+
+.resume-print-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.resume-print-meta-item {
+  font-size: 12.5px;
+  color: var(--text-base);
+}
+
+.resume-print-section {
+  margin-top: 14px;
+  min-width: 0;
+}
+
+.resume-print-section-title {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: var(--text-strong);
+}
+
+.resume-print-skills {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.resume-print-skill {
+  font-size: 12px;
+  color: var(--color-primary-strong);
+  background: var(--color-primary-soft);
+  border-radius: var(--radius-tag);
+  padding: 2px 8px;
+}
+
+.resume-print-empty {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.resume-print-exp {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  min-width: 0;
+}
+
+.resume-print-exp:last-child {
+  border-bottom: none;
+}
+
+.resume-print-exp-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.resume-print-exp-heading {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
+.resume-print-exp-role {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.resume-print-exp-desc {
+  margin: 6px 0;
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--text-base);
+}
+
+.resume-print-metrics {
+  margin: 0;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12.5px;
+  color: var(--text-base);
+}
+
+/* 岗位差距分析：卡片语言与 candidate-editor 对齐；overflow-anchor 保证证据展开/收起 scrollY 零位移 */
+.gap-analysis {
+  margin-top: calc(var(--space) * 3);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  padding: 18px;
+  box-shadow: var(--shadow-card);
+  overflow-anchor: none;
+  min-width: 0;
+}
+
+.gap-select-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  max-width: 480px;
+  min-width: 0;
+}
+
+.gap-remote-note {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.gap-report {
+  margin-top: 14px;
+  min-width: 0;
+}
+
+.gap-count,
+.gap-strongest {
+  font-size: 12.5px;
+  color: var(--text-base);
+}
+
+.gap-count strong {
+  color: var(--color-primary);
+}
+
+.gap-severity {
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-tag);
+  padding: 1px 6px;
+}
+
+.gap-severity-hard {
+  color: var(--color-danger);
+  border-color: var(--color-danger);
+}
+
+.gap-severity-weak {
+  color: var(--color-warning);
+  border-color: var(--color-warning);
+}
+
+.gap-severity-ok {
+  color: var(--color-primary-strong);
+  background: var(--color-primary-soft);
+  border-color: transparent;
+}
+
+.gap-suggestion {
+  margin: 10px 0;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--text-base);
+}
+
+/* ---- S20 打印块：全仓唯一 @page 与 @media print，visibility 范式只输出打印稿；不修改任何既有类盒尺寸，屏幕态几何不受影响 ---- */
+@page {
+  margin: 16mm;
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+
+  .resume-print-sheet,
+  .resume-print-sheet * {
+    visibility: visible;
+  }
+
+  .resume-print-sheet {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    border: none;
+    border-radius: 0;
+    color: var(--text-base);
+  }
+
+  .resume-print-name,
+  .resume-print-section-title,
+  .resume-print-exp-heading {
+    color: var(--text-strong);
+  }
+
+  .resume-print-meta,
+  .resume-print-exp {
+    border-color: var(--line);
+  }
+}
+

@@ -9,6 +9,8 @@ import {
   saveCandidate,
 } from '@/lib/api';
 import { markOnboardingStep } from '@/features/onboarding/onboardingStore';
+import { ResumePrintSheet } from './ResumePrintSheet';
+import { GapAnalysisPanel } from './GapAnalysisPanel';
 
 // 学历与经历类型为服务端锁定的四值枚举，下拉选项固定
 const EDUCATION_OPTIONS = ['大专', '本科', '硕士', '博士'];
@@ -695,6 +697,34 @@ export function ResumeParser() {
           </>
         )}
       </section>
+
+      {/* S20 打印导出：只消费已保存 profile（服务端事实源），未加载/失败时按钮禁用，禁止用未保存草稿打印 */}
+      <section className="resume-print-block">
+        <div className="candidate-editor-head">
+          <div>
+            <h3>打印 / 导出 PDF</h3>
+            <p>调用浏览器原生打印对话框另存为 PDF，零依赖；打印稿只取自已保存档案，未保存的草稿不会进入打印稿</p>
+          </div>
+          <button
+            type="button"
+            className="resume-upload-btn"
+            onClick={() => window.print()}
+            disabled={profile === null}
+          >
+            打印 / 导出 PDF
+          </button>
+        </div>
+        {profile === null ? (
+          <p className="resume-print-hint" role="status">
+            档案尚未加载完成，暂不可打印
+          </p>
+        ) : (
+          <ResumePrintSheet profile={profile} />
+        )}
+      </section>
+
+      {/* S20 岗位差距分析：选岗器仅含引擎可选岗，远程校招岗不进入（D1 隔离不推翻） */}
+      <GapAnalysisPanel />
     </section>
   );
 }
