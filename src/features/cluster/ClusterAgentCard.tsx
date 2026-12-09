@@ -9,7 +9,7 @@ import type {
   TargetedResumePlan,
 } from '@/types';
 import type { StageNode } from './clusterReducer';
-import { STAGE_STATUS_LABEL } from './clusterReducer';
+import { STAGE_STATUS_LABEL, formatReviewTime } from './clusterReducer';
 
 interface ClusterAgentCardProps {
   stage: ClusterBlueprintStage;
@@ -122,6 +122,35 @@ export function ClusterAgentCard({ stage, node, evidenceOpen, onToggleEvidence }
         <p className="cluster-agent-error" role="alert">
           {node.message}
         </p>
+      )}
+      {node.status === 'rejected' && (
+        <p className="cluster-agent-rejected" role="status">
+          本阶段结论已被驳回，请重跑后再次提交门禁签批
+        </p>
+      )}
+
+      {node.reviews.length > 0 && (
+        <div className="cluster-review-timeline" aria-label="审阅轨迹">
+          <h4 className="cluster-review-title">审阅轨迹</h4>
+          <ol className="cluster-review-list">
+            {node.reviews.map((review, index) => (
+              <li
+                key={`${review.at}-${index}`}
+                className={`cluster-review-item cluster-review-${review.decision}`}
+              >
+                <span className="cluster-review-decision">
+                  {review.decision === 'approved' ? '已批准' : '已驳回'}
+                </span>
+                {review.decision === 'rejected' && review.reason && (
+                  <span className="cluster-review-reason">{review.reason}</span>
+                )}
+                <time className="cluster-review-time" dateTime={new Date(review.at).toISOString()}>
+                  {formatReviewTime(review.at)}
+                </time>
+              </li>
+            ))}
+          </ol>
+        </div>
       )}
 
       <button

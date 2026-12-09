@@ -6,8 +6,29 @@ import type { InterviewPrep } from './interview';
 /** 五阶段键（顺序与 server/orchestrator/clusterConstants.js 对齐） */
 export type ClusterStageKey = 'screen' | 'diagnose' | 'plan' | 'interview' | 'track';
 
-/** 前端阶段状态机：待执行 / 进行中 / 待批准（门禁）/ 已完成 / 失败 */
-export type ClusterStageStatus = 'pending' | 'running' | 'blocked' | 'done' | 'failed';
+/** 前端阶段状态机：待执行 / 进行中 / 待批准（门禁）/ 已完成 / 失败 / 已驳回（待重跑） */
+export type ClusterStageStatus =
+  | 'pending'
+  | 'running'
+  | 'blocked'
+  | 'done'
+  | 'failed'
+  | 'rejected';
+
+/** S17 审阅决定：门禁批准或驳回 */
+export type ClusterReviewDecision = 'approved' | 'rejected';
+
+/**
+ * S17 审阅轨迹记录：只活在 useReducer 内存，刷新即重置（无 localStorage）。
+ * at 毫秒时间戳由组件层 Date.now() 注入，reducer 纯函数自身不取时。
+ */
+export interface ClusterReviewRecord {
+  stageKey: ClusterStageKey;
+  decision: ClusterReviewDecision;
+  /** rejected 时必填非空字符串（trim 后 ≥ 2 字符）；approved 为 null */
+  reason: string | null;
+  at: number;
+}
 
 /** 蓝图中的单阶段定义（角色、职责、门禁均由后端下发） */
 export interface ClusterBlueprintStage {

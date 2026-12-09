@@ -1,6 +1,6 @@
 import type { ClusterBlueprint, ClusterStageKey } from '@/types';
 import type { ClusterState } from './clusterReducer';
-import { countFinishedStages, isOverallDegraded } from './clusterReducer';
+import { countApprovedStages, countFinishedStages, isOverallDegraded } from './clusterReducer';
 
 interface ClusterRunBarProps {
   blueprint: ClusterBlueprint | null;
@@ -17,6 +17,7 @@ export function ClusterRunBar({ blueprint, state }: ClusterRunBarProps) {
   const activeMeta = blueprint?.stages.find((item) => item.stageKey === state.activeStageKey) ?? null;
   const activeNode = state.stages[state.activeStageKey as ClusterStageKey];
   const finishedCount = countFinishedStages(state);
+  const approvedCount = countApprovedStages(state);
   const degraded = isOverallDegraded(state);
   const durationText = activeNode.status === 'running' ? '计时中…' : formatDuration(activeNode.durationMs);
 
@@ -31,7 +32,7 @@ export function ClusterRunBar({ blueprint, state }: ClusterRunBarProps) {
       </div>
       <div className="cluster-runbar-meta">
         <span className="cluster-runbar-progress">
-          已完成 <b>{finishedCount}</b> / 5
+          已批准 <b>{approvedCount}</b> / 5 · 已执行 {finishedCount} / 5
         </span>
         {degraded && (
           <span className="cluster-degraded-badge" role="status">

@@ -2401,6 +2401,278 @@ body {
   color: var(--text-muted);
 }
 
+/* ---- S17 决策集群链路化：头部重置、远程隔离卡、步骤回看、审阅轨迹、驳回卡（纯既有 token，零新色值） ---- */
+.cluster-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cluster-reset-btn {
+  flex: none;
+}
+
+.cluster-job-origin-tag {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 1px 8px;
+  border-radius: var(--radius-tag);
+  background: var(--canvas);
+  border: 1px solid var(--line-strong);
+  color: var(--text-base);
+}
+
+/* 远程岗引擎隔离说明卡：warning 左边框语义，与 catalog-banner-warn 同语言 */
+.cluster-isolate-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--color-warning);
+  border-radius: var(--radius-card);
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cluster-isolate-card h3 {
+  margin: 0;
+  font-size: 16px;
+  color: var(--text-strong);
+}
+
+.cluster-isolate-card p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--text-base);
+}
+
+.cluster-isolate-card .cluster-isolate-guide {
+  color: var(--text-muted);
+}
+
+/* 步骤条回看：可点击阶段为按钮，未到达阶段降透明度且禁点 */
+.cluster-step-button {
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+}
+
+.cluster-step-button-static {
+  cursor: default;
+}
+
+.cluster-step-disabled {
+  opacity: 0.55;
+}
+
+.cluster-step-button:focus-visible {
+  outline: 2px solid var(--color-primary-soft);
+  outline-offset: 1px;
+  border-radius: var(--radius-control);
+}
+
+.cluster-step-rejected .cluster-step-dot {
+  background: var(--canvas);
+  border-color: var(--color-warning);
+  color: var(--color-warning);
+}
+
+.cluster-step-rejected .cluster-step-status {
+  color: var(--color-warning);
+}
+
+/* rejected 状态徽标：warning 语义，不引新色值 */
+.cluster-status-rejected {
+  background: var(--canvas);
+  border-color: var(--color-warning);
+  color: var(--color-warning);
+}
+
+.cluster-agent-rejected {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--color-warning);
+}
+
+/* 审阅轨迹时间线：按 reviews 入列顺序渲染 */
+.cluster-review-timeline {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cluster-review-title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.cluster-review-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cluster-review-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 10px;
+  font-size: 12.5px;
+  min-width: 0;
+}
+
+.cluster-review-decision {
+  flex: none;
+  font-weight: 700;
+}
+
+.cluster-review-approved .cluster-review-decision {
+  color: var(--color-primary-strong);
+}
+
+.cluster-review-rejected .cluster-review-decision {
+  color: var(--color-danger);
+}
+
+.cluster-review-reason {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--text-base);
+  overflow-wrap: anywhere;
+}
+
+.cluster-review-time {
+  flex: none;
+  margin-left: auto;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 驳回危险按钮：danger 语义描边款，与主按钮分层；禁用态尺寸不变（颜色由 .cluster-btn:disabled 接管） */
+.cluster-btn-danger {
+  border: 1px solid var(--color-danger);
+  background: var(--surface);
+  color: var(--color-danger);
+}
+
+.cluster-btn-danger:hover:not(:disabled) {
+  border-color: var(--color-danger);
+  background: var(--canvas);
+}
+
+/* 驳回理由独立卡：固定 min-height 常占位，填写/收起只在卡内变化，gate 与下方布局零重排 */
+.cluster-reject-panel {
+  min-height: 172px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-anchor: none;
+}
+
+.cluster-reject-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cluster-reject-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
+.cluster-reject-toggle {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-primary);
+  cursor: pointer;
+}
+
+.cluster-reject-toggle:focus-visible {
+  outline: 2px solid var(--color-primary-soft);
+  outline-offset: 1px;
+}
+
+.cluster-reject-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* 盒尺寸恒定：固定高、禁拖拽缩放，聚焦只变边框色/outline，padding 与 border 宽度均不变 */
+.cluster-reject-textarea {
+  width: 100%;
+  height: 72px;
+  resize: none;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text-base);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.6;
+  padding: 8px 12px;
+  outline: none;
+  min-width: 0;
+}
+
+.cluster-reject-textarea:focus {
+  border-color: var(--color-primary);
+  outline: 2px solid var(--color-primary-soft);
+  outline-offset: 0;
+}
+
+.cluster-reject-textarea:disabled {
+  background: var(--canvas);
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+.cluster-reject-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.cluster-reject-hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
 /* ---- S7 决策集群窄屏收口：必须置于集群基础样式之后，同特异性下媒体规则才能覆盖基础规则 ---- */
 @media (max-width: 640px) {
   /* 关键修复：撤销 264px 固定双列，步骤条与角色卡纵向堆叠，杜绝横向溢出 */
@@ -2472,6 +2744,24 @@ body {
 
   .battle-pack-actions .cluster-btn {
     justify-content: center;
+  }
+
+  /* S17 头部重置按钮纵向铺满；驳回卡按钮与门禁按钮同口径整行 */
+  .cluster-head-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .cluster-reset-btn {
+    width: 100%;
+  }
+
+  .cluster-reject-actions .cluster-btn {
+    flex: 1 1 100%;
+  }
+
+  .cluster-review-time {
+    margin-left: 0;
   }
 }
 

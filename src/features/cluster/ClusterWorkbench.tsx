@@ -1,7 +1,6 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
-import { jobs } from '@/data/seed';
-import type { ClusterBlueprint, ClusterStageKey } from '@/types';
-import { fetchClusterBlueprint, runClusterStage } from '@/lib/api';
+import type { ClusterBlueprint, ClusterStageKey, Job, JobCatalogResponse } from '@/types';
+import { fetchClusterBlueprint, fetchJobs, runClusterStage } from '@/lib/api';
 import {
   clusterReducer,
   createInitialState,
@@ -25,25 +24,78 @@ interface ClusterWorkbenchProps {
 }
 
 export function ClusterWorkbench({ launchSignal }: ClusterWorkbenchProps) {
-  const [state, dispatch] = useReducer(clusterReducer, jobs[0]?.id ?? '', createInitialState);
+  // jobId 初始为空串：聚合目录到达后再按默认规则 select_job，未选中前不发任何集群请求
+  const [state, dispatch] = useReducer(clusterReducer, '', createInitialState);
+  const [jobs, setJobs] = useState<Job[]>([]);
+  const [catalog, setCatalog] = useState<JobCatalogResponse | null>(null);
+  const [catalogLoading, setCatalogLoading] = useState(true);
+  const [catalogError, setCatalogError] = useState<string | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
   const [blueprint, setBlueprint] = useState<ClusterBlueprint | null>(null);
-  const [blueprintLoading, setBlueprintLoading] = useState(true);
+  const [blueprintLoading, setBlueprintLoading] = useState(false);
   const [blueprintError, setBlueprintError] = useState<string | null>(null);
   const [evidenceOpen, setEvidenceOpen] = useState(false);
+  const [rejectReason, setRejectReason] = useState('');
   const inflightRef = useRef(false);
 
-  // 岗位抽屉入口：收到信号后切换岗位并重置整条流水线
+  // S17 聚合岗位目录：挂载时调 fetchJobs()，cancelled-flag 三态范式与 JobPool 一致
+  useEffect(() => {
+    let cancelled = false;
+    setCatalogLoading(true);
+    setCatalogError(null);
+    fetchJobs()
+      .then((response) => {
+        if (cancelled) return;
+        setCatalog(response);
+        setJobs(response.items);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) setCatalogError(err instanceof Error ? err.message : '岗位目录加载失败');
+      })
+      .finally(() => {
+        if (!cancelled) setCatalogLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadTick]);
+
+  const selectedJob = jobs.find((job) => job.id === state.jobId) ?? null;
+  const isRemote = selectedJob?.origin?.kind === 'remote';
+
+  // 默认选中：JOB-001 优先 → 第一个非远程岗 → 第一项；仅当当前 jobId 不在目录中时兜底，不覆盖用户选择
+  useEffect(() => {
+    if (jobs.length === 0) return;
+    if (jobs.some((job) => job.id === state.jobId)) return;
+    const preferred =
+      jobs.find((job) => job.id === 'JOB-001') ??
+      jobs.find((job) => job.origin?.kind !== 'remote') ??
+      jobs[0];
+    if (!preferred) return;
+    setEvidenceOpen(false);
+    setRejectReason('');
+    dispatch({ type: 'select_job', jobId: preferred.id });
+  }, [jobs, state.jobId]);
+
+  // 岗位抽屉入口：收到信号后切换岗位并重置整条流水线（信号只可能携带种子岗 id）
   useEffect(() => {
     if (launchSignal) {
       setEvidenceOpen(false);
+      setRejectReason('');
       dispatch({ type: 'select_job', jobId: launchSignal.jobId });
     }
     // 仅在信号时间戳变化时响应，避免普通重渲染重复重置
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [launchSignal?.at]);
 
-  // 蓝图随岗位拉取：阶段定义唯一事实来源在后端
+  // 蓝图随岗位拉取：远程岗/未选中岗直接跳过，保证不发出任何 /api/cluster/* 请求（含 404）
   useEffect(() => {
+    if (!selectedJob || isRemote) {
+      setBlueprint(null);
+      setBlueprintLoading(false);
+      setBlueprintError(null);
+      return;
+    }
     let cancelled = false;
     setBlueprintLoading(true);
     setBlueprintError(null);
@@ -60,7 +112,12 @@ export function ClusterWorkbench({ launchSignal }: ClusterWorkbenchProps) {
     return () => {
       cancelled = true;
     };
-  }, [state.jobId]);
+  }, [state.jobId, selectedJob, isRemote]);
+
+  // 切换回看/推进阶段时清空驳回草稿，避免理由串台
+  useEffect(() => {
+    setRejectReason('');
+  }, [state.activeStageKey]);
 
   async function executeStage(stageKey: ClusterStageKey) {
     // 防并发：门禁未批准前绝不自动下发，手动连点也只保留一个在途请求
@@ -94,16 +151,43 @@ export function ClusterWorkbench({ launchSignal }: ClusterWorkbenchProps) {
 
   function handleApprove() {
     const current = state.activeStageKey;
-    dispatch({ type: 'approve', stageKey: current });
+    dispatch({ type: 'approve', stageKey: current, at: Date.now() });
     const next = nextStageKey(current);
     if (next) {
       void executeStage(next);
     }
   }
 
+  function handleReject() {
+    const current = state.activeStageKey;
+    const reason = rejectReason.trim();
+    // 双保险：按钮禁用之外再守一次，reducer 也会拒绝不合规 action
+    if (reason.length < 2) return;
+    dispatch({ type: 'reject', stageKey: current, reason, at: Date.now() });
+    setRejectReason('');
+    setEvidenceOpen(false);
+  }
+
+  function handleResetChain() {
+    const confirmed = window.confirm(
+      '确认重置本岗位的决策链路？五阶段将全部回到待执行，审阅轨迹会清空且不可恢复。',
+    );
+    if (!confirmed) return;
+    dispatch({ type: 'reset_chain' });
+    setEvidenceOpen(false);
+    setRejectReason('');
+  }
+
   function handleJobChange(event: React.ChangeEvent<HTMLSelectElement>) {
     setEvidenceOpen(false);
+    setRejectReason('');
     dispatch({ type: 'select_job', jobId: event.target.value });
+  }
+
+  function handleFocusStage(stageKey: ClusterStageKey) {
+    // 回看只切 activeStageKey，reducer 守卫 pending/running，组件层不发任何请求
+    setEvidenceOpen(false);
+    dispatch({ type: 'focus_stage', stageKey });
   }
 
   const activeStageKey = state.activeStageKey;
@@ -111,13 +195,23 @@ export function ClusterWorkbench({ launchSignal }: ClusterWorkbenchProps) {
   const activeNode = state.stages[activeStageKey];
   const isLast = nextStageKey(activeStageKey) === null;
   const hasEvidence = (activeNode.result?.evidenceRefs.length ?? 0) > 0;
-  const selectedJob = jobs.find((job) => job.id === state.jobId);
 
   return (
     <section className="cluster-workbench">
-      <div className="cluster-head">
-        <h2>求职决策 Agent 集群</h2>
-        <p>主决策官按序调度五个子角色，每个阶段停在门禁，人工签批后才推进；全程证据可回溯。</p>
+      <div className="cluster-head-row">
+        <div className="cluster-head">
+          <h2>求职决策 Agent 集群</h2>
+          <p>主决策官按序调度五个子角色，每个阶段停在门禁，人工签批后才推进；全程证据可回溯。</p>
+        </div>
+        {selectedJob && !isRemote && (
+          <button
+            type="button"
+            className="cluster-btn cluster-btn-secondary cluster-reset-btn"
+            onClick={handleResetChain}
+          >
+            重置本岗位链路
+          </button>
+        )}
       </div>
 
       <div className="cluster-job-selector">
@@ -127,60 +221,111 @@ export function ClusterWorkbench({ launchSignal }: ClusterWorkbenchProps) {
           className="filter-select"
           value={state.jobId}
           onChange={handleJobChange}
+          disabled={catalogLoading || jobs.length === 0}
         >
-          {jobs.map((job) => (
-            <option key={job.id} value={job.id}>
-              {job.title} · {job.company}（{job.id}）
-            </option>
-          ))}
+          {jobs.map((job) => {
+            const jobIsRemote = job.origin?.kind === 'remote';
+            return (
+              <option key={job.id} value={job.id}>
+                {job.title} · {job.company}（{job.id}）
+                {jobIsRemote ? ` · ${job.origin?.sourceLabel ?? '远程校招源'}` : ''}
+              </option>
+            );
+          })}
         </select>
         {selectedJob && (
           <span className="cluster-job-meta">
             {selectedJob.city} · {selectedJob.educationRequired} · {selectedJob.cohortRequired}
+            {isRemote && (
+              <span className="cluster-job-origin-tag">{selectedJob.origin?.sourceLabel}</span>
+            )}
           </span>
         )}
       </div>
 
-      {blueprintLoading && (
-        <div className="cluster-panel-placeholder drawer-status">正在加载集群蓝图…</div>
+      {catalogLoading && (
+        <div className="cluster-panel-placeholder drawer-status">正在聚合岗位目录…</div>
       )}
-      {blueprintError && (
+
+      {!catalogLoading && catalogError && (
         <div className="cluster-panel-placeholder drawer-status drawer-status-error" role="alert">
-          {blueprintError}
+          <p>{catalogError}</p>
+          <button type="button" className="filter-reset" onClick={() => setReloadTick((tick) => tick + 1)}>
+            重新加载
+          </button>
         </div>
       )}
 
-      {!blueprintLoading && !blueprintError && blueprint && (
+      {!catalogLoading && !catalogError && (
         <>
-          <ClusterRunBar blueprint={blueprint} state={state} />
+          {catalog?.degraded === true && (
+            <div className="catalog-banner catalog-banner-warn" role="status">
+              <strong>远程校招源暂不可用</strong>
+              <span>当前展示本地虚构快照岗位，远程服务恢复后将自动重新聚合。</span>
+            </div>
+          )}
 
-          <div className="cluster-layout">
-            <ClusterSteps blueprint={blueprint} state={state} />
-
-            <div className="cluster-main">
-              {activeMeta && (
-                <>
-                  <ClusterAgentCard
-                    stage={activeMeta}
-                    node={activeNode}
-                    evidenceOpen={evidenceOpen}
-                    onToggleEvidence={() => setEvidenceOpen((prev) => !prev)}
-                  />
-                  <ClusterGate
-                    node={activeNode}
-                    isLast={isLast}
-                    hasEvidence={hasEvidence}
-                    evidenceOpen={evidenceOpen}
-                    onApprove={handleApprove}
-                    onRun={() => void executeStage(activeStageKey)}
-                    onToggleEvidence={() => setEvidenceOpen((prev) => !prev)}
-                  />
-                </>
+          {isRemote ? (
+            <div className="cluster-isolate-card" role="status">
+              <h3>真实校招岗暂不进入决策引擎</h3>
+              <p>
+                该岗位来自远程校招源（实习面经看板）。按当前版本边界，决策集群、评分与备战包仅面向本地虚构校招
+                JD（JOB-001 ~ JOB-005）开放；远程岗位请使用详情抽屉中的官方外链直接投递。
+              </p>
+              <p className="cluster-isolate-guide">
+                请在上方「选择岗位」中切换到虚构校招岗位体验五角色门禁链路。
+              </p>
+            </div>
+          ) : (
+            <>
+              {blueprintLoading && (
+                <div className="cluster-panel-placeholder drawer-status">正在加载集群蓝图…</div>
+              )}
+              {blueprintError && (
+                <div className="cluster-panel-placeholder drawer-status drawer-status-error" role="alert">
+                  {blueprintError}
+                </div>
               )}
 
-              {state.finished && <BattlePackPanel jobId={state.jobId} />}
-            </div>
-          </div>
+              {!blueprintLoading && !blueprintError && blueprint && (
+                <>
+                  <ClusterRunBar blueprint={blueprint} state={state} />
+
+                  <div className="cluster-layout">
+                    <ClusterSteps blueprint={blueprint} state={state} onFocusStage={handleFocusStage} />
+
+                    <div className="cluster-main">
+                      {activeMeta && (
+                        <>
+                          <ClusterAgentCard
+                            stage={activeMeta}
+                            node={activeNode}
+                            evidenceOpen={evidenceOpen}
+                            onToggleEvidence={() => setEvidenceOpen((prev) => !prev)}
+                          />
+                          <ClusterGate
+                            key={activeStageKey}
+                            node={activeNode}
+                            isLast={isLast}
+                            hasEvidence={hasEvidence}
+                            evidenceOpen={evidenceOpen}
+                            rejectReason={rejectReason}
+                            onRejectReasonChange={setRejectReason}
+                            onApprove={handleApprove}
+                            onReject={handleReject}
+                            onRun={() => void executeStage(activeStageKey)}
+                            onToggleEvidence={() => setEvidenceOpen((prev) => !prev)}
+                          />
+                        </>
+                      )}
+
+                      {state.finished && <BattlePackPanel jobId={state.jobId} />}
+                    </div>
+                  </div>
+                </>
+              )}
+            </>
+          )}
         </>
       )}
     </section>
