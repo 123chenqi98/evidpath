@@ -5958,7 +5958,10 @@ body {
 
 .job-table {
   width: 100%;
-  min-width: 960px;
+  /* S30：min-width 由 960px 收敛到 800px；窄于该值由 .job-table-wrap 接管表内横滚，不产生页面级横滚 */
+  min-width: 800px;
+  /* S30：固定布局按首行列类百分比分配宽度，长文本不再把表格撑到容器外（原实测 1919px） */
+  table-layout: fixed;
   border-collapse: collapse;
   font-size: 12.5px;
 }
@@ -5990,30 +5993,47 @@ body {
   background: var(--canvas);
 }
 
-/* 列下限：超宽由 .job-table-wrap 接管横向滚动，保证列不挤压 */
+/* S30 列宽口径：fixed 布局按百分比锁定七列（合计 100%），桌面 1182px 容器内公司/岗位/截止/操作同屏；
+   窄于表格 800px min-width 时由 .job-table-wrap 接管表内横滚，页面外层零横向溢出 */
 .job-table-col-company {
-  min-width: 172px;
+  width: 15%;
 }
 
 .job-table-col-title {
-  min-width: 220px;
+  width: 27%;
 }
 
-.job-table-col-city,
-.job-table-col-cohort,
+.job-table-col-city {
+  width: 12%;
+}
+
+.job-table-col-cohort {
+  width: 10%;
+  white-space: nowrap;
+}
+
 .job-table-col-edu {
-  min-width: 84px;
+  width: 8%;
   white-space: nowrap;
 }
 
 .job-table-col-deadline {
-  min-width: 120px;
+  width: 13%;
   white-space: nowrap;
 }
 
 .job-table-col-actions {
-  min-width: 150px;
+  width: 15%;
   white-space: nowrap;
+}
+
+/* S30：长地点最多两行截断，完整地点仍可通过「详情」在 JobDrawer 查看 */
+.job-table-city-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
 }
 
 /* 公司格：公司名 + 来源/校招类型小标签 */
@@ -6050,7 +6070,7 @@ body {
   color: var(--color-primary);
 }
 
-/* 岗位格：标题按钮（开抽屉）+ 最多 3 个技能标签，超长由 CSS 省略号截断 */
+/* 岗位格：标题按钮（开抽屉）+ 最多 3 个技能标签；S30 起长岗位名最多两行，完整标题在 JobDrawer 详情查看 */
 .job-table-title-btn {
   border: none;
   background: transparent;
@@ -6061,6 +6081,12 @@ body {
   color: var(--color-primary);
   text-align: left;
   cursor: pointer;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  max-width: 100%;
+  overflow: hidden;
+  word-break: break-word;
 }
 
 .job-table-title-btn:hover {

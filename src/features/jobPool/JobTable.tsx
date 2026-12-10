@@ -73,7 +73,9 @@ export function JobTable({ rows, onSelect }: JobTableProps) {
                 )}
               </td>
 
-              <td className="job-table-col-city">{row.city}</td>
+              <td className="job-table-col-city">
+                <span className="job-table-city-text">{row.city}</span>
+              </td>
               <td className="job-table-col-cohort">{row.cohort}</td>
               <td className="job-table-col-edu">{row.education}</td>
               <td className="job-table-col-deadline">{row.deadline}</td>
