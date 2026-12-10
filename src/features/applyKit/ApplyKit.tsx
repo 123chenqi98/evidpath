@@ -1,10 +1,12 @@
-// S21 网申助手页（S27 双品牌化）：品牌切换教学区 + 档案字段一键复制区。
+// S21 网申助手页（S27 双品牌化 / S28a 档案本地化）：品牌切换教学区 + 档案字段一键复制区。
 // 纪律：
-// 1. 数据只走 src/lib/api.ts 的 fetchCurrentCandidate（三态 + cancelled-flag + 失败可重试），本组件不出现直接 fetch。
+// 1. S28a 起事实源为浏览器本地档案库 browserProfileStore（订阅 + 挂载水合）；本地无档案时防御性调
+//    src/lib/api.ts 的 fetchCurrentCandidate 拉种子初始化，保留三态 + cancelled-flag + 失败可重试，本组件不出现直接 fetch。
 // 2. 字段映射/全文拼装/双品牌教学步骤/官方链接全部委托 applyKitModel 纯函数与常量；复制只消费 clipboard.copyText 零依赖封装。
 // 3. 复制反馈与品牌切换只活在组件内存，不写 storage；反馈槽位固定宽度，复制前后按钮行与页面几何零位移；卸载清理全部 timer。
 import { useEffect, useRef, useState } from 'react';
 import { fetchCurrentCandidate } from '@/lib/api';
+import { browserProfileStore } from '@/features/profile/profileStore';
 import type { Candidate } from '@/types';
 import {
   APPLY_BRANDS,
@@ -17,6 +19,9 @@ import { copyText } from './clipboard';
 
 /** 成功反馈停留时长（ms），落在任务书要求的 1.5–2 秒区间 */
 const COPY_FEEDBACK_MS = 1800;
+
+// S28a 组件层时钟：ISO 字符串注入本地档案库；profileStore 模块自身不引用 Date
+const defaultProfileClock = () => new Date().toISOString();
 
 type CopyFeedbackKind = 'success' | 'error';
 
@@ -32,25 +37,41 @@ export function ApplyKit() {
   const [brandKey, setBrandKey] = useState<ApplyBrandKey>('nowcoder');
   const activeBrand = getApplyBrand(brandKey);
 
-  // 档案三态：挂载与手动重载重拉，cancelled-flag 防竞态，失败可重试
+  // 档案三态：挂载与手动重载优先读浏览器本地档案，本地缺失时防御性拉种子初始化；
+  // cancelled-flag 防竞态，失败可重试
   useEffect(() => {
     let cancelled = false;
+    const store = browserProfileStore.init(defaultProfileClock);
     setLoading(true);
     setError(null);
-    fetchCurrentCandidate()
-      .then((response) => {
-        if (!cancelled) setProfile(response.item);
-      })
-      .catch((err: unknown) => {
+    (async () => {
+      try {
+        let next = store.getProfile();
+        if (!next) {
+          const response = await fetchCurrentCandidate();
+          if (cancelled) return;
+          store.saveProfile(response.item);
+          next = response.item;
+        }
+        if (!cancelled) setProfile(next);
+      } catch (err: unknown) {
         if (!cancelled) setError(err instanceof Error ? err.message : '档案加载失败，请刷新重试');
-      })
-      .finally(() => {
+      } finally {
         if (!cancelled) setLoading(false);
-      });
+      }
+    })();
     return () => {
       cancelled = true;
     };
   }, [reloadTick]);
+
+  // S28a 订阅本地档案：简历页保存校正/恢复示例后本页字段自动同步，无需手动重载
+  useEffect(() => {
+    const store = browserProfileStore.init(defaultProfileClock);
+    return store.subscribe(() => {
+      setProfile(store.getProfile());
+    });
+  }, []);
 
   // 卸载清理全部反馈 timer，杜绝卸载后 setState
   useEffect(() => {
@@ -170,7 +191,7 @@ export function ApplyKit() {
         <div className="job-pool-head">
           <h3>档案字段一键复制</h3>
           <p>
-            内容来自「我的档案」已保存数据（接口 GET /api/candidate）；复制仅写入本机剪贴板，不会上传任何第三方。
+            内容来自「我的档案」已保存数据（保存在本机浏览器的本地档案）；复制仅写入本机剪贴板，不会上传任何第三方。
           </p>
           <div className="apply-kit-copy-head-row">
             <span className={feedbackClassName('full')} aria-live="polite">

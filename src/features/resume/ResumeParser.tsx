@@ -6,10 +6,9 @@ import {
   fetchCurrentCandidate,
   parseResumeFromPdf,
   parseResumeFromSeed,
-  resetCandidate,
-  saveCandidate,
 } from '@/lib/api';
 import { markOnboardingStep } from '@/features/onboarding/onboardingStore';
+import { browserProfileStore } from '@/features/profile/profileStore';
 import { ResumePrintSheet } from './ResumePrintSheet';
 import { GapAnalysisPanel } from './GapAnalysisPanel';
 import { buildResumeCoverage } from './resumeInsights';
@@ -18,6 +17,9 @@ import type { ResumeCoverageFieldKey } from './resumeInsights';
 // 学历与经历类型为服务端锁定的四值枚举，下拉选项固定
 const EDUCATION_OPTIONS = ['大专', '本科', '硕士', '博士'];
 const EXPERIENCE_KINDS = ['实习', '项目', '竞赛', '校园'];
+
+// S28a 组件层时钟：ISO 字符串注入本地档案库；profileStore 模块自身不引用 Date
+const defaultProfileClock = () => new Date().toISOString();
 
 // 置信度三档徽标：复用既有 token 色（success/warning/muted），不新造色板
 const CONFIDENCE_META: Record<
@@ -139,10 +141,11 @@ export function ResumeParser() {
   // S25 原文对照折叠区默认收起；每次新解析复位，展开只向下增长，不改动页头几何
   const [rawExpanded, setRawExpanded] = useState(false);
 
-  // S15 我的档案：profile 为服务端已存档案，draft 为编辑器工作副本（不自动保存）
+  // S28a 我的档案：事实源下沉浏览器本地档案库；profile 为已保存档案，draft 为编辑器工作副本（不自动保存），
+  // baseline 为挂载/恢复示例时的本地初始快照，edited 据此本地推导，不再依赖响应信封 edited 字段
   const [profile, setProfile] = useState<Candidate | null>(null);
   const [draft, setDraft] = useState<Candidate | null>(null);
-  const [profileEdited, setProfileEdited] = useState(false);
+  const [baseline, setBaseline] = useState<Candidate | null>(null);
   const [profileLoading, setProfileLoading] = useState(true);
   const [profileError, setProfileError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -153,13 +156,25 @@ export function ResumeParser() {
 
   useEffect(() => {
     let cancelled = false;
+    // S28a 懒构造本地档案单例并注入组件层时钟；有本地档案用本地，无则拉种子初始化一次
+    const store = browserProfileStore.init(defaultProfileClock);
     (async () => {
       try {
+        const local = store.hasLocalProfile() ? store.getProfile() : null;
+        if (local) {
+          if (cancelled) return;
+          setProfile(local);
+          setDraft(cloneCandidate(local));
+          setBaseline(cloneCandidate(local));
+          return;
+        }
         const response = await fetchCurrentCandidate();
         if (cancelled) return;
-        setProfile(response.item);
-        setDraft(cloneCandidate(response.item));
-        setProfileEdited(response.edited);
+        store.saveProfile(response.item);
+        const seed = cloneCandidate(response.item);
+        setProfile(seed);
+        setDraft(cloneCandidate(seed));
+        setBaseline(cloneCandidate(seed));
       } catch (err: unknown) {
         if (cancelled) return;
         setProfileError(err instanceof Error ? err.message : '档案加载失败，请刷新重试');
@@ -272,50 +287,37 @@ export function ResumeParser() {
     });
   }
 
-  async function handleSave() {
+  function handleSave() {
     if (!draft || !profile || saving) return;
     if (isSameCandidate(profile, draft)) return;
-    setSaving(true);
-    setEditorStatus(null);
-    try {
-      // 只发可编辑字段；id/source 由服务端托管
-      const response = await saveCandidate({
-        name: draft.name,
-        education: draft.education,
-        cohort: draft.cohort,
-        targetDirections: draft.targetDirections,
-        preferredCities: draft.preferredCities,
-        skills: draft.skills,
-        experiences: draft.experiences,
-      });
-      setProfile(response.item);
-      setDraft(cloneCandidate(response.item));
-      setProfileEdited(response.edited);
-      setEditorStatus({
-        kind: 'success',
-        text: response.edited ? '已保存校正 · 当前档案与种子不同' : '已保存 · 当前为种子档案内容',
-      });
-    } catch (err: unknown) {
-      setEditorStatus({
-        kind: 'error',
-        text: err instanceof Error ? err.message : '保存失败，请重试',
-      });
-    } finally {
-      setSaving(false);
-    }
+    // S28a 只写浏览器本地档案，不再调用 PUT /api/candidate；id/source 随整份 Candidate 原样保留
+    browserProfileStore.saveProfile(draft);
+    const saved = cloneCandidate(draft);
+    setProfile(saved);
+    setDraft(cloneCandidate(saved));
+    setEditorStatus({
+      kind: 'success',
+      text:
+        baseline !== null && !isSameCandidate(baseline, saved)
+          ? '已保存校正 · 当前档案与示例不同'
+          : '已保存 · 当前为示例档案内容',
+    });
   }
 
   async function handleReset() {
     if (saving) return;
-    if (!window.confirm('确定恢复为种子档案？当前未保存的校正将被清除。')) return;
+    if (!window.confirm('确定恢复为示例档案？本地已保存的校正将被示例档案覆盖。')) return;
     setSaving(true);
     setEditorStatus(null);
     try {
-      const response = await resetCandidate();
-      setProfile(response.item);
-      setDraft(cloneCandidate(response.item));
-      setProfileEdited(false);
-      setEditorStatus({ kind: 'success', text: '已恢复种子档案，评分链路已同步回到种子事实源。' });
+      // S28a 重拉种子覆盖本地档案，不再调用 POST /api/candidate/reset（服务端路由保留给 S28b）
+      const response = await fetchCurrentCandidate();
+      browserProfileStore.saveProfile(response.item);
+      const seed = cloneCandidate(response.item);
+      setProfile(seed);
+      setDraft(cloneCandidate(seed));
+      setBaseline(cloneCandidate(seed));
+      setEditorStatus({ kind: 'success', text: '已恢复示例档案，评分链路已同步回到示例事实源。' });
     } catch (err: unknown) {
       setEditorStatus({
         kind: 'error',
@@ -327,6 +329,9 @@ export function ResumeParser() {
   }
 
   const dirty = profile !== null && draft !== null && !isSameCandidate(profile, draft);
+  // S28a edited 本地推导：当前已保存档案与本地初始快照（挂载/恢复示例时锁定）是否不同
+  const profileEdited =
+    baseline !== null && profile !== null && !isSameCandidate(baseline, profile);
 
   // S25 解析覆盖度视图模型：纯函数推导，result 为空时不计算
   const coverage = result ? buildResumeCoverage(result) : null;
@@ -615,7 +620,7 @@ export function ResumeParser() {
                 profileEdited ? ' candidate-editor-badge-edited' : ''
               }`}
             >
-              {profileEdited ? '已校正 · 与种子不同' : '种子档案'}
+              {profileEdited ? '已校正 · 与示例不同' : '示例档案'}
             </span>
           )}
         </div>
@@ -820,7 +825,7 @@ export function ResumeParser() {
                 onClick={() => void handleReset()}
                 disabled={saving}
               >
-                恢复种子档案
+                恢复示例档案
               </button>
               {editorStatus && (
                 <span
@@ -835,7 +840,7 @@ export function ResumeParser() {
         )}
       </section>
 
-      {/* S20 打印导出：只消费已保存 profile（服务端事实源），未加载/失败时按钮禁用，禁止用未保存草稿打印 */}
+      {/* S20 打印导出：只消费已保存 profile（S28a 起为浏览器本地事实源），未加载/失败时按钮禁用，禁止用未保存草稿打印 */}
       <section className="resume-print-block">
         <div className="candidate-editor-head">
           <div>
