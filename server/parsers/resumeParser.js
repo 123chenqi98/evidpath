@@ -21,7 +21,8 @@ import {
 } from './resumeSections.js';
 
 // 简历解析器独立版本号（与 JD 的 PARSER_VERSION 解耦，规则变更时在此递增）
-export const RESUME_PARSER_VERSION = 'resume-parser/v2';
+// S25：四缺陷修复（技能碎片/学历同义词/目标方向补漏/无日期经历兜底），v2 → v3
+export const RESUME_PARSER_VERSION = 'resume-parser/v3';
 
 // 工具栈：复用技能词典在指定文本上命中，去重保序
 function extractToolStack(text) {
@@ -122,7 +123,7 @@ export function parseResumeFromText(text) {
   const nameResult = inferName(normalized, sections, contacts);
   const educationResult = inferEducation(normalized, sections);
   const cohortResult = deriveCohort(normalized, sections);
-  const targetResult = inferTargetDirections(normalized);
+  const targetResult = inferTargetDirections(normalized, sections);
   const cityResult = inferCities(normalized, sections);
 
   // 人造标签经历块：样例 PDF 沿用 S2 精确解析，保证既有深比较断言零回归

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Candidate, ExperienceItem, ParsedResume } from '@/types';
+import type { FieldEvidence } from '@/types/parsed';
 import {
   buildCandidateDraft,
   fetchCurrentCandidate,
@@ -11,10 +12,22 @@ import {
 import { markOnboardingStep } from '@/features/onboarding/onboardingStore';
 import { ResumePrintSheet } from './ResumePrintSheet';
 import { GapAnalysisPanel } from './GapAnalysisPanel';
+import { buildResumeCoverage } from './resumeInsights';
+import type { ResumeCoverageFieldKey } from './resumeInsights';
 
 // 学历与经历类型为服务端锁定的四值枚举，下拉选项固定
 const EDUCATION_OPTIONS = ['大专', '本科', '硕士', '博士'];
 const EXPERIENCE_KINDS = ['实习', '项目', '竞赛', '校园'];
+
+// 置信度三档徽标：复用既有 token 色（success/warning/muted），不新造色板
+const CONFIDENCE_META: Record<
+  FieldEvidence['confidence'],
+  { label: string; className: string }
+> = {
+  high: { label: '高置信', className: 'resume-insight-conf-high' },
+  medium: { label: '中置信', className: 'resume-insight-conf-medium' },
+  low: { label: '低置信', className: 'resume-insight-conf-low' },
+};
 
 type ChipField = 'targetDirections' | 'preferredCities' | 'skills';
 
@@ -123,6 +136,8 @@ export function ResumeParser() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sourceLabel, setSourceLabel] = useState<string>('');
+  // S25 原文对照折叠区默认收起；每次新解析复位，展开只向下增长，不改动页头几何
+  const [rawExpanded, setRawExpanded] = useState(false);
 
   // S15 我的档案：profile 为服务端已存档案，draft 为编辑器工作副本（不自动保存）
   const [profile, setProfile] = useState<Candidate | null>(null);
@@ -164,6 +179,7 @@ export function ResumeParser() {
       const parsed = await task();
       setResult(parsed);
       setSourceLabel(label);
+      setRawExpanded(false);
       // S10 引导埋点 s1：seed/PDF 任一入口解析成功即打勾，不改变解析数据流
       markOnboardingStep('s1_resume');
     } catch (err: unknown) {
@@ -312,6 +328,27 @@ export function ResumeParser() {
 
   const dirty = profile !== null && draft !== null && !isSameCandidate(profile, draft);
 
+  // S25 解析覆盖度视图模型：纯函数推导，result 为空时不计算
+  const coverage = result ? buildResumeCoverage(result) : null;
+  // 六字段对应的实际展示值（未识别给「未识别」），与 coverage.fields 同序
+  const fieldValueText: Record<ResumeCoverageFieldKey, string> = result
+    ? {
+        name: result.basic.name ?? '未识别',
+        education: result.basic.education ?? '未识别',
+        cohort: result.basic.cohort ?? '未识别',
+        targetDirections: result.basic.targetDirections.join('、') || '未识别',
+        preferredCities: result.basic.preferredCities.join('、') || '未识别',
+        skills: result.skills.join('、') || '未识别',
+      }
+    : {
+        name: '',
+        education: '',
+        cohort: '',
+        targetDirections: '',
+        preferredCities: '',
+        skills: '',
+      };
+
   return (
     <section className="resume-parser">
       <div className="job-pool-head">
@@ -365,25 +402,97 @@ export function ResumeParser() {
 
         {loading && <div className="drawer-status">正在本地提取与解析，请稍候…</div>}
 
-        {result && !loading && (
+        {result && !loading && coverage && (
           <>
+            {/* S25 解析覆盖度条：百分比 + 六字段识别/缺失徽标，复用既有 chip 表面色 */}
+            <section className="drawer-section resume-insight-coverage">
+              <h3>解析覆盖度 · {result.entry === 'pdf' ? 'PDF 入口' : 'JSON 入口'}</h3>
+              <div className="resume-insight-coverage-head">
+                <span className="resume-insight-coverage-percent">
+                  {coverage.coveragePercent}%
+                </span>
+                <span className="resume-insight-coverage-count">
+                  已识别 {coverage.recognizedCount}/{coverage.totalCount} 项 · 经历{' '}
+                  {coverage.experienceCount} 段 · 技能 {coverage.skillCount} 个
+                </span>
+              </div>
+              <div
+                className="resume-insight-coverage-bar"
+                role="progressbar"
+                aria-valuenow={coverage.coveragePercent}
+                aria-valuemin={0}
+                aria-valuemax={100}
+              >
+                <div
+                  className="resume-insight-coverage-fill"
+                  style={{ width: `${coverage.coveragePercent}%` }}
+                />
+              </div>
+              <div className="resume-insight-badges">
+                {coverage.fields.map((field) => (
+                  <span
+                    key={field.key}
+                    className={`resume-insight-badge${
+                      field.recognized
+                        ? ' resume-insight-badge-on'
+                        : ' resume-insight-badge-off'
+                    }`}
+                  >
+                    {field.label}
+                    {field.recognized ? ' · 已识别' : ' · 缺失'}
+                  </span>
+                ))}
+              </div>
+              {coverage.missingLabels.length > 0 && (
+                <p className="resume-insight-hint">
+                  未识别项：{coverage.missingLabels.join('、')}，可在下方档案中手动补录
+                </p>
+              )}
+            </section>
+
             <section className="drawer-section">
-              <h3>基本信息 · {result.entry === 'pdf' ? 'PDF 入口' : 'JSON 入口'}</h3>
-              <div className="gate-row">
+              <h3>基本信息</h3>
+              <div className="resume-insight-fields">
+                {coverage.fields.map((field) => (
+                  <div key={field.key} className="resume-insight-field">
+                    <div className="resume-insight-field-main">
+                      <span className="resume-insight-field-label">{field.label}</span>
+                      <b className="resume-insight-field-value">
+                        {fieldValueText[field.key]}
+                      </b>
+                      <span
+                        className={`resume-insight-conf ${CONFIDENCE_META[field.confidence].className}`}
+                      >
+                        {CONFIDENCE_META[field.confidence].label}
+                      </span>
+                    </div>
+                    <span
+                      className="resume-insight-evidence"
+                      title={field.evidence ?? '无证据'}
+                    >
+                      证据：{field.evidence ?? '无证据'}
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              {/* S25 联系方式行：手机/邮箱，null 显示未识别 */}
+              <div className="resume-insight-contact">
+                <span className="resume-insight-field-label">联系方式</span>
                 <span className="gate-chip">
-                  姓名<b>{result.basic.name ?? '未识别'}</b>
+                  手机<b>{result.contacts?.phone ?? '未识别'}</b>
                 </span>
                 <span className="gate-chip">
-                  学历<b>{result.basic.education ?? '未识别'}</b>
+                  邮箱<b>{result.contacts?.email ?? '未识别'}</b>
                 </span>
-                <span className="gate-chip">
-                  届别<b>{result.basic.cohort ?? '未识别'}</b>
-                </span>
-                <span className="gate-chip">
-                  目标方向<b>{result.basic.targetDirections.join('、') || '未识别'}</b>
-                </span>
-                <span className="gate-chip">
-                  偏好城市<b>{result.basic.preferredCities.join('、') || '未识别'}</b>
+                <span
+                  className={`resume-insight-badge${
+                    coverage.contactReady
+                      ? ' resume-insight-badge-on'
+                      : ' resume-insight-badge-off'
+                  }`}
+                >
+                  {coverage.contactReady ? '手机+邮箱齐备' : '联系方式待补全'}
                 </span>
               </div>
 
@@ -398,57 +507,68 @@ export function ResumeParser() {
             </section>
 
             <section className="drawer-section">
-              <h3>经历结构化解析（{result.experiences.length} 段）</h3>
-              <div className="exp-list">
-                {result.experiences.map((exp, index) => (
-                  <article key={`${exp.name}-${index}`} className="exp-card">
-                    <div className="job-card-head">
-                      <div>
-                        <h4 className="exp-name">{exp.name}</h4>
-                        <p className="job-company">
-                          {exp.role} · {exp.period}
-                        </p>
-                      </div>
-                      <span className="job-type-badge">{exp.kind}</span>
-                    </div>
-
-                    {exp.actionWords.length > 0 && (
-                      <>
-                        <h5 className="exp-field-label">动作词</h5>
-                        <div className="job-skill-row">
-                          {exp.actionWords.map((word) => (
-                            <span key={word} className="skill-tag skill-tag-action">
-                              {word}
-                            </span>
-                          ))}
+              {result.experiences.length > 0 ? (
+                <>
+                  <h3>经历结构化解析（{result.experiences.length} 段）</h3>
+                  <div className="exp-list">
+                    {result.experiences.map((exp, index) => (
+                      <article key={`${exp.name}-${index}`} className="exp-card">
+                        <div className="job-card-head">
+                          <div>
+                            <h4 className="exp-name">{exp.name}</h4>
+                            <p className="job-company">
+                              {exp.role} · {exp.period}
+                            </p>
+                          </div>
+                          <span className="job-type-badge">{exp.kind}</span>
                         </div>
-                      </>
-                    )}
 
-                    {exp.toolStack.length > 0 && (
-                      <>
-                        <h5 className="exp-field-label">工具栈</h5>
-                        <div className="job-skill-row">
-                          {exp.toolStack.map((tool) => (
-                            <span key={tool} className="skill-tag">
-                              {tool}
-                            </span>
+                        {exp.actionWords.length > 0 && (
+                          <>
+                            <h5 className="exp-field-label">动作词</h5>
+                            <div className="job-skill-row">
+                              {exp.actionWords.map((word) => (
+                                <span key={word} className="skill-tag skill-tag-action">
+                                  {word}
+                                </span>
+                              ))}
+                            </div>
+                          </>
+                        )}
+
+                        {exp.toolStack.length > 0 && (
+                          <>
+                            <h5 className="exp-field-label">工具栈</h5>
+                            <div className="job-skill-row">
+                              {exp.toolStack.map((tool) => (
+                                <span key={tool} className="skill-tag">
+                                  {tool}
+                                </span>
+                              ))}
+                            </div>
+                          </>
+                        )}
+
+                        <h5 className="exp-field-label">量化指标</h5>
+                        <ul className="metric-list">
+                          {exp.metrics.map((metric) => (
+                            <li key={metric} className="metric-item">
+                              {highlightMetrics(metric)}
+                            </li>
                           ))}
-                        </div>
-                      </>
-                    )}
-
-                    <h5 className="exp-field-label">量化指标</h5>
-                    <ul className="metric-list">
-                      {exp.metrics.map((metric) => (
-                        <li key={metric} className="metric-item">
-                          {highlightMetrics(metric)}
-                        </li>
-                      ))}
-                    </ul>
-                  </article>
-                ))}
-              </div>
+                        </ul>
+                      </article>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <div className="resume-insight-empty">
+                  <p className="job-empty-title">未识别到结构化经历</p>
+                  <p className="job-empty-desc">
+                    未从文本中识别到结构化经历，可在下方档案中手动补录
+                  </p>
+                </div>
+              )}
 
               <div className="candidate-editor-load-bar">
                 <button
@@ -461,6 +581,23 @@ export function ResumeParser() {
                 <span className="resume-source-label">仅填充下方草稿，不会自动保存</span>
               </div>
             </section>
+
+            {/* S25 原文对照折叠区：仅 PDF 入口且存在 rawText 时渲染，默认收起、展开不改变页头几何 */}
+            {result.meta?.rawText && (
+              <section className="drawer-section resume-insight-raw">
+                <button
+                  type="button"
+                  className="resume-insight-raw-toggle"
+                  aria-expanded={rawExpanded}
+                  onClick={() => setRawExpanded((value) => !value)}
+                >
+                  原文对照{rawExpanded ? '（点击收起）' : '（点击展开）'}
+                </button>
+                {rawExpanded && (
+                  <pre className="resume-insight-raw-pre">{result.meta.rawText}</pre>
+                )}
+              </section>
+            )}
           </>
         )}
       </div>

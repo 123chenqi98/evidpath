@@ -9,6 +9,7 @@ import {
   COHORT_LABELS,
   EDUCATION_LABELS,
   EDUCATION_LEVELS,
+  EDUCATION_SYNONYMS,
   EMAIL_PATTERN,
   GRADUATION_DATE_PATTERN,
   NAME_LABELS,
@@ -223,17 +224,51 @@ function sectionKey(section) {
 }
 
 /**
- * 学历：教育章节内命中 → high；全文首次命中 → medium；未命中 → null + low。
+ * S25 学历命中：在指定语料中先扫同义词（EDUCATION_SYNONYMS 长 key 优先），再扫四值枚举。
+ * 返回归一后的四值枚举 value 与原文片段 evidence；语料无任何学历词时返回 null。
+ * 纯函数、同输入同输出，不修改入参。
+ */
+function findEducationHit(corpus) {
+  for (const [synonym, canonical] of Object.entries(EDUCATION_SYNONYMS)) {
+    if (corpus.includes(synonym)) return { value: canonical, evidence: synonym };
+  }
+  for (const level of EDUCATION_LEVELS) {
+    if (corpus.includes(level)) return { value: level, evidence: level };
+  }
+  return null;
+}
+
+/**
+ * 学历（S25 三通道 + 同义词归一）：
+ * ① 标签精确命中（学历：学士 等，含同义词归一）→ high，证据为整行标签；
+ * ② 教育章节命中（含同义词）→ high，证据为命中的原文词；
+ * ③ 全文命中（含同义词）→ medium；都不命中 → null + low。
+ * value 一律输出归一后的四值枚举，evidence 保留原文片段，禁止编造。
  */
 export function inferEducation(text, sections) {
   const normalized = normalizeText(text);
+
+  const label = matchLabelLine(normalized, EDUCATION_LABELS);
+  if (label) {
+    const labelHit = findEducationHit(label.raw);
+    if (labelHit) {
+      return { value: labelHit.value, confidence: 'high', evidence: label.evidence };
+    }
+  }
+
   const educationSection = sections.find((s) => sectionKey(s) === 'education');
   if (educationSection) {
-    const hit = EDUCATION_LEVELS.find((level) => educationSection.body.includes(level));
-    if (hit) return { value: hit, confidence: 'high', evidence: hit };
+    const sectionHit = findEducationHit(educationSection.body);
+    if (sectionHit) {
+      return { value: sectionHit.value, confidence: 'high', evidence: sectionHit.evidence };
+    }
   }
-  const fullHit = EDUCATION_LEVELS.find((level) => normalized.includes(level));
-  if (fullHit) return { value: fullHit, confidence: 'medium', evidence: fullHit };
+
+  const fullHit = findEducationHit(normalized);
+  if (fullHit) {
+    return { value: fullHit.value, confidence: 'medium', evidence: fullHit.evidence };
+  }
+
   return { value: null, ...lowEvidence() };
 }
 
@@ -282,15 +317,78 @@ export function deriveCohort(text, sections) {
   return { value: null, ...lowEvidence() };
 }
 
+// S25 空格分隔标签：「求职意向 数据分析」（水平空白代冒号，不含换行）；
+// 限定 [^\S\n] 而非 \s，使独立成行的「求职意向」标题落到章节 medium 兜底通道，而非被本行通道抢先。
+const SPACE_LABEL_TARGET_PATTERN =
+  /(?:求职意向|目标方向|意向岗位|求职目标)[^\S\n]+([^\n：:]+)/;
+
+// S25 章节兜底只认这两个新增 profile 标题的章节，避免把「个人信息」里的姓名行误判成目标方向
+const TARGET_PROFILE_TITLES = ['求职意向', '个人简介'];
+
+// 学历词全集（四值枚举 + 同义词原文），章节兜底时从候选中剔除
+const EDUCATION_WORD_SET = new Set([
+  ...EDUCATION_LEVELS,
+  ...Object.keys(EDUCATION_SYNONYMS),
+]);
+
 /**
- * 目标方向：仅认标签（目标方向/求职意向/意向岗位/求职目标），无标签回退空数组，不臆测。
+ * 目标方向章节兜底候选过滤：剔除城市词典词、学历词、纯数字与长度 > 12 的叙述句。
+ * 同输入同输出，过滤不掉任何合法短词，也不臆测词典外的长句。
  */
-export function inferTargetDirections(text) {
+function filterDirectionCandidate(token) {
+  const trimmed = token.trim();
+  if (!trimmed) return false;
+  if (CITY_DICTIONARY.includes(trimmed)) return false;
+  if (EDUCATION_WORD_SET.has(trimmed)) return false;
+  if (/^\d+$/.test(trimmed)) return false;
+  if (trimmed.length > 12) return false;
+  return true;
+}
+
+/**
+ * 目标方向（S25 双通道补漏）：
+ * ① 冒号标签（目标方向：值 / 求职意向：值 …）→ high；
+ * ② 空格分隔标签（求职意向 数据分析）→ high，证据为整行；
+ * ③ 标签全漏时，读「求职意向/个人简介」profile 章节 body 首行切候选，过滤后命中 ≥1 → medium；
+ * 都不命中 → 空数组 + low，禁止臆测。sections 可选，缺省回退纯标签口径，兼容旧调用。
+ */
+export function inferTargetDirections(text, sections = []) {
   const normalized = normalizeText(text);
+
   const label = matchLabelLine(normalized, TARGET_DIRECTION_LABELS);
-  if (!label) return { values: [], ...lowEvidence() };
-  const values = splitListValues(label.raw, { withSlash: true });
-  return { values, confidence: 'high', evidence: label.evidence };
+  if (label) {
+    const values = splitListValues(label.raw, { withSlash: true });
+    if (values.length > 0) {
+      return { values, confidence: 'high', evidence: label.evidence };
+    }
+  }
+
+  const spaceMatch = normalized.match(SPACE_LABEL_TARGET_PATTERN);
+  if (spaceMatch) {
+    const values = splitListValues(spaceMatch[1].trim(), { withSlash: true });
+    if (values.length > 0) {
+      return { values, confidence: 'high', evidence: spaceMatch[0].trim() };
+    }
+  }
+
+  const targetSections = sections.filter(
+    (s) => sectionKey(s) === 'profile' && TARGET_PROFILE_TITLES.includes(s.title),
+  );
+  for (const section of targetSections) {
+    const firstLine = section.body
+      .split('\n')
+      .map((line) => line.trim())
+      .find(Boolean);
+    if (!firstLine) continue;
+    const candidates = splitListValues(firstLine, { withSlash: true }).filter(
+      filterDirectionCandidate,
+    );
+    if (candidates.length > 0) {
+      return { values: candidates, confidence: 'medium', evidence: firstLine };
+    }
+  }
+
+  return { values: [], ...lowEvidence() };
 }
 
 /**
@@ -331,9 +429,74 @@ function extractToolStack(corpus) {
   return tools;
 }
 
+// ---- S25 技能碎片治理 ----
+// 包裹符号：含即拒，杜绝「（」「）」「报表）」之类碎片
+const SKILL_WRAP_PATTERN = /[（）()【】《》「」[\]]/;
+// 纯标点/纯符号/纯数字（含小数、百分号、空白） token
+const SKILL_PUNCT_ONLY_PATTERN = /^[\p{P}\p{S}\s\d.%]+$/u;
+const SKILL_LATIN_PATTERN = /[A-Za-z]/;
+const SKILL_HAN_PATTERN = /[\u4e00-\u9fa5]/;
+const SKILL_MAX_HAN_LENGTH = 6;
+// 技能行显式分隔符（顿号/中英文逗号/斜杠/中英文分号）
+const SKILL_LINE_DELIMITER_PATTERN = /[、,，/；;]/;
+const SKILL_LINE_SPLIT_PATTERN = /[、,，/；;]+/;
+
+// 整体命中技能词典：token 等于某条 canonical 或某个 pattern
+function tokenHitsSkillLexicon(token) {
+  return SKILL_LEXICON.some(
+    (entry) => entry.canonical === token || entry.patterns.includes(token),
+  );
+}
+
 /**
- * 技能：
- * ① 技能章节按分隔符切出的原文技能名原样保留（不局限于技能词典）；
+ * S25 技能 token 合理性闸（纯函数，可单测，同输入同输出）。按序判定：
+ * ① trim 后长度 ≥ 2；
+ * ② 不含 （）()【】《》「」[] 等包裹符号（含即拒）；
+ * ③ 纯标点/纯符号/纯数字 token 拒；
+ * ④ 含拉丁字母且无汉字的 token 必须整体命中 SKILL_LEXICON（拒 Text/to/the 叙述词），
+ *    含内部空格的多词专有名词（如 Power BI）属显式分隔符分支保留的合法原词，放行；
+ * ⑤ 纯汉字 token 必须命中词典 canonical/pattern 且长度 ≤ 6（拒叙述句片段）；
+ * 中英混排（如 R语言）已过通用碎片闸，视为结构化技能名放行。
+ */
+export function isPlausibleSkillToken(token) {
+  const value = String(token ?? '').trim();
+  if (value.length < 2) return false;
+  if (SKILL_WRAP_PATTERN.test(value)) return false;
+  if (SKILL_PUNCT_ONLY_PATTERN.test(value)) return false;
+
+  const hasLatin = SKILL_LATIN_PATTERN.test(value);
+  const hasHan = SKILL_HAN_PATTERN.test(value);
+
+  if (hasLatin && !hasHan) {
+    if (tokenHitsSkillLexicon(value)) return true;
+    if (/\s/.test(value)) return true;
+    return false;
+  }
+
+  if (hasHan && !hasLatin) {
+    return value.length <= SKILL_MAX_HAN_LENGTH && tokenHitsSkillLexicon(value);
+  }
+
+  return true;
+}
+
+function pushUniqueSkill(order, token) {
+  if (!order.includes(token)) order.push(token);
+}
+
+// 无分隔符行：废止裸空白切分直收，只收该行的词典命中项（输出 canonical）
+function collectLexiconHitsFromLine(line, order) {
+  for (const entry of SKILL_LEXICON) {
+    if (entry.patterns.some((pattern) => line.includes(pattern))) {
+      pushUniqueSkill(order, entry.canonical);
+    }
+  }
+}
+
+/**
+ * 技能（S25 碎片治理）：
+ * ① 技能章节按行扫描——显式分隔符行保留原文技能名（逐 token 过 isPlausibleSkillToken，仅滤碎片）；
+ *    无分隔符行不再裸空白切分直收，只收词典命中项，杜绝中文叙述句被切成垃圾 token；
  * ② 再用 SKILL_LEXICON 在全文补扫合并；去重保序；空章节回退全文词典命中。
  */
 export function inferSkills(text, sections) {
@@ -351,20 +514,26 @@ export function inferSkills(text, sections) {
     const body = skillBodies.join('\n');
     evidence = body;
     confidence = 'high';
-    // 含显式分隔符时不按空格切分，保护「Power BI」等带空格技能名；否则回退空白切分
-    const splitter = /[、,，/；;]/.test(body) ? /[、,，/；;\n]+/ : /[\s\n]+/;
-    const tokens = body
-      .split(splitter)
-      .map((token) => token.trim())
-      .filter((token) => token && !/^[\d.%]+$/.test(token));
-    for (const token of tokens) {
-      if (!order.includes(token)) order.push(token);
+    for (const rawLine of body.split('\n')) {
+      const line = rawLine.trim();
+      if (!line) continue;
+      if (SKILL_LINE_DELIMITER_PATTERN.test(line)) {
+        const tokens = line
+          .split(SKILL_LINE_SPLIT_PATTERN)
+          .map((token) => token.trim())
+          .filter(Boolean);
+        for (const token of tokens) {
+          if (isPlausibleSkillToken(token)) pushUniqueSkill(order, token);
+        }
+      } else {
+        collectLexiconHitsFromLine(line, order);
+      }
     }
   }
 
   for (const entry of SKILL_LEXICON) {
     if (entry.patterns.some((pattern) => normalized.includes(pattern))) {
-      if (!order.includes(entry.canonical)) order.push(entry.canonical);
+      pushUniqueSkill(order, entry.canonical);
     }
   }
 
@@ -387,10 +556,84 @@ function splitHeader(headerRest) {
   return { name: headerRest, role: '' };
 }
 
+// S25 职责 bullet 抬头：下一行以 - • · * 起始时，当前行视为无日期经历抬头
+const EXPERIENCE_BULLET_PATTERN = /^[-•·*]/;
+// S25 无日期抬头行长度上限，超过即按职责句处理，避免把长叙述误判为抬头
+const EXPERIENCE_HEADING_MAX_LENGTH = 30;
+
 /**
- * 经历：在实习/工作/项目/校园章节内按日期区间标题行切条目。
- * kind 取自章节类型；period 为日期原文；含数字的职责行进 metrics；
- * actionWords/toolStack 复用既有词典，ParsedExperience 字段形状保持不变。
+ * S25 无日期经历抬头判定（纯函数，可单测）。
+ * 行 trim 后长度 ≤ 30，且满足以下三者之一即判为抬头：
+ * ① 含 ｜ 或 | 分隔；② 含「职位：」；③ 下一行是职责 bullet（^[-•·*]）或含 ACTION_VERBS。
+ * nextLine 可选，缺省时只按行内特征判定，兼容单参数单测。
+ */
+export function detectExperienceHeading(line, nextLine = '') {
+  const trimmed = String(line ?? '').trim();
+  if (!trimmed || trimmed.length > EXPERIENCE_HEADING_MAX_LENGTH) return false;
+  // 自身就是职责 bullet 的行属于 duty 内容，不可能是抬头（避免短 bullet 因下一行也是 bullet 被误判）
+  if (EXPERIENCE_BULLET_PATTERN.test(trimmed)) return false;
+  if (/[｜|]/.test(trimmed)) return true;
+  if (/职位[：:]/.test(trimmed)) return true;
+  const next = String(nextLine ?? '').trim();
+  if (next) {
+    if (EXPERIENCE_BULLET_PATTERN.test(next)) return true;
+    if (ACTION_VERBS.some((verb) => next.includes(verb))) return true;
+  }
+  return false;
+}
+
+/**
+ * S25 无日期孤儿行兜底切条目：
+ * 命中抬头则开新条目（period 为空串，字段形状不变）；否则并入当前兜底条目 duty；
+ * 整章开头尚判不出抬头时，先开一条 name 为空的保底条目兜住全文，禁止静默丢内容。
+ */
+function collectDatelessEntries(orphanLines) {
+  const fallback = [];
+  let current = null;
+  for (let index = 0; index < orphanLines.length; index += 1) {
+    const line = orphanLines[index];
+    const nextLine = orphanLines[index + 1] ?? '';
+    if (detectExperienceHeading(line, nextLine)) {
+      current = { header: line, bodyLines: [] };
+      fallback.push(current);
+    } else if (current) {
+      current.bodyLines.push(line);
+    } else {
+      current = { header: '', bodyLines: [line] };
+      fallback.push(current);
+    }
+  }
+  return fallback;
+}
+
+// 经历条目 → ParsedExperience 形状：日期条目与无日期兜底条目共用同一映射，保证字段形状恒定
+function buildExperienceEntry(kind, entry) {
+  const periodMatch = entry.header.match(PERIOD_PATTERN);
+  const period = periodMatch ? periodMatch[0].trim() : '';
+  const headerRest = entry.header
+    .replace(period, ' ')
+    .replace(/^[-–—\s]+|[-–—\s]+$/g, '')
+    .trim();
+  const { name, role } = splitHeader(headerRest);
+
+  const duty = entry.bodyLines.join('\n');
+  const metrics = entry.bodyLines
+    .filter((line) => /\d/.test(line))
+    .map((line) => line.replace(/^[-•·*\s]+/, '').trim())
+    .filter(Boolean);
+  const actionWords = ACTION_VERBS.filter((verb) => duty.includes(verb));
+  const toolStack = extractToolStack(`${duty} ${metrics.join(' ')}`);
+
+  return { kind, name, role, period, actionWords, metrics, toolStack };
+}
+
+/**
+ * 经历（S25 日期主通道 + 无日期兜底）：
+ * ① 日期区间标题行主通道保持不变；
+ * ② 首个日期行之前、或整章无日期的孤儿行进兜底，按 detectExperienceHeading 切无日期条目，
+ *    period 为空串（不是 null），name/role 走既有 splitHeader，duty/metrics/actionWords/toolStack 口径不变；
+ * ③ 整章判不出抬头至少产出 1 条 name 为空、duty 为全文的条目，禁止静默丢内容。
+ * ParsedExperience 字段形状保持不变。
  */
 export function inferExperiences(sections) {
   const experiences = [];
@@ -400,35 +643,25 @@ export function inferExperiences(sections) {
     if (!kind) continue;
 
     const lines = section.body.split('\n').map((line) => line.trim()).filter(Boolean);
-    const entries = [];
+    const datedEntries = [];
+    const orphanLines = [];
     let current = null;
     for (const line of lines) {
       if (PERIOD_PATTERN.test(line)) {
         current = { header: line, bodyLines: [] };
-        entries.push(current);
+        datedEntries.push(current);
       } else if (current) {
         current.bodyLines.push(line);
+      } else {
+        orphanLines.push(line);
       }
     }
 
-    for (const entry of entries) {
-      const periodMatch = entry.header.match(PERIOD_PATTERN);
-      const period = periodMatch ? periodMatch[0].trim() : '';
-      const headerRest = entry.header
-        .replace(period, ' ')
-        .replace(/^[-–—\s]+|[-–—\s]+$/g, '')
-        .trim();
-      const { name, role } = splitHeader(headerRest);
-
-      const duty = entry.bodyLines.join('\n');
-      const metrics = entry.bodyLines
-        .filter((line) => /\d/.test(line))
-        .map((line) => line.replace(/^[-•·*\s]+/, '').trim())
-        .filter(Boolean);
-      const actionWords = ACTION_VERBS.filter((verb) => duty.includes(verb));
-      const toolStack = extractToolStack(`${duty} ${metrics.join(' ')}`);
-
-      experiences.push({ kind, name, role, period, actionWords, metrics, toolStack });
+    for (const entry of datedEntries) {
+      experiences.push(buildExperienceEntry(kind, entry));
+    }
+    for (const entry of collectDatelessEntries(orphanLines)) {
+      experiences.push(buildExperienceEntry(kind, entry));
     }
   }
 
