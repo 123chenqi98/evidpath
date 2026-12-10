@@ -2,10 +2,10 @@
 // 沿用 resumeGapModel.test.js 的 .js + vitest 显式 import 写法，相对路径引入被测模块。
 import { describe, expect, it } from 'vitest';
 import {
-  APPLY_GUIDE_STEPS,
-  PLUGIN_STORE_LINKS,
+  APPLY_BRANDS,
   buildCopyFields,
   buildFullProfileText,
+  getApplyBrand,
 } from '../applyKitModel';
 
 // ---- 合成数据工厂：字段齐全的基线档案，各用例按需要 override ----
@@ -234,39 +234,67 @@ describe('buildFullProfileText 全文拼装', () => {
   });
 });
 
-describe('模块固定常量', () => {
-  it('PLUGIN_STORE_LINKS 恰两条、均 https、host 白名单正确且 URL 与契约逐字一致', () => {
-    expect(PLUGIN_STORE_LINKS).toHaveLength(2);
-    expect(PLUGIN_STORE_LINKS.map((link) => link.url)).toEqual([
-      'https://chromewebstore.google.com/search/autofill?hl=zh-CN',
-      'https://microsoftedge.microsoft.com/addons/search/autofill?hl=zh-cn',
-    ]);
+describe('模块固定常量 · S27 双品牌', () => {
+  it('APPLY_BRANDS 恰 2 条且 key 顺序固定为 nowcoder 在前、nextoffer 在后，文案字段均为非空 trim 字符串', () => {
+    expect(APPLY_BRANDS).toHaveLength(2);
+    expect(APPLY_BRANDS.map((brand) => brand.key)).toEqual(['nowcoder', 'nextoffer']);
 
-    const allowedHosts = ['chromewebstore.google.com', 'microsoftedge.microsoft.com'];
-    for (const link of PLUGIN_STORE_LINKS) {
-      expect(link.url.startsWith('https://')).toBe(true);
-      const url = new URL(link.url);
-      expect(allowedHosts).toContain(url.host);
-      expect(link.key.trim()).not.toBe('');
-      expect(link.label.trim()).not.toBe('');
-      expect(link.hint.trim()).not.toBe('');
+    for (const brand of APPLY_BRANDS) {
+      for (const field of ['name', 'tabLabel', 'storeUrl', 'introUrl', 'storeHint', 'introHint']) {
+        expect(typeof brand[field]).toBe('string');
+        expect(brand[field].trim()).not.toBe('');
+      }
     }
   });
 
-  it('APPLY_GUIDE_STEPS 非空、五步顺序稳定、title/desc 均为非空字符串', () => {
-    expect(APPLY_GUIDE_STEPS.length).toBeGreaterThanOrEqual(4);
-    expect(APPLY_GUIDE_STEPS.map((step) => step.title)).toEqual([
-      '安装自动填充扩展',
-      '在网申表单页配置并识别字段',
-      '回到本页一键复制档案字段',
-      '粘贴或交由扩展填充',
-      '提交前逐项核对',
-    ]);
-    for (const step of APPLY_GUIDE_STEPS) {
-      expect(typeof step.title).toBe('string');
-      expect(typeof step.desc).toBe('string');
-      expect(step.title.trim()).not.toBe('');
-      expect(step.desc.trim()).not.toBe('');
+  it('四条 URL 与任务书第一节逐字相等、均 https，且 host 落在白名单内', () => {
+    const nowcoder = getApplyBrand('nowcoder');
+    const nextoffer = getApplyBrand('nextoffer');
+
+    expect(nowcoder.storeUrl).toBe(
+      'https://chromewebstore.google.com/detail/jmejcdhpfajaoooiimlhlfojljblkeni',
+    );
+    expect(nowcoder.introUrl).toBe('https://www.nowcoder.com/my/resume-plugin-intro');
+    expect(nextoffer.storeUrl).toBe(
+      'https://chromewebstore.google.com/detail/nextoffer-%E7%BD%91%E7%94%B3%E4%B8%80%E9%94%AE%E5%A1%AB%E8%A1%A8/lnmfampebafdeamnbheiklcnbnapnjhb',
+    );
+    expect(nextoffer.introUrl).toBe('https://www.nextoffer.net/apply');
+
+    const allowedHosts = [
+      'chromewebstore.google.com',
+      'www.nowcoder.com',
+      'www.nextoffer.net',
+    ];
+    for (const brand of APPLY_BRANDS) {
+      for (const urlText of [brand.storeUrl, brand.introUrl]) {
+        expect(urlText.startsWith('https://')).toBe(true);
+        const url = new URL(urlText);
+        expect(allowedHosts).toContain(url.host);
+      }
+    }
+  });
+
+  it('两品牌 guideSteps 各恰 5 步，title/desc 均为非空 trim 字符串', () => {
+    for (const brand of APPLY_BRANDS) {
+      expect(brand.guideSteps).toHaveLength(5);
+      for (const step of brand.guideSteps) {
+        expect(typeof step.title).toBe('string');
+        expect(typeof step.desc).toBe('string');
+        expect(step.title.trim()).not.toBe('');
+        expect(step.desc.trim()).not.toBe('');
+      }
+    }
+  });
+
+  it('getApplyBrand 合法 key 命中对应品牌；null/undefined/空串/未知值一律回退牛客且不抛错', () => {
+    expect(getApplyBrand('nowcoder').key).toBe('nowcoder');
+    expect(getApplyBrand('nextoffer').key).toBe('nextoffer');
+
+    const fallback = APPLY_BRANDS[0];
+    expect(fallback.key).toBe('nowcoder');
+    for (const invalid of [null, undefined, '', 'unknown']) {
+      expect(() => getApplyBrand(invalid)).not.toThrow();
+      expect(getApplyBrand(invalid)).toBe(fallback);
     }
   });
 });

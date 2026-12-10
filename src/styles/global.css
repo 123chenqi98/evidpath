@@ -6552,3 +6552,34 @@ body {
   flex: none;
 }
 
+/* ---- S27 网申助手双品牌切换 tab：范式对齐 interview-tab，仅复用 :root 既有 token；
+   零新增色值字面值/!important/@media，不改任何既有盒尺寸与 .tab-panel 的 640px 锁定，切换前后 scrollY 零位移 ---- */
+.apply-kit-brand-tabs {
+  display: flex;
+  gap: 4px;
+  margin: 4px 0 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.apply-kit-brand-tab {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+  padding: 8px 10px;
+  font-size: 12.5px;
+  color: var(--text-muted);
+  border-bottom: 2px solid transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.apply-kit-brand-tab-active {
+  color: var(--color-primary-strong);
+  font-weight: 600;
+  border-bottom-color: var(--color-primary);
+}
+

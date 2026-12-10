@@ -1,17 +1,18 @@
-// S21 网申助手页：插件教学区 + 档案字段一键复制区。
+// S21 网申助手页（S27 双品牌化）：品牌切换教学区 + 档案字段一键复制区。
 // 纪律：
 // 1. 数据只走 src/lib/api.ts 的 fetchCurrentCandidate（三态 + cancelled-flag + 失败可重试），本组件不出现直接 fetch。
-// 2. 字段映射/全文拼装/教学步骤/商店链接全部委托 applyKitModel 纯函数与常量；复制只消费 clipboard.copyText 零依赖封装。
-// 3. 复制反馈只活在组件内存，不写 storage；反馈槽位固定宽度，复制前后按钮行与页面几何零位移；卸载清理全部 timer。
+// 2. 字段映射/全文拼装/双品牌教学步骤/官方链接全部委托 applyKitModel 纯函数与常量；复制只消费 clipboard.copyText 零依赖封装。
+// 3. 复制反馈与品牌切换只活在组件内存，不写 storage；反馈槽位固定宽度，复制前后按钮行与页面几何零位移；卸载清理全部 timer。
 import { useEffect, useRef, useState } from 'react';
 import { fetchCurrentCandidate } from '@/lib/api';
 import type { Candidate } from '@/types';
 import {
-  APPLY_GUIDE_STEPS,
-  PLUGIN_STORE_LINKS,
+  APPLY_BRANDS,
   buildCopyFields,
   buildFullProfileText,
+  getApplyBrand,
 } from './applyKitModel';
+import type { ApplyBrandKey } from './applyKitModel';
 import { copyText } from './clipboard';
 
 /** 成功反馈停留时长（ms），落在任务书要求的 1.5–2 秒区间 */
@@ -27,6 +28,9 @@ export function ApplyKit() {
   // 反馈按字段 key（含区块头 'full'）独立维护，槽位常渲染、仅文案变化
   const [feedback, setFeedback] = useState<Record<string, CopyFeedbackKind>>({});
   const timersRef = useRef<number[]>([]);
+  // S27 品牌切换：纯内存态、默认牛客，刷新回默认是预期；不写 localStorage/sessionStorage
+  const [brandKey, setBrandKey] = useState<ApplyBrandKey>('nowcoder');
+  const activeBrand = getApplyBrand(brandKey);
 
   // 档案三态：挂载与手动重载重拉，cancelled-flag 防竞态，失败可重试
   useEffect(() => {
@@ -91,17 +95,36 @@ export function ApplyKit() {
 
   return (
     <section className="apply-kit">
-      {/* ---- 插件教学区 ---- */}
+      {/* ---- 插件教学区（S27 双品牌切换） ---- */}
       <div className="apply-kit-guide">
         <div className="job-pool-head">
-          <h3>网申助手 · 插件教学与档案一键复制</h3>
+          <h3>{activeBrand.name} · 插件教学与档案一键复制</h3>
           <p>
-            按下面五步配合第三方自动填充扩展完成网申填表；本页只提供教学指引与档案字段复制工具，不开发、不打包任何浏览器插件。
+            切换品牌查看对应第三方扩展的官方入口与五步教学；本页只提供教学指引与档案字段复制工具，不开发、不打包、不联动任何浏览器插件。
           </p>
         </div>
 
+        <div className="apply-kit-brand-tabs" role="tablist" aria-label="网申助手品牌切换">
+          {APPLY_BRANDS.map((brand) => (
+            <button
+              key={brand.key}
+              type="button"
+              role="tab"
+              aria-selected={brand.key === activeBrand.key}
+              className={`apply-kit-brand-tab${
+                brand.key === activeBrand.key ? ' apply-kit-brand-tab-active' : ''
+              }`}
+              // 阻止鼠标点击产生焦点滚动，保证切换前后 scrollY 零位移（键盘 Tab 焦点不受影响）
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => setBrandKey(brand.key)}
+            >
+              {brand.tabLabel}
+            </button>
+          ))}
+        </div>
+
         <ol className="apply-kit-steps">
-          {APPLY_GUIDE_STEPS.map((step, index) => (
+          {activeBrand.guideSteps.map((step, index) => (
             <li className="apply-kit-step" key={step.title}>
               <span className="apply-kit-step-index" aria-hidden="true">
                 {index + 1}
@@ -115,24 +138,30 @@ export function ApplyKit() {
         </ol>
 
         <p className="apply-kit-notice">
-          本产品不提供浏览器插件，也不与任何具体扩展联动；以下为第三方商店的 autofill
-          搜索入口，扩展均由第三方开发者提供，安装前请自行评估其权限、评价与隐私政策。
+          牛客网申助手与 NextOffer 网申一键填表均为第三方浏览器扩展，本页仅提供其官方入口与教学说明，不开发、不打包、不联动任何插件；安装前请自行评估扩展的权限、评价与隐私政策。
         </p>
 
         <div className="apply-kit-store-grid">
-          {PLUGIN_STORE_LINKS.map((link) => (
-            <a
-              key={link.key}
-              className="apply-kit-store-card"
-              href={link.url}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <span className="apply-kit-store-label">{link.label}</span>
-              <span className="apply-kit-store-hint">{link.hint}</span>
-              <span className="apply-kit-store-go">前往搜索页 ↗</span>
-            </a>
-          ))}
+          <a
+            className="apply-kit-store-card"
+            href={activeBrand.storeUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <span className="apply-kit-store-label">{activeBrand.name} · Chrome 网上应用店</span>
+            <span className="apply-kit-store-hint">{activeBrand.storeHint}</span>
+            <span className="apply-kit-store-go">前往 Chrome 商店 ↗</span>
+          </a>
+          <a
+            className="apply-kit-store-card"
+            href={activeBrand.introUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <span className="apply-kit-store-label">{activeBrand.name} · 官方教学页</span>
+            <span className="apply-kit-store-hint">{activeBrand.introHint}</span>
+            <span className="apply-kit-store-go">查看官方教学 ↗</span>
+          </a>
         </div>
       </div>
 
