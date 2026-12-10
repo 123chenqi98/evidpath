@@ -5890,3 +5890,320 @@ body {
   outline-offset: -2px;
 }
 
+/* =====================================================================
+   S24 岗位池表格化（对标 ai-job /jobs：统计条 + 密集表格 + 分页）
+   纪律：仅在文件末尾追加 job-table、job-stat、job-pager 三类前缀类；
+   色值只取 :root 既有 token，零新 hex/rgba/!important、零新媒体断点；
+   窄屏由 job-table-wrap 的 overflow-x:auto 接管横向滚动，不开媒体查询；
+   不修改任何既有 min-height（tab-panel 的 640px 占位保持锁定）。
+   ===================================================================== */
+
+/* ---- 顶部统计条：三张统计卡，auto-fit 自适应列数，不新开媒体查询 ---- */
+.job-stat-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: calc(var(--space) * 2);
+  margin-bottom: calc(var(--space) * 2.5);
+}
+
+.job-stat-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  padding: 14px 18px;
+  box-shadow: var(--shadow-card);
+}
+
+.job-stat-value {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--color-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.job-stat-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
+.job-stat-hint {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* ---- 结果舞台：沿用旧 .job-list 的 560px 占位高度，加载/报错/空态切换不塌陷、scrollY 零位移 ---- */
+.job-table-stage {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--space) * 2);
+  min-width: 0;
+  min-height: 560px;
+}
+
+/* ---- 表格滚动容器：只允许容器内部横向滚动，绝不撑破页面 ---- */
+.job-table-wrap {
+  overflow-x: auto;
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+.job-table {
+  width: 100%;
+  min-width: 960px;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.job-table th,
+.job-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.job-table thead th {
+  background: var(--canvas);
+  color: var(--text-strong);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.job-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.job-table tbody tr {
+  transition: background-color 0.15s ease;
+}
+
+.job-table tbody tr:hover {
+  background: var(--canvas);
+}
+
+/* 列下限：超宽由 .job-table-wrap 接管横向滚动，保证列不挤压 */
+.job-table-col-company {
+  min-width: 172px;
+}
+
+.job-table-col-title {
+  min-width: 220px;
+}
+
+.job-table-col-city,
+.job-table-col-cohort,
+.job-table-col-edu {
+  min-width: 84px;
+  white-space: nowrap;
+}
+
+.job-table-col-deadline {
+  min-width: 120px;
+  white-space: nowrap;
+}
+
+.job-table-col-actions {
+  min-width: 150px;
+  white-space: nowrap;
+}
+
+/* 公司格：公司名 + 来源/校招类型小标签 */
+.job-table-company {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
+.job-table-tag-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.job-table-source-tag {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: var(--radius-tag);
+  background: var(--canvas);
+  border: 1px solid var(--line-strong);
+  color: var(--text-base);
+}
+
+.job-table-type-tag {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: var(--radius-tag);
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+
+/* 岗位格：标题按钮（开抽屉）+ 最多 3 个技能标签，超长由 CSS 省略号截断 */
+.job-table-title-btn {
+  border: none;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-primary);
+  text-align: left;
+  cursor: pointer;
+}
+
+.job-table-title-btn:hover {
+  color: var(--color-primary-strong);
+  text-decoration: underline;
+}
+
+.job-table-title-btn:focus-visible {
+  outline: 2px solid var(--color-primary-soft);
+  outline-offset: 2px;
+}
+
+.job-table-skill-row {
+  margin-top: 6px;
+}
+
+.job-table-skill-tag {
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: var(--radius-tag);
+  background: var(--canvas);
+  border: 1px solid var(--line);
+  color: var(--text-base);
+}
+
+/* 操作格：所有岗恒有「详情」；远程岗追加官方外链，种子岗无外链、无集群入口 */
+.job-table-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.job-table-detail-btn {
+  height: 30px;
+  padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text-base);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.job-table-detail-btn:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.job-table-detail-btn:focus-visible {
+  outline: 2px solid var(--color-primary-soft);
+  outline-offset: 1px;
+}
+
+.job-table-apply-btn {
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 14px;
+  border-radius: var(--radius-control);
+  background: var(--color-primary);
+  color: var(--surface);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.job-table-apply-btn:hover {
+  background: var(--color-primary-strong);
+}
+
+.job-table-apply-btn:focus-visible {
+  outline: 2px solid var(--color-primary-soft);
+  outline-offset: 1px;
+}
+
+.job-table-announce-link {
+  color: var(--color-primary);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.job-table-announce-link:hover {
+  color: var(--color-primary-strong);
+  text-decoration: underline;
+}
+
+/* ---- 分页条：纯前端切片的页码控件，槽位固定不引致页面位移 ---- */
+.job-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 4px 2px 0;
+}
+
+.job-pager-info {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.job-pager-controls {
+  display: flex;
+  gap: 8px;
+}
+
+.job-pager-btn {
+  height: 32px;
+  padding: 0 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text-base);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.job-pager-btn:hover:not(:disabled) {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.job-pager-btn:focus-visible {
+  outline: 2px solid var(--color-primary-soft);
+  outline-offset: 1px;
+}
+
+.job-pager-btn:disabled {
+  color: var(--text-muted);
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+

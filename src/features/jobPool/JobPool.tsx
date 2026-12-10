@@ -1,9 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Job, JobCatalogResponse } from '@/types';
 import { fetchJobs } from '@/lib/api';
-import { JobCard } from './JobCard';
 import { JobDrawer } from './JobDrawer';
 import { JobFilterBar } from './JobFilterBar';
+import { JobTable } from './JobTable';
+import {
+  buildJobRow,
+  buildJobTableStats,
+  paginateRows,
+  PAGE_SIZE,
+} from './jobTableModel';
 import { buildFilterOptions, EMPTY_FILTER, filterJobs, type JobFilterState } from './filters';
 
 interface JobPoolProps {
@@ -19,6 +25,8 @@ export function JobPool({ onGuestEnter, onLaunchCluster }: JobPoolProps) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
+  // S24 前端纯分页：纯内存状态，不触网、不伪造服务端总数
+  const [page, setPage] = useState(1);
 
   // S16：挂载时拉聚合目录替代静态 import；远程故障由后端收敛为 degraded 信封，此处不白屏
   useEffect(() => {
@@ -44,7 +52,25 @@ export function JobPool({ onGuestEnter, onLaunchCluster }: JobPoolProps) {
 
   const options = useMemo(() => buildFilterOptions(jobs), [jobs]);
   const visibleJobs = useMemo(() => filterJobs(jobs, filter), [jobs, filter]);
+  // 统计条对全量聚合目录计数，不受当前筛选影响
+  const stats = useMemo(() => buildJobTableStats(jobs), [jobs]);
+  const rows = useMemo(() => visibleJobs.map(buildJobRow), [visibleJobs]);
+  const pageView = useMemo(() => paginateRows(rows, page, PAGE_SIZE), [rows, page]);
   const degraded = catalog?.degraded === true;
+
+  // 筛选契约不变；任何筛选/重置变化都把分页拨回第 1 页（纯内存，不触网、不改变页面 scrollY）
+  const handleFilterChange = (next: JobFilterState) => {
+    setFilter(next);
+    setPage(1);
+  };
+  const handleReset = () => {
+    setFilter(EMPTY_FILTER);
+    setPage(1);
+  };
+  const handleSelect = (jobId: string) => {
+    const target = jobs.find((job) => job.id === jobId);
+    if (target) setSelectedJob(target);
+  };
 
   return (
     <section className="job-pool">
@@ -64,17 +90,36 @@ export function JobPool({ onGuestEnter, onLaunchCluster }: JobPoolProps) {
         </button>
       </div>
 
+      {/* S24 统计条：三项口径均来自 jobTableModel 纯函数，随聚合目录真实计数 */}
+      <div className="job-stat-strip">
+        <div className="job-stat-card">
+          <span className="job-stat-value">{stats.total}</span>
+          <span className="job-stat-label">在招岗位</span>
+          <span className="job-stat-hint">聚合目录岗位总量</span>
+        </div>
+        <div className="job-stat-card">
+          <span className="job-stat-value">{stats.cohort2027}</span>
+          <span className="job-stat-label">27 届岗位</span>
+          <span className="job-stat-hint">届别命中 2027 / 27届</span>
+        </div>
+        <div className="job-stat-card">
+          <span className="job-stat-value">{stats.bachelorReachable}</span>
+          <span className="job-stat-label">本科起可投</span>
+          <span className="job-stat-hint">学历门槛 ≤ 本科（大专/本科）</span>
+        </div>
+      </div>
+
       <JobFilterBar
         filter={filter}
         options={options}
         resultCount={visibleJobs.length}
         totalCount={jobs.length}
-        onChange={setFilter}
-        onReset={() => setFilter(EMPTY_FILTER)}
+        onChange={handleFilterChange}
+        onReset={handleReset}
       />
 
       {/* min-height 占位：结果为空/加载/报错时容器高度不塌陷，避免页面滚动跳动 */}
-      <div className="job-list" role="list">
+      <div className="job-table-stage">
         {loading && (
           <div className="catalog-banner catalog-banner-loading" role="status">
             正在聚合本地虚构快照与远程校招岗位…
@@ -102,16 +147,40 @@ export function JobPool({ onGuestEnter, onLaunchCluster }: JobPoolProps) {
           </div>
         )}
 
-        {!loading && !error && visibleJobs.length > 0 &&
-          visibleJobs.map((job) => (
-            <JobCard key={job.id} job={job} onSelect={setSelectedJob} />
-          ))}
+        {!loading && !error && rows.length > 0 && (
+          <>
+            <JobTable rows={pageView.items} onSelect={handleSelect} />
+            <nav className="job-pager" aria-label="岗位池分页">
+              <span className="job-pager-info">
+                第 {pageView.page} / {pageView.totalPages} 页 · 共 {pageView.total} 条
+              </span>
+              <div className="job-pager-controls">
+                <button
+                  type="button"
+                  className="job-pager-btn"
+                  onClick={() => setPage(pageView.page - 1)}
+                  disabled={pageView.page <= 1}
+                >
+                  上一页
+                </button>
+                <button
+                  type="button"
+                  className="job-pager-btn"
+                  onClick={() => setPage(pageView.page + 1)}
+                  disabled={pageView.page >= pageView.totalPages}
+                >
+                  下一页
+                </button>
+              </div>
+            </nav>
+          </>
+        )}
 
-        {!loading && !error && visibleJobs.length === 0 && (
+        {!loading && !error && rows.length === 0 && (
           <div className="job-empty" role="status">
             <p className="job-empty-title">没有符合当前筛选条件的岗位</p>
             <p className="job-empty-desc">试试放宽条件，或清除全部筛选后重新浏览。</p>
-            <button type="button" className="filter-reset" onClick={() => setFilter(EMPTY_FILTER)}>
+            <button type="button" className="filter-reset" onClick={handleReset}>
               清除筛选
             </button>
           </div>
