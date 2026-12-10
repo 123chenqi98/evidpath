@@ -163,6 +163,66 @@ export function normalizeCandidatePatch(seed, body) {
 }
 
 /**
+ * S28b 请求档案完整校验纯函数：不接收 seed、不做任何字段回落。
+ * 与 normalizeCandidatePatch 的分工：后者面向服务端单例的部分字段校正（缺字段回落 seed、
+ * 坏枚举细分 invalid_education/invalid_experience_kind）；本函数面向「随单次请求传输的完整
+ * Candidate」，只校验完整档案的可编辑字段，任何非法统一抛 invalid_request_body（不细分错误码），
+ * 合法返回深拷贝隔离调用方引用，不做 trim/去重等规范化，保持请求档案原样。
+ */
+export function validateCandidate(body) {
+  if (!isPlainObject(body)) {
+    throw new CandidateStoreError('invalid_request_body', '请求档案必须为对象');
+  }
+  if (typeof body.name !== 'string' || body.name.trim().length === 0) {
+    throw new CandidateStoreError('invalid_request_body', 'name 必须为非空字符串');
+  }
+  if (!EDUCATION_LEVELS.includes(body.education)) {
+    throw new CandidateStoreError(
+      'invalid_request_body',
+      `education 必须为四值枚举之一：${EDUCATION_LEVELS.join('、')}`,
+    );
+  }
+  if (typeof body.cohort !== 'string') {
+    throw new CandidateStoreError('invalid_request_body', '字段 cohort 必须为字符串');
+  }
+  for (const field of ['targetDirections', 'preferredCities', 'skills']) {
+    if (!Array.isArray(body[field]) || body[field].some((entry) => typeof entry !== 'string')) {
+      throw new CandidateStoreError('invalid_request_body', `字段 ${field} 必须为字符串数组`);
+    }
+  }
+  if (!Array.isArray(body.experiences)) {
+    throw new CandidateStoreError('invalid_request_body', '字段 experiences 必须为数组');
+  }
+  body.experiences.forEach((raw, index) => {
+    if (!isPlainObject(raw)) {
+      throw new CandidateStoreError(
+        'invalid_request_body',
+        `第 ${index + 1} 段经历必须为对象`,
+      );
+    }
+    if (!EXPERIENCE_KINDS.includes(raw.kind)) {
+      throw new CandidateStoreError(
+        'invalid_request_body',
+        `第 ${index + 1} 段经历 kind 非法：${String(raw.kind)}`,
+      );
+    }
+    if (typeof raw.name !== 'string' || raw.name.trim().length === 0) {
+      throw new CandidateStoreError(
+        'invalid_request_body',
+        `第 ${index + 1} 段经历 name 必须为非空字符串`,
+      );
+    }
+    if (!Array.isArray(raw.metrics) || raw.metrics.some((entry) => typeof entry !== 'string')) {
+      throw new CandidateStoreError(
+        'invalid_request_body',
+        `第 ${index + 1} 段经历 metrics 必须为字符串数组`,
+      );
+    }
+  });
+  return clone(body);
+}
+
+/**
  * S14 ParsedResume → Candidate 草稿（不落库）。
  * 零伪造（D5）：basic 的 null 回落空串不回造；ParsedExperience 无 description 字段，
  * 映射结果 description 固定空串；actionWords/toolStack 是派生量，丢弃不进 Candidate。

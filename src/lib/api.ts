@@ -1,9 +1,11 @@
 // S2 解析层接口封装：只对接本机同源 /api，无任何外部服务
+import { browserProfileStore } from '@/features/profile/profileStore';
 import type {
   ApplicationMutationResponse,
   ApplicationStatus,
   ApplicationsListResponse,
   BattlePackResponse,
+  Candidate,
   CandidateDraftResponse,
   CandidateProfileResponse,
   CandidateResetResponse,
@@ -31,6 +33,34 @@ async function readError(res: Response): Promise<never> {
     // 非 JSON 错误体时保留默认文案
   }
   throw new Error(message);
+}
+
+// ---- S28b 引擎无状态化：浏览器本地档案随单次请求注入，服务端不留存 ----
+
+/**
+ * 读取当前浏览器档案。
+ * browserProfileStore 懒构造（未 init 直接 getProfile 会抛错），隐私模式/存储异常同样可能失败，
+ * 一律静默降级为 null：请求不带 candidate，服务端回落单例，页面不报错、不卡死。
+ */
+function readProfileForRequest(): Candidate | null {
+  try {
+    return browserProfileStore.getProfile();
+  } catch {
+    return null;
+  }
+}
+
+/** POST 请求体合并：档案存在时挂 candidate，不存在时原样返回，旧调用默认行为不变 */
+function withProfileBody(body: Record<string, unknown>): Record<string, unknown> {
+  const candidate = readProfileForRequest();
+  return candidate ? { ...body, candidate } : body;
+}
+
+/** GET 请求头注入：档案存在时返回带 x-candidate-profile 的 headers，否则返回空对象 */
+function profileHeaderInit(): HeadersInit {
+  const candidate = readProfileForRequest();
+  if (!candidate) return {};
+  return { 'x-candidate-profile': encodeURIComponent(JSON.stringify(candidate)) };
 }
 
 /** JD 确定性解析结果 */
@@ -70,7 +100,7 @@ export async function fetchMatch(jobId: string, candidateId?: string): Promise<M
   const res = await fetch(`/api/match/${encodeURIComponent(jobId)}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(candidateId ? { candidateId } : {}),
+    body: JSON.stringify(withProfileBody(candidateId ? { candidateId } : {})),
   });
   if (!res.ok) return readError(res);
   return (await res.json()) as MatchResponse;
@@ -81,7 +111,7 @@ export async function fetchPlan(jobId: string, candidateId?: string): Promise<Pl
   const res = await fetch(`/api/plan/${encodeURIComponent(jobId)}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(candidateId ? { candidateId } : {}),
+    body: JSON.stringify(withProfileBody(candidateId ? { candidateId } : {})),
   });
   if (!res.ok) return readError(res);
   return (await res.json()) as PlanResponse;
@@ -92,7 +122,7 @@ export async function fetchInterview(jobId: string, candidateId?: string): Promi
   const res = await fetch(`/api/interview/${encodeURIComponent(jobId)}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(candidateId ? { candidateId } : {}),
+    body: JSON.stringify(withProfileBody(candidateId ? { candidateId } : {})),
   });
   if (!res.ok) return readError(res);
   return (await res.json()) as InterviewResponse;
@@ -202,7 +232,11 @@ export async function runClusterStage(
 ): Promise<ClusterStageResponse> {
   const res = await fetch(
     `/api/cluster/${encodeURIComponent(jobId)}/stages/${encodeURIComponent(stageKey)}/run`,
-    { method: 'POST', headers: { 'Content-Type': 'application/json' } },
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(withProfileBody({})),
+    },
   );
   if (!res.ok) return readEnvelopeError(res);
   return (await res.json()) as ClusterStageResponse;
@@ -210,14 +244,18 @@ export async function runClusterStage(
 
 /** 聚合备战包 JSON */
 export async function fetchBattlePack(jobId: string): Promise<BattlePackResponse> {
-  const res = await fetch(`/api/cluster/${encodeURIComponent(jobId)}/battle-pack`);
+  const res = await fetch(`/api/cluster/${encodeURIComponent(jobId)}/battle-pack`, {
+    headers: profileHeaderInit(),
+  });
   if (!res.ok) return readEnvelopeError(res);
   return (await res.json()) as BattlePackResponse;
 }
 
 /** 拉取备战包 Markdown 原文（前端 Blob 下载优先走这里，离线同样可用） */
 export async function fetchBattlePackMarkdown(jobId: string): Promise<string> {
-  const res = await fetch(`/api/cluster/${encodeURIComponent(jobId)}/battle-pack.md`);
+  const res = await fetch(`/api/cluster/${encodeURIComponent(jobId)}/battle-pack.md`, {
+    headers: profileHeaderInit(),
+  });
   if (!res.ok) return readEnvelopeError(res);
   return res.text();
 }
@@ -234,7 +272,7 @@ export async function fetchComparison(jobIds: string[]): Promise<ComparisonRespo
   const res = await fetch('/api/compare', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ jobIds }),
+    body: JSON.stringify(withProfileBody({ jobIds })),
   });
   if (!res.ok) return readEnvelopeError(res);
   return (await res.json()) as ComparisonResponse;
@@ -245,7 +283,7 @@ export async function exportComparisonCsv(jobIds: string[]): Promise<string> {
   const res = await fetch('/api/compare/csv', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ jobIds }),
+    body: JSON.stringify(withProfileBody({ jobIds })),
   });
   if (!res.ok) return readEnvelopeError(res);
   return res.text();
@@ -255,7 +293,7 @@ export async function exportComparisonCsv(jobIds: string[]): Promise<string> {
 
 /** 拉取全景仪表盘总览：漏斗/分数分布/能力缺口/待办四块只读视图，降级标识原样透传 */
 export async function fetchDashboardOverview(): Promise<DashboardOverviewResponse> {
-  const res = await fetch('/api/dashboard/overview');
+  const res = await fetch('/api/dashboard/overview', { headers: profileHeaderInit() });
   if (!res.ok) return readEnvelopeError(res);
   return (await res.json()) as DashboardOverviewResponse;
 }
