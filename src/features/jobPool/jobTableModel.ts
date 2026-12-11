@@ -93,14 +93,16 @@ export function buildJobTableStats(jobs: Job[]): JobTableStats {
   return { total: list.length, cohort2027, bachelorReachable };
 }
 
-/**
- * S31 截止日期三态判断（纯函数，时钟可注入）：
- * - 仅当文本整串匹配明确公历日期（兼容 YYYY/M/D、YYYY-MM-DD、YYYY.M.D、YYYY年M月D日，分隔符与补零容错）
- *   且通过本地日历真实存在性校验时，才给出 open/closed；其余一切输入一律 unknown，绝不臆断；
- * - 按中国当地日历比较：只取本地年月日分量（getFullYear/getMonth/getDate），
- *   禁止 toISOString/UTC 偏移；截止日当天仍为 open，次日起 closed；
- * - 零 fetch/DOM/window/Date.now 副作用；默认时钟走参数默认值 new Date()，测试可注入固定 Date。
- */
+const chinaDate = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'Asia/Shanghai',
+  calendar: 'gregory',
+  numberingSystem: 'latn',
+  year: 'numeric',
+  month: 'numeric',
+  day: 'numeric',
+});
+
+/** 仅对明确公历日期判断截止状态。按中国日历比较，截止当天仍可投。 */
 export function resolveDeadlineStatus(
   deadlineText: unknown,
   now: Date = new Date(),
@@ -111,27 +113,23 @@ export function resolveDeadlineStatus(
 
   // 整串锚定：年 4 位 + 分隔符 + 月 1~2 位 + 分隔符 + 日 1~2 位（中文写法末尾「日」可选）；
   // 任何夹带其他文字（如「招满即止」「截止 2026/12/31」）都无法命中，回落 unknown。
-  const match = text.match(/^(\d{4})[/\-.年](\d{1,2})[/\-.月](\d{1,2})日?$/);
+  const match = text.match(/^(\d{4})(?:([/.-])(\d{1,2})\2(\d{1,2})|年(\d{1,2})月(\d{1,2})日?)$/);
   if (!match) return 'unknown';
 
   const year = Number(match[1]);
-  const month = Number(match[2]);
-  const day = Number(match[3]);
-  if (month < 1 || month > 12 || day < 1 || day > 31) return 'unknown';
+  const month = Number(match[3] ?? match[5]);
+  const day = Number(match[4] ?? match[6]);
+  if (year < 1 || month < 1 || month > 12 || day < 1 || !Number.isFinite(now.getTime())) return 'unknown';
 
-  // 本地分量构造并回读校验：拦截 2026/2/31、2026/13/1 等不存在的日历日，不做任何臆断换算
-  const deadlineDate = new Date(year, month - 1, day);
-  if (
-    deadlineDate.getFullYear() !== year ||
-    deadlineDate.getMonth() !== month - 1 ||
-    deadlineDate.getDate() !== day
-  ) {
-    return 'unknown';
-  }
+  const isLeapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const monthDays = [31, isLeapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  if (day > monthDays[month - 1]) return 'unknown';
 
-  // 中国当地日历纯量比较：等价于年月日分量逐项比较，杜绝时区/UTC 偏移
+  const parts = chinaDate.formatToParts(now);
+  const current = (type: 'year' | 'month' | 'day') =>
+    Number(parts.find((part) => part.type === type)?.value);
   const deadlineOrdinal = year * 10000 + month * 100 + day;
-  const nowOrdinal = now.getFullYear() * 10000 + (now.getMonth() + 1) * 100 + now.getDate();
+  const nowOrdinal = current('year') * 10000 + current('month') * 100 + current('day');
   return nowOrdinal <= deadlineOrdinal ? 'open' : 'closed';
 }
 

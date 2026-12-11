@@ -167,33 +167,36 @@ describe('buildJobRow 行视图映射', () => {
 });
 
 describe('S31 resolveDeadlineStatus 截止三态（时钟可注入，按中国当地日历）', () => {
-  it('截止日当天仍 open、前一天 open、截止次日起 closed（注入固定本地 Date）', () => {
+  const chinaTime = (year, monthIndex, day, hour = 0, minute = 0, second = 0) =>
+    new Date(Date.UTC(year, monthIndex, day, hour - 8, minute, second));
+
+  it('截止日当天仍 open、前一天 open、截止次日起 closed', () => {
     const deadline = '2026/12/31';
-    expect(resolveDeadlineStatus(deadline, new Date(2026, 11, 31))).toBe('open');
-    expect(resolveDeadlineStatus(deadline, new Date(2026, 11, 30))).toBe('open');
-    expect(resolveDeadlineStatus(deadline, new Date(2027, 0, 1))).toBe('closed');
+    expect(resolveDeadlineStatus(deadline, chinaTime(2026, 11, 31))).toBe('open');
+    expect(resolveDeadlineStatus(deadline, chinaTime(2026, 11, 30))).toBe('open');
+    expect(resolveDeadlineStatus(deadline, chinaTime(2027, 0, 1))).toBe('closed');
   });
 
   it('月份跨界：12/1 截止，11/30 仍 open、当天 open、12/2 起 closed', () => {
     const deadline = '2026/12/1';
-    expect(resolveDeadlineStatus(deadline, new Date(2026, 10, 30))).toBe('open');
-    expect(resolveDeadlineStatus(deadline, new Date(2026, 11, 1))).toBe('open');
-    expect(resolveDeadlineStatus(deadline, new Date(2026, 11, 2))).toBe('closed');
+    expect(resolveDeadlineStatus(deadline, chinaTime(2026, 10, 30))).toBe('open');
+    expect(resolveDeadlineStatus(deadline, chinaTime(2026, 11, 1))).toBe('open');
+    expect(resolveDeadlineStatus(deadline, chinaTime(2026, 11, 2))).toBe('closed');
   });
 
   it('年份跨界：2026/12/31 截止，2027/1/1 为 closed、2025 年同日为 open', () => {
     const deadline = '2026/12/31';
-    expect(resolveDeadlineStatus(deadline, new Date(2027, 0, 1))).toBe('closed');
-    expect(resolveDeadlineStatus(deadline, new Date(2025, 11, 31))).toBe('open');
+    expect(resolveDeadlineStatus(deadline, chinaTime(2027, 0, 1))).toBe('closed');
+    expect(resolveDeadlineStatus(deadline, chinaTime(2025, 11, 31))).toBe('open');
   });
 
   it('兼容斜杠与连字符两种写法及补零/不补零，同一截止日判定一致', () => {
-    const deadlineDay = new Date(2026, 0, 5);
+    const deadlineDay = chinaTime(2026, 0, 5);
     expect(resolveDeadlineStatus('2026/01/05', deadlineDay)).toBe('open');
     expect(resolveDeadlineStatus('2026-01-05', deadlineDay)).toBe('open');
     expect(resolveDeadlineStatus('2026/1/5', deadlineDay)).toBe('open');
     expect(resolveDeadlineStatus('2026-1-5', deadlineDay)).toBe('open');
-    expect(resolveDeadlineStatus('2026-01-05', new Date(2026, 0, 6))).toBe('closed');
+    expect(resolveDeadlineStatus('2026-01-05', chinaTime(2026, 0, 6))).toBe('closed');
   });
 
   it('null/undefined/空串/纯空格/「—」/「招满即止」一律 unknown，绝不臆断 open/closed', () => {
@@ -215,19 +218,29 @@ describe('S31 resolveDeadlineStatus 截止三态（时钟可注入，按中国�
   });
 
   it('点号与中文年月日写法可解析；只比当地日历日，时分秒分量不影响结果', () => {
-    const deadlineNight = new Date(2026, 10, 30, 23, 59, 59);
+    const deadlineNight = chinaTime(2026, 10, 30, 23, 59, 59);
     expect(resolveDeadlineStatus('2026.11.30', deadlineNight)).toBe('open');
     expect(resolveDeadlineStatus('2026年11月30日', deadlineNight)).toBe('open');
     expect(resolveDeadlineStatus('2026年11月30', deadlineNight)).toBe('open');
-    expect(resolveDeadlineStatus('2026.11.30', new Date(2026, 11, 1, 0, 0, 0))).toBe('closed');
+    expect(resolveDeadlineStatus('2026.11.30', chinaTime(2026, 11, 1))).toBe('closed');
   });
 
   it('S31 巡检证据回归：蜀道资本 2026/11/30 截止，12 月任一天均 closed、截止当天 open', () => {
     const deadline = '2026/11/30';
-    expect(resolveDeadlineStatus(deadline, new Date(2026, 10, 30))).toBe('open');
-    expect(resolveDeadlineStatus(deadline, new Date(2026, 11, 1))).toBe('closed');
-    expect(resolveDeadlineStatus(deadline, new Date(2026, 11, 15))).toBe('closed');
-    expect(resolveDeadlineStatus(deadline, new Date(2026, 11, 31))).toBe('closed');
+    expect(resolveDeadlineStatus(deadline, chinaTime(2026, 10, 30))).toBe('open');
+    expect(resolveDeadlineStatus(deadline, chinaTime(2026, 11, 1))).toBe('closed');
+    expect(resolveDeadlineStatus(deadline, chinaTime(2026, 11, 15))).toBe('closed');
+    expect(resolveDeadlineStatus(deadline, chinaTime(2026, 11, 31))).toBe('closed');
+  });
+
+  it('同一绝对时间以中国午夜为界，并拒绝混用分隔符或无效时钟', () => {
+    const deadline = '2026/11/30';
+    const beforeMidnight = new Date('2026-11-30T15:59:59Z');
+    const afterMidnight = new Date('2026-11-30T16:00:00Z');
+    expect(resolveDeadlineStatus(deadline, beforeMidnight)).toBe('open');
+    expect(resolveDeadlineStatus(deadline, afterMidnight)).toBe('closed');
+    expect(resolveDeadlineStatus('2026/11-30', afterMidnight)).toBe('unknown');
+    expect(resolveDeadlineStatus(deadline, new Date(NaN))).toBe('unknown');
   });
 });
 

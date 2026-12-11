@@ -7,7 +7,7 @@ import { fetchApplications, resetDemoData } from './lib/api';
 import type { ClusterLaunchSignal } from './features/cluster/ClusterWorkbench';
 import { Sidebar } from './components/layout/Sidebar';
 import { ProductTour } from './features/onboarding/ProductTour';
-import { useOnboardingSnapshot } from './features/onboarding/onboardingStore';
+import { dismissTour, useOnboardingSnapshot } from './features/onboarding/onboardingStore';
 import { AssistantFab } from './features/assistant/AssistantFab';
 import { AssistantPanel } from './features/assistant/AssistantPanel';
 import {
@@ -110,6 +110,16 @@ function App() {
   // S36：ProductTour 的联动 effect 挂载即执行；漫游未激活时不得让它改变地址，
   // 否则根地址首屏与 #/<tab> 深链会被首步（home）劫持。激活后步骤切换的联动照常透传。
   const tourSnapshot = useOnboardingSnapshot();
+  // 首次访问若明确指定了模块，优先打开该模块；首页首访及主动重放仍照常漫游。
+  const [skipInitialTour, setSkipInitialTour] = useState(
+    () => tab !== HOME_TAB_KEY && tourSnapshot.active && !tourSnapshot.state.seen,
+  );
+  useEffect(() => {
+    if (skipInitialTour) {
+      dismissTour();
+      setSkipInitialTour(false);
+    }
+  }, [skipInitialTour]);
   const handleTourNavigate = useCallback(
     (nextTab: TabKey) => {
       if (!tourSnapshot.active) {
@@ -263,7 +273,7 @@ function App() {
       />
 
       {/* S22 交互式产品漫游：fixed 浮层不占文档流，漫游激活时每步经 handleTourNavigate 切到真实页面，z-index 盖住助手浮层 */}
-      <ProductTour onNavigate={handleTourNavigate} />
+      {!skipInitialTour && <ProductTour onNavigate={handleTourNavigate} />}
     </div>
   );
 }

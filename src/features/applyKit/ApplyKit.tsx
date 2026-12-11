@@ -188,12 +188,22 @@ export function ApplyKit() {
           ))}
         </div>
 
-        {/* S38：教学内容作为当前品牌 tab 的 tabpanel，id/aria-labelledby 与按钮双向关联；
-            面板随 activeBrand 只渲染当前品牌内容，非激活品牌面板不在 DOM（ARIA 允许的引用暂缺） */}
+        {/* 两个关联目标始终存在；未选中面板隐藏且没有可聚焦的内容。 */}
+        {APPLY_BRANDS.filter((brand) => brand.key !== activeBrand.key).map((brand) => (
+          <div
+            key={brand.key}
+            role="tabpanel"
+            id={`apply-kit-panel-${brand.key}`}
+            aria-labelledby={`apply-kit-tab-${brand.key}`}
+            hidden
+          />
+        ))}
         <div
+          key={activeBrand.key}
           role="tabpanel"
           id={`apply-kit-panel-${activeBrand.key}`}
           aria-labelledby={`apply-kit-tab-${activeBrand.key}`}
+          tabIndex={0}
         >
           <ol className="apply-kit-steps">
             {activeBrand.guideSteps.map((step, index) => (

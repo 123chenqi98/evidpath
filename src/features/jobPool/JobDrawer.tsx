@@ -45,14 +45,16 @@ export function JobDrawer({ job, onClose, onLaunchCluster }: JobDrawerProps) {
     // reloadTick 仅服务 S33 重试：自增即按同一 job.id 重走完整解析流程（重置三态后再次 fetchParsedJob）
   }, [job.id, reloadTick]);
 
-  // S33：重试只重新触发解析，不改变远程岗零本地引擎的隔离；重试按钮无 autoFocus，不抢占 S32 焦点管理
-  const handleRetry = () => setReloadTick((tick) => tick + 1);
-
   // S32 模态抽屉焦点管理（WAI-ARIA dialog 模式）。
   // 本 effect 只在挂载/卸载时运行一次：fetchParsedJob 的 loading/error/profile 重渲染不会重跑，
   // 因此异步内容加载、三态切换都不会重新移动焦点（异步不抢焦）。
   const panelRef = useRef<HTMLElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
+  // 重试按钮会在加载时卸载，先将焦点交给抽屉内持续存在的关闭按钮。
+  const handleRetry = () => {
+    closeButtonRef.current?.focus({ preventScroll: true });
+    setReloadTick((tick) => tick + 1);
+  };
   // 挂载期 effect 依赖为空，用 ref 调用最新 onClose，避免闭包过期
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
