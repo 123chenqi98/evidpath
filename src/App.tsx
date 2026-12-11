@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { JobPool } from './features/jobPool/JobPool';
 import { ResumeParser } from './features/resume/ResumeParser';
 import { ApplicationBoard } from './features/applications/ApplicationBoard';
@@ -7,6 +7,7 @@ import { fetchApplications, resetDemoData } from './lib/api';
 import type { ClusterLaunchSignal } from './features/cluster/ClusterWorkbench';
 import { Sidebar } from './components/layout/Sidebar';
 import { ProductTour } from './features/onboarding/ProductTour';
+import { useOnboardingSnapshot } from './features/onboarding/onboardingStore';
 import { AssistantFab } from './features/assistant/AssistantFab';
 import { AssistantPanel } from './features/assistant/AssistantPanel';
 import {
@@ -15,7 +16,8 @@ import {
   readAssistantPrefs,
   shouldShowHint,
 } from './features/assistant/assistantPrefs';
-import type { TabKey } from './app/navConfig';
+import { HOME_TAB_KEY, type TabKey } from './app/navConfig';
+import { parseTabFromHash, tabToHash } from './app/tabLocation';
 
 // S7 决策集群工作台按需懒加载，不增加首屏包体
 const ClusterWorkbench = lazy(() =>
@@ -37,9 +39,15 @@ const Home = lazy(() =>
   import('./features/workbench/Home').then((module) => ({ default: module.Home })),
 );
 
+/** 根地址语义判定：空串、#、#/ 均视为首页根地址，其余 hash 进入合法性解析 */
+function isRootHash(hash: string): boolean {
+  return hash === '' || hash === '#' || hash === '#/';
+}
+
 function App() {
-  // S13：首次打开与刷新都默认落在工作台首页，不再默认 jobs
-  const [tab, setTab] = useState<TabKey>('home');
+  // S36：从地址栏 hash 惰性初始化当前模块，刷新或粘贴 #/<tab> 链接可直达对应模块；
+  // window 仅在初始化函数内访问，模块顶层保持纯净。无 hash/非法 hash 经解析落首页。
+  const [tab, setTab] = useState<TabKey>(() => parseTabFromHash(window.location.hash));
   const guestMode = useGuestMode();
   // 游客入口触发的滚动信号：变化后看板平滑滚动到自身入口
   const [boardScrollSignal, setBoardScrollSignal] = useState<number | undefined>(undefined);
@@ -51,9 +59,70 @@ function App() {
     shouldShowHint(readAssistantPrefs()),
   );
 
+  // tabRef 让 navigate 保持稳定身份（useCallback 空依赖）且总能读到当前 tab；
+  // 否则下游 effect（如 ProductTour 的步骤联动 effect 依赖 onNavigate 身份）会在每次
+  // 渲染后重放导航，把深链/手动切换劫持回首步并压入多余历史。
+  const tabRef = useRef<TabKey>(tab);
+  useEffect(() => {
+    tabRef.current = tab;
+  }, [tab]);
+
+  // S36：统一导航入口。重复点击同一模块直接返回，不 pushState、不增加历史栈；
+  // 跨模块先更新状态再压入 hash 历史。pushState 不能放进 setState 更新函数，
+  // 否则 React StrictMode 开发态双调用会产生重复历史记录。
+  const navigate = useCallback((nextTab: TabKey) => {
+    if (nextTab === tabRef.current) {
+      return;
+    }
+    tabRef.current = nextTab;
+    setTab(nextTab);
+    window.history.pushState(null, '', tabToHash(nextTab));
+  }, []);
+
+  // S36：浏览器前进/后退只按当前地址同步状态，不再 push，避免重复历史记录；
+  // 若落到非法非根 hash（如手改 #/foobar 触发的同文档跳转），同步状态后用 replaceState
+  // 把当前历史条目静默修正为 #/，replaceState 不改变历史栈长度与遍历位置
+  useEffect(() => {
+    function handlePopState() {
+      const rawHash = window.location.hash;
+      const nextTab = parseTabFromHash(rawHash);
+      tabRef.current = nextTab;
+      setTab(nextTab);
+      if (nextTab === HOME_TAB_KEY && !isRootHash(rawHash)) {
+        window.history.replaceState(null, '', tabToHash(HOME_TAB_KEY));
+      }
+    }
+    window.addEventListener('popstate', handlePopState);
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+    };
+  }, []);
+
+  // S36：整页加载/新标签粘贴非法 hash（解析落首页但原 hash 非根）时静默 replaceState 修正为 #/，
+  // 不污染历史栈；根地址与合法 hash 保持不动
+  useEffect(() => {
+    const rawHash = window.location.hash;
+    if (!isRootHash(rawHash) && parseTabFromHash(rawHash) === HOME_TAB_KEY) {
+      window.history.replaceState(null, '', tabToHash(HOME_TAB_KEY));
+    }
+  }, []);
+
+  // S36：ProductTour 的联动 effect 挂载即执行；漫游未激活时不得让它改变地址，
+  // 否则根地址首屏与 #/<tab> 深链会被首步（home）劫持。激活后步骤切换的联动照常透传。
+  const tourSnapshot = useOnboardingSnapshot();
+  const handleTourNavigate = useCallback(
+    (nextTab: TabKey) => {
+      if (!tourSnapshot.active) {
+        return;
+      }
+      navigate(nextTab);
+    },
+    [tourSnapshot.active, navigate],
+  );
+
   function handleAssistantNavigate(tabKey: TabKey) {
-    // 深链统一走既有 setTab 信号模式，不另起状态体系；跳转后收起飞层露出目标视图
-    setTab(tabKey);
+    // 深链统一走 navigate 地址化导航，不另起状态体系；跳转后收起飞层露出目标视图
+    navigate(tabKey);
     setAssistantOpen(false);
   }
 
@@ -78,13 +147,13 @@ function App() {
     } catch {
       // 引导失败不阻塞切换，看板视图自身会展示加载错误并可重试
     }
-    setTab('applications');
+    navigate('applications');
     setBoardScrollSignal(Date.now());
   }
 
   function handleLaunchCluster(jobId: string) {
     setClusterSignal({ jobId, at: Date.now() });
-    setTab('cluster');
+    navigate('cluster');
   }
 
   return (
@@ -104,7 +173,7 @@ function App() {
       {/* S12 外壳：app-main 满宽通栏，左列侧栏贴视口左缘全高 sticky；限宽/居中/内边距下沉到右侧 app-content-inner */}
       <main className="app-main">
         <div className="app-shell-row">
-          <Sidebar activeTab={tab} onSelect={setTab} />
+          <Sidebar activeTab={tab} onSelect={navigate} />
 
           <div className="app-content">
             <div className="app-content-inner">
@@ -132,7 +201,7 @@ function App() {
                       </div>
                     }
                   >
-                    <Home onNavigate={setTab} />
+                    <Home onNavigate={navigate} />
                   </Suspense>
                 )}
                 {tab === 'jobs' && (
@@ -193,8 +262,8 @@ function App() {
         onFirstSend={handleAssistantFirstSend}
       />
 
-      {/* S22 交互式产品漫游：fixed 浮层不占文档流，每步经 setTab 切到真实页面，z-index 盖住助手浮层 */}
-      <ProductTour onNavigate={setTab} />
+      {/* S22 交互式产品漫游：fixed 浮层不占文档流，漫游激活时每步经 handleTourNavigate 切到真实页面，z-index 盖住助手浮层 */}
+      <ProductTour onNavigate={handleTourNavigate} />
     </div>
   );
 }
