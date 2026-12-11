@@ -19,6 +19,7 @@ import {
 import { HOME_TAB_KEY, type TabKey } from './app/navConfig';
 import { parseTabFromHash, tabToHash } from './app/tabLocation';
 import { NotificationCenter } from './features/notifications/NotificationCenter';
+import { MyDataPanel } from './features/account/MyDataPanel';
 
 // S7 决策集群工作台按需懒加载，不增加首屏包体
 const ClusterWorkbench = lazy(() =>
@@ -181,7 +182,11 @@ function App() {
               <p className="tagline">拒绝黑盒打分，每分都有出处</p>
             </div>
           </div>
-          <NotificationCenter onNavigate={navigate} />
+          {/* S43 我的数据：本机数据清单 / 导出 / 迁移码 / 清除，与消息中心同排 */}
+          <div className="app-header-actions">
+            <MyDataPanel />
+            <NotificationCenter onNavigate={navigate} />
+          </div>
         </div>
       </header>
 
