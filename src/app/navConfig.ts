@@ -1,5 +1,7 @@
 // S10 信息架构唯一事实来源：五个功能按「求职漏斗四级」分组，全前端禁止再硬编码第二份导航结构。
 // 仅持有静态配置与查表纯函数，不访问 DOM、不持有运行时状态。
+// S39 认知减负：duty 从「职责说明」改写为 ≤20 字白话解释，入口处直接解释决策集群 / 五角色门禁等术语，
+// 侧栏与首页入口共用同一份文案，不再出现第二套说法。
 import type { OnboardingStepKey } from '@/features/onboarding/onboardingStore';
 
 export type TabKey =
@@ -24,13 +26,16 @@ export type NavIconKey =
 export interface NavSubItem {
   key: TabKey;
   label: string;
-  /** 13px 职责副标题 */
+  /** ≤NAV_DUTY_MAX_LENGTH 字白话解释：入口处直接把术语翻译成人话，禁止写成黑话或长句 */
   duty: string;
   /** 关联的新手引导步骤；无使命步骤的功能为 null（不显示对勾与 coachmark） */
   stepKey: OnboardingStepKey | null;
   /** S12 侧栏图标键（可选，缺省时不渲染图标但保留固定图标槽位） */
   icon?: NavIconKey;
 }
+
+/** 入口白话解释的字数上限（S39 完成定义：术语解释 ≤20 字） */
+export const NAV_DUTY_MAX_LENGTH = 20;
 
 export interface NavGroup {
   /** 等宽数字序号，固定两位 */
@@ -46,7 +51,7 @@ export const NAV_GROUPS: NavGroup[] = [
     key: 'prep',
     label: '准备',
     items: [
-      { key: 'resume', label: '简历解析', duty: '解析简历形成结构化档案', stepKey: 's1_resume', icon: 'resume' },
+      { key: 'resume', label: '简历解析', duty: '简历转成可核验档案', stepKey: 's1_resume', icon: 'resume' },
     ],
   },
   {
@@ -54,7 +59,7 @@ export const NAV_GROUPS: NavGroup[] = [
     key: 'discover',
     label: '发现',
     items: [
-      { key: 'jobs', label: '岗位池', duty: '浏览外部真实校招岗与本地虚构示例 JD', stepKey: 's2_evidence', icon: 'jobs' },
+      { key: 'jobs', label: '岗位池', duty: '真实校招岗与示例 JD', stepKey: 's2_evidence', icon: 'jobs' },
     ],
   },
   {
@@ -62,8 +67,8 @@ export const NAV_GROUPS: NavGroup[] = [
     key: 'decide',
     label: '决策',
     items: [
-      { key: 'cluster', label: '决策集群', duty: '证据化评分与五角色门禁', stepKey: 's3_cluster', icon: 'cluster' },
-      { key: 'compare', label: '对比决策', duty: '多岗位横向证据取舍', stepKey: null, icon: 'compare' },
+      { key: 'cluster', label: '决策集群', duty: '五角色打分，过门禁才推荐', stepKey: 's3_cluster', icon: 'cluster' },
+      { key: 'compare', label: '对比决策', duty: '多岗位横向比证据取舍', stepKey: null, icon: 'compare' },
     ],
   },
   {
@@ -74,14 +79,14 @@ export const NAV_GROUPS: NavGroup[] = [
       {
         key: 'applications',
         label: '投递追踪',
-        duty: 'KPI/待办/七态表格与时间线一站式追踪',
+        duty: '七态流转与待办时间线',
         stepKey: 's4_track',
         icon: 'applications',
       },
       {
         key: 'applyKit',
         label: '网申助手',
-        duty: '插件教学与档案字段一键复制填表',
+        duty: '档案字段一键复制填表',
         stepKey: null,
         icon: 'applyKit',
       },
@@ -98,7 +103,7 @@ export const HOME_TAB_KEY = 'home' as const;
 export const HOME_NAV_ITEM: NavSubItem = {
   key: HOME_TAB_KEY,
   label: '工作台首页',
-  duty: '求职进度与今日待办总览',
+  duty: '进度总览与下一步动作',
   stepKey: null,
   icon: 'home',
 };

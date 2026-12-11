@@ -6609,3 +6609,242 @@ body {
   border-bottom-color: var(--color-primary);
 }
 
+/* =====================================================================
+   S39 首次进入认知减负与导航精简
+   纪律：① 只取 :root 既有 token，零新 hex/rgba/!important、零新断点值；
+   ② 不改 .tab-panel 的 640px 锁定，新规则只作用于侧栏与首页内部盒高；
+   ③ 侧栏密度收紧后 1470 宽首屏完整可见七个入口（首页 + 六功能）且无纵向滚动；
+   ④ ≤960px 复用既有断点：芯片条由横向长滚改为自动换行，手机端一眼看全；
+   ⑤ 所有态切换只换底色/描边/字色，盒尺寸恒定，切页 scrollY 零位移。
+   ===================================================================== */
+
+/* ---- 侧栏密度：单条入口压到约 43px（内边距 10 + 标签 16 + 白话 15） ---- */
+.sidebar-scroll {
+  padding: 10px 0;
+}
+
+.sidebar-home-slot {
+  margin-bottom: 10px;
+}
+
+.sidebar-group + .sidebar-group {
+  margin-top: 8px;
+}
+
+.sidebar-group-head {
+  padding: 1px calc(var(--space) * 2);
+}
+
+.sidebar-group-order {
+  font-size: 10px;
+  line-height: 1.3;
+}
+
+.sidebar-group-label {
+  font-size: 11px;
+  line-height: 1.3;
+}
+
+.sidebar-sub-list {
+  margin-top: 4px;
+  gap: 1px;
+}
+
+.sidebar-sub {
+  gap: 6px;
+  padding: 5px 10px;
+}
+
+.sidebar-sub-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.sidebar-sub-label {
+  font-size: 12.5px;
+  line-height: 1.3;
+}
+
+/* 白话解释锁定单行：文案变长只省略不换行，入口高度恒定，首屏不会因文案被挤出滚动 */
+.sidebar-sub-duty {
+  font-size: 11px;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---- 重放入口：从灰字升级为描边按钮（含图标），跳过漫游后仍能一眼找回；
+   并入导航滚动区末尾，避免被「侧栏 sticky 盒超出视口」裁到首屏之外 ---- */
+.sidebar-tour-replay {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  width: auto;
+  margin: 10px 12px 0;
+  padding: 7px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--color-primary-strong);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+}
+
+.sidebar-tour-replay:hover {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+  color: var(--color-primary-strong);
+}
+
+.sidebar-tour-replay-icon {
+  flex: none;
+  font-size: 13px;
+  line-height: 1;
+  color: var(--color-primary);
+}
+
+/* ---- 首页第一屏「现在做这一步」：只讲当前一步使命，不列投递待办 ---- */
+.workbench-next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  padding: 12px 16px;
+  background: var(--surface);
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+.workbench-next-copy {
+  display: flex;
+  flex: 1 1 320px;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.workbench-next-step {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--color-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.workbench-next-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--text-strong);
+}
+
+/* ≤20 字白话解释：与标题同行靠后呈现，灰色小字，不抢主标题层级 */
+.workbench-next-plain {
+  margin-left: 8px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.workbench-next-action {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--text-base);
+}
+
+.workbench-next-actions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* ---- 快速开始入口卡：标题行 + 白话解释两行，盒宽自适应，几何尺寸不随内容跳变 ---- */
+.workbench-overview-entry {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 2px;
+  text-align: left;
+}
+
+.workbench-overview-entry-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.workbench-overview-entry-plain {
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---- 窄屏（复用既有 960px 断点）：芯片条自动换行，取消横向长滚，七个入口一屏看全 ---- */
+@media (max-width: 960px) {
+  .sidebar-scroll {
+    flex-wrap: wrap;
+    overflow-x: hidden;
+    gap: 8px;
+    padding: 8px 10px;
+  }
+
+  .sidebar-home-slot {
+    margin-bottom: 0;
+  }
+
+  /* 分组头在芯片形态下按内容定宽，否则 width:100% 会把同组的芯片挤出分组盒、越过视口右缘 */
+  .sidebar-group-head {
+    width: auto;
+  }
+
+  .sidebar-group + .sidebar-group {
+    margin-top: 0;
+  }
+
+  .sidebar-sub {
+    padding: 6px 10px;
+  }
+
+  .sidebar-sub-list {
+    flex-wrap: wrap;
+  }
+
+  /* 移动端重放入口独占一行并居中，避免混在芯片里被当成普通入口 */
+  .sidebar-tour-replay {
+    flex: 1 1 100%;
+    justify-content: center;
+    margin: 0;
+  }
+}
+
+/* ---- 极窄屏：动作卡按钮与入口卡全宽堆叠，锁容器内换行，杜绝横向溢出 ---- */
+@media (max-width: 640px) {
+  .workbench-next {
+    padding: 10px 12px;
+  }
+
+  .workbench-next-actions {
+    width: 100%;
+  }
+
+  .workbench-next-actions .cluster-btn {
+    flex: 1 1 auto;
+  }
+}
+
+

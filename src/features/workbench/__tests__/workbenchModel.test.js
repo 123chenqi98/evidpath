@@ -8,6 +8,7 @@ import {
   getProgressPercent,
 } from '../workbenchModel';
 import { createInitialState, markStep } from '../../onboarding/onboardingStore';
+import { HOME_NAV_ITEM, NAV_DUTY_MAX_LENGTH, NAV_GROUPS } from '../../../app/navConfig';
 
 function createTodo(overrides = {}) {
   return {
@@ -220,5 +221,110 @@ describe('getProgressPercent 零分母安全', () => {
   it('常规比例四舍五入为整数百分比', () => {
     expect(getProgressPercent(2, 4)).toBe(50);
     expect(getProgressPercent(3, 4)).toBe(75);
+  });
+});
+
+// ---- S39 首次进入认知减负：入口白话解释与首屏「现在做这一步」 ----
+
+function allNavItems() {
+  return [HOME_NAV_ITEM, ...NAV_GROUPS.flatMap((group) => group.items)];
+}
+
+describe('S39 入口白话解释长度上限', () => {
+  it('七个入口全部保留，duty 非空且不超过上限字数', () => {
+    const items = allNavItems();
+    expect(items).toHaveLength(7);
+    for (const item of items) {
+      expect(item.duty.trim().length).toBeGreaterThan(0);
+      expect(item.duty.length).toBeLessThanOrEqual(NAV_DUTY_MAX_LENGTH);
+    }
+  });
+
+  it('决策集群入口用白话同时解释「五角色」与「门禁」，不再只抛术语', () => {
+    const cluster = allNavItems().find((item) => item.key === 'cluster');
+    expect(cluster).toBeDefined();
+    expect(cluster.duty).toContain('五角色');
+    expect(cluster.duty).toContain('门禁');
+    expect(cluster.duty.length).toBeLessThanOrEqual(NAV_DUTY_MAX_LENGTH);
+  });
+
+  it('首页快速开始五卡的 plain 与侧栏同源且同样不超过上限', () => {
+    expect(WORKBENCH_CTAS).toHaveLength(5);
+    for (const cta of WORKBENCH_CTAS) {
+      const navItem = allNavItems().find((item) => item.key === cta.tab);
+      expect(navItem).toBeDefined();
+      expect(cta.plain).toBe(navItem.duty);
+      expect(cta.plain.length).toBeLessThanOrEqual(NAV_DUTY_MAX_LENGTH);
+    }
+  });
+});
+
+describe('S39 buildNextAction 首屏动作', () => {
+  /** 四步逐步推进，用于遍历全部使命阶段 */
+  const STEP_STATES = [
+    { label: '四步未开始', state: createInitialState(), tab: 'resume', title: '简历解析' },
+    { label: '完成 s1', state: markStep(createInitialState(), 's1_resume'), tab: 'jobs', title: '岗位池' },
+    {
+      label: '完成 s1+s2',
+      state: markStep(markStep(createInitialState(), 's1_resume'), 's2_evidence'),
+      tab: 'cluster',
+      title: '决策集群',
+    },
+    {
+      label: '完成 s1+s2+s3',
+      state: markStep(
+        markStep(markStep(createInitialState(), 's1_resume'), 's2_evidence'),
+        's3_cluster',
+      ),
+      tab: 'applications',
+      title: '投递追踪',
+    },
+  ];
+
+  it('每个未完成阶段都给出与 nextStepTab 一致的落点、标题与可点按钮文案', () => {
+    for (const stepState of STEP_STATES) {
+      const model = buildWorkbenchModel(createOverview(), stepState.state);
+      expect(model.nextStepTab).toBe(stepState.tab);
+      expect(model.nextAction.tab).toBe(stepState.tab);
+      expect(model.nextAction.title).toBe(stepState.title);
+      expect(model.nextAction.allDone).toBe(false);
+      expect(model.nextAction.stepKey).not.toBeNull();
+      expect(model.nextAction.actionLabel).toContain('去');
+      expect(model.nextAction.action.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('四步全部完成：不做死胡同，收尾动作仍落到投递追踪', () => {
+    let state = createInitialState();
+    state = markStep(state, 's1_resume');
+    state = markStep(state, 's2_evidence');
+    state = markStep(state, 's3_cluster');
+    state = markStep(state, 's4_track');
+
+    const model = buildWorkbenchModel(createOverview(), state);
+    expect(model.nextStepTab).toBeNull();
+    expect(model.nextAction.allDone).toBe(true);
+    expect(model.nextAction.stepKey).toBeNull();
+    expect(model.nextAction.tab).toBe('applications');
+    expect(model.nextAction.actionLabel.length).toBeGreaterThan(0);
+    expect(model.nextAction.action.length).toBeGreaterThan(0);
+  });
+
+  it('首屏动作永远是短句：plain ≤ 上限、action 不超过 40 字，且来源字段与待办无关', () => {
+    const states = [...STEP_STATES.map((item) => item.state)];
+    let allDone = createInitialState();
+    for (const key of ['s1_resume', 's2_evidence', 's3_cluster', 's4_track']) {
+      allDone = markStep(allDone, key);
+    }
+    states.push(allDone);
+
+    for (const state of states) {
+      // 首屏动作即便 overview 完全没有待办也必须可渲染，说明它不读 todos
+      const model = buildWorkbenchModel(createOverview({ todos: [] }), state);
+      expect(model.nextAction.plain.length).toBeLessThanOrEqual(NAV_DUTY_MAX_LENGTH);
+      expect(model.nextAction.action.trim().length).toBeGreaterThan(0);
+      expect(model.nextAction.action.length).toBeLessThanOrEqual(40);
+      expect(model.nextAction.actionLabel.trim().length).toBeGreaterThan(0);
+    }
   });
 });

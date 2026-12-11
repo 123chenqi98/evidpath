@@ -1,7 +1,9 @@
 // S12 深色分组侧边栏：桌面端为贴左视口的 224px 全高 sticky 分组导航，≤960px 由 CSS 切换为顶部横向可滚动芯片条。
 // 同一套 DOM 两种形态，不做汉堡菜单、不弹弹窗。
 // S22：旧锚点气泡/使命清单卡/进度环/锁定分组全部退役，侧栏不再消费 onboarding 快照；
-// 仅保留 data-tour-anchor 漫游锚点与底部极简「重放产品漫游」文字按钮，折叠锁分组恒传 null。
+// 仅保留 data-tour-anchor 漫游锚点与底部「重看新手漫游」按钮，折叠锁分组恒传 null。
+// S39 认知减负：七个入口全部保留、只做收纳——分组头显式声明「可收起」（title + aria-label），
+// 密度收紧后 1470 宽首屏完整可见、无纵向滚动；底部重放入口改为描边按钮并加图标，跳过后更容易找回。
 import { useState } from 'react';
 import { HOME_NAV_ITEM, HOME_TAB_KEY, NAV_GROUPS } from '@/app/navConfig';
 import type { TabKey } from '@/app/navConfig';
@@ -60,6 +62,8 @@ export function Sidebar({ activeTab, onSelect }: SidebarProps) {
                 type="button"
                 className="sidebar-group-head"
                 aria-expanded={!collapsed}
+                aria-label={`${collapsed ? '展开' : '收起'}「${group.label}」分组`}
+                title={collapsed ? `展开「${group.label}」分组（收纳起来的功能都还在）` : `收起「${group.label}」分组，减少干扰`}
                 onClick={() => setCollapse((prev) => toggleGroupCollapse(prev, group.key, null))}
               >
                 <span className="sidebar-group-order" aria-hidden="true">
@@ -110,11 +114,20 @@ export function Sidebar({ activeTab, onSelect }: SidebarProps) {
             </section>
           );
         })}
-      </div>
 
-      <button type="button" className="sidebar-tour-replay" onClick={startTour}>
-        重放产品漫游
-      </button>
+        {/* 重放入口放在导航滚动区末尾：不再被 sticky 侧栏超出视口的那一段裁掉，首屏与移动端都能看到 */}
+        <button
+          type="button"
+          className="sidebar-tour-replay"
+          title="首次进入时跳过或关闭了漫游？随时可以在这里重看"
+          onClick={startTour}
+        >
+          <span className="sidebar-tour-replay-icon" aria-hidden="true">
+            ↻
+          </span>
+          <span className="sidebar-tour-replay-text">重看新手漫游</span>
+        </button>
+      </div>
     </nav>
   );
 }
