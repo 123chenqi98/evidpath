@@ -14,12 +14,22 @@ interface JobDrawerProps {
   onLaunchCluster: (jobId: string) => void;
 }
 
+/** S47：详情标题默认最多两行（CSS line-clamp），完整标题仍留在 DOM 内并可用「展开全部」查看 */
+const TITLE_CLAMP_LINES = 2;
+/** 字符数兜底阈值：实测不可用时长标题也一定有展开入口，保证完整标题永远可访问 */
+const TITLE_TOGGLE_FALLBACK_CHARS = 60;
+
 export function JobDrawer({ job, onClose, onLaunchCluster }: JobDrawerProps) {
   const [profile, setProfile] = useState<ParsedJobProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   // S33：解析失败后的「重新解析」只靠本地 tick 重跑同一个 fetchParsedJob 流程，不新增接口、不引依赖
   const [reloadTick, setReloadTick] = useState(0);
+  // S47：标题展开态只影响 .drawer-head 内部排版——抽屉是定高 flex 容器，
+  // 头部高度变化只会让 .drawer-body 的可见高度变小，抽屉整体尺寸与页面 scrollY 均零位移
+  const [titleExpanded, setTitleExpanded] = useState(false);
+  const [titleOverflow, setTitleOverflow] = useState(false);
+  const titleTextRef = useRef<HTMLSpanElement>(null);
   const isRemote = job.origin?.kind === 'remote';
   // S31：截止三态复用纯函数（默认当前时钟）；unknown（含「招满即止」/缺省）不臆断、不拦截
   const deadlineStatus = resolveDeadlineStatus(job.origin?.deadline);
@@ -45,6 +55,28 @@ export function JobDrawer({ job, onClose, onLaunchCluster }: JobDrawerProps) {
     };
     // reloadTick 仅服务 S33 重试：自增即按同一 job.id 重走完整解析流程（重置三态后再次 fetchParsedJob）
   }, [job.id, reloadTick]);
+
+  // S47：同一抽屉实例会被换岗复用（JobDrawer 无 key），标题展开态必须跟着岗位重置
+  useEffect(() => {
+    setTitleExpanded(false);
+    setTitleOverflow(false);
+  }, [job.id]);
+
+  // S47：实测标题是否真的超过两行——父级 line-clamp 只裁视觉、不影响内层文本节点的排版高度；
+  // 展开态不重测：展开后必然「不溢出」，重测会让「收起」入口凭空消失
+  useEffect(() => {
+    if (titleExpanded) return;
+    const node = titleTextRef.current;
+    if (!node) return;
+    const measure = () => {
+      const lineHeight = Number.parseFloat(getComputedStyle(node).lineHeight) || 0;
+      const limit = lineHeight * TITLE_CLAMP_LINES;
+      setTitleOverflow(limit > 0 && node.getBoundingClientRect().height > limit + 1);
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [job.id, titleExpanded]);
 
   // S32 模态抽屉焦点管理（WAI-ARIA dialog 模式）。
   // 本 effect 只在挂载/卸载时运行一次：fetchParsedJob 的 loading/error/profile 重渲染不会重跑，
@@ -397,7 +429,23 @@ export function JobDrawer({ job, onClose, onLaunchCluster }: JobDrawerProps) {
       >
         <header className="drawer-head">
           <div>
-            <h2 className="drawer-title">{job.title}</h2>
+            {/* S47：标题默认两行截断（远程岗位名可能是 100+ 字岗位串），完整文本仍在 DOM 内，
+                需要时用下方「展开全部」看全文；展开/收起只改头部内部高度，不动抽屉外框 */}
+            <h2 className={`drawer-title${titleExpanded ? ' drawer-title-expanded' : ''}`}>
+              <span className="drawer-title-text" ref={titleTextRef}>
+                {job.title}
+              </span>
+            </h2>
+            {(titleOverflow || job.title.length > TITLE_TOGGLE_FALLBACK_CHARS) && (
+              <button
+                type="button"
+                className="drawer-title-toggle"
+                aria-expanded={titleExpanded}
+                onClick={() => setTitleExpanded((prev) => !prev)}
+              >
+                {titleExpanded ? '收起标题' : '展开全部标题'}
+              </button>
+            )}
             <p className="drawer-subtitle">{job.company}</p>
             {isRemote && (
               <p className="job-origin-line">

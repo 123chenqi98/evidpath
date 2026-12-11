@@ -8755,3 +8755,79 @@ body {
   background: var(--color-warning);
 }
 
+/* ====================================================================
+   S47 长文本可读性（本段仅在文件末尾追加，不改任何既有行）
+   纪律：色值只取 :root 既有 token，零新增 hex/rgba、零 !important；
+   不改 .tab-panel 的 640px 锁定，不新增文档流占位。
+   ==================================================================== */
+
+/* ---- 详情标题：默认最多两行，完整标题靠「展开全部」查看 ---- */
+/* 头部左侧文本列允许收缩，否则 line-clamp 会在 flex 里被内容宽度顶开 */
+.drawer-head > div {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* 覆盖上方既有 .drawer-title（只追加、不删改原行）：两行截断 + 长串可断行 */
+.drawer-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+/* 展开态：取消截断；仍给一个上限并内部滚动，极端长标题不会把首屏吞掉，
+   抽屉外框（.drawer-panel 定高）与页面 scrollY 因此始终零位移 */
+.drawer-title-expanded {
+  display: block;
+  -webkit-line-clamp: none;
+  max-height: 42vh;
+  overflow-y: auto;
+}
+
+.drawer-title-toggle {
+  margin-top: 6px;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-primary);
+  cursor: pointer;
+}
+
+.drawer-title-toggle:hover {
+  color: var(--color-primary-strong);
+}
+
+.drawer-title-toggle:focus-visible {
+  outline: 2px solid var(--color-primary-soft);
+  outline-offset: 2px;
+  border-radius: var(--radius-control);
+}
+
+/* ---- 决策集群岗位选择器：压缩选项文本 + 完整文本单独一行 ---- */
+/* 追加换行能力：完整文本占满第二行，其余三件仍按原样排在第一行 */
+.cluster-job-selector {
+  flex-wrap: wrap;
+}
+
+.cluster-job-full-title {
+  flex: 1 0 100%;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+

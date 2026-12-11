@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useRef, useState } from 'react';
+import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import type { ClusterBlueprint, ClusterStageKey, Job, JobCatalogResponse } from '@/types';
 import { fetchClusterBlueprint, fetchJobs, runClusterStage } from '@/lib/api';
 import {
@@ -6,6 +6,7 @@ import {
   createInitialState,
   nextStageKey,
 } from './clusterReducer';
+import { buildClusterJobOptions } from './clusterConstants';
 import { ClusterRunBar } from './ClusterRunBar';
 import { ClusterSteps } from './ClusterSteps';
 import { ClusterAgentCard } from './ClusterAgentCard';
@@ -62,6 +63,9 @@ export function ClusterWorkbench({ launchSignal }: ClusterWorkbenchProps) {
 
   const selectedJob = jobs.find((job) => job.id === state.jobId) ?? null;
   const isRemote = selectedJob?.origin?.kind === 'remote';
+  // S47：下拉文本统一由纯函数压缩，value 仍是原始 jobId（提交给引擎的身份不变）
+  const jobOptions = useMemo(() => buildClusterJobOptions(jobs), [jobs]);
+  const selectedOption = jobOptions.find((option) => option.jobId === state.jobId) ?? null;
 
   // 默认选中：JOB-001 优先 → 第一个非远程岗 → 第一项；仅当当前 jobId 不在目录中时兜底，不覆盖用户选择
   useEffect(() => {
@@ -216,22 +220,21 @@ export function ClusterWorkbench({ launchSignal }: ClusterWorkbenchProps) {
 
       <div className="cluster-job-selector">
         <label htmlFor="cluster-job-select">选择岗位</label>
+        {/* S47：远程岗位标题可能是 199 字符的岗位串，选项文本压缩为「公司 · 岗位首项 等 N 项」，
+            完整信息（岗位全称 · 公司（id）· 来源）保留在 title 属性与下方展示区 */}
         <select
           id="cluster-job-select"
           className="filter-select"
           value={state.jobId}
           onChange={handleJobChange}
           disabled={catalogLoading || jobs.length === 0}
+          title={selectedOption?.fullText}
         >
-          {jobs.map((job) => {
-            const jobIsRemote = job.origin?.kind === 'remote';
-            return (
-              <option key={job.id} value={job.id}>
-                {job.title} · {job.company}（{job.id}）
-                {jobIsRemote ? ` · ${job.origin?.sourceLabel ?? '远程校招源'}` : ''}
-              </option>
-            );
-          })}
+          {jobOptions.map((option) => (
+            <option key={option.jobId} value={option.jobId} title={option.fullText}>
+              {option.label}
+            </option>
+          ))}
         </select>
         {selectedJob && (
           <span className="cluster-job-meta">
@@ -240,6 +243,11 @@ export function ClusterWorkbench({ launchSignal }: ClusterWorkbenchProps) {
               <span className="cluster-job-origin-tag">{selectedJob.origin?.sourceLabel}</span>
             )}
           </span>
+        )}
+        {selectedOption && (
+          <p className="cluster-job-full-title" title={selectedOption.fullText}>
+            当前岗位完整名称：{selectedOption.fullText}
+          </p>
         )}
       </div>
 
