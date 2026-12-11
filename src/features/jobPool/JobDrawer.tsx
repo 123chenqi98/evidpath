@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { Job, ParsedJobProfile } from '@/types';
 import { fetchParsedJob } from '@/lib/api';
 import { JoinApplicationButton } from '@/features/applications/JoinApplicationButton';
+import { resolveDeadlineStatus } from './jobTableModel';
 import { MatchAnalysis } from './MatchAnalysis';
 import { TargetedPlan } from './TargetedPlan';
 import { InterviewPrepPanel } from './InterviewPrepPanel';
@@ -17,6 +18,9 @@ export function JobDrawer({ job, onClose, onLaunchCluster }: JobDrawerProps) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const isRemote = job.origin?.kind === 'remote';
+  // S31：截止三态复用纯函数（默认当前时钟）；unknown（含「招满即止」/缺省）不臆断、不拦截
+  const deadlineStatus = resolveDeadlineStatus(job.origin?.deadline);
+  const isDeadlineClosed = isRemote && deadlineStatus === 'closed';
 
   useEffect(() => {
     let cancelled = false;
@@ -84,7 +88,21 @@ export function JobDrawer({ job, onClose, onLaunchCluster }: JobDrawerProps) {
               {isRemote && (
                 <section className="drawer-section remote-apply-box">
                   <h3>真实外链投递 · 不进本地状态机</h3>
-                  {job.origin?.applyUrl ? (
+                  {isDeadlineClosed ? (
+                    <>
+                      {/* S31：明确已截止不引导投递——复用既有禁用按钮视觉与 aria-disabled，无 href 不可跳转 */}
+                      <a
+                        className="remote-apply-btn remote-apply-btn-disabled"
+                        role="link"
+                        aria-disabled="true"
+                      >
+                        去官方入口投递
+                      </a>
+                      <p className="remote-apply-note">
+                        该岗位网申已截止，投递入口已关闭、不再引导投递；请查看公告原文了解后续安排。
+                      </p>
+                    </>
+                  ) : job.origin?.applyUrl ? (
                     <a
                       className="remote-apply-btn"
                       href={job.origin.applyUrl}

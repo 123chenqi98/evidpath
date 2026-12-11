@@ -5,6 +5,7 @@ import {
   buildJobRow,
   buildJobTableStats,
   paginateRows,
+  resolveDeadlineStatus,
   PAGE_SIZE,
 } from '../jobTableModel';
 
@@ -162,6 +163,101 @@ describe('buildJobRow 行视图映射', () => {
     expect(row.cohort).toBe('2027 届');
     expect(row.education).toBe('本科');
     expect(row.recruitType).toBe('秋招');
+  });
+});
+
+describe('S31 resolveDeadlineStatus 截止三态（时钟可注入，按中国当地日历）', () => {
+  it('截止日当天仍 open、前一天 open、截止次日起 closed（注入固定本地 Date）', () => {
+    const deadline = '2026/12/31';
+    expect(resolveDeadlineStatus(deadline, new Date(2026, 11, 31))).toBe('open');
+    expect(resolveDeadlineStatus(deadline, new Date(2026, 11, 30))).toBe('open');
+    expect(resolveDeadlineStatus(deadline, new Date(2027, 0, 1))).toBe('closed');
+  });
+
+  it('月份跨界：12/1 截止，11/30 仍 open、当天 open、12/2 起 closed', () => {
+    const deadline = '2026/12/1';
+    expect(resolveDeadlineStatus(deadline, new Date(2026, 10, 30))).toBe('open');
+    expect(resolveDeadlineStatus(deadline, new Date(2026, 11, 1))).toBe('open');
+    expect(resolveDeadlineStatus(deadline, new Date(2026, 11, 2))).toBe('closed');
+  });
+
+  it('年份跨界：2026/12/31 截止，2027/1/1 为 closed、2025 年同日为 open', () => {
+    const deadline = '2026/12/31';
+    expect(resolveDeadlineStatus(deadline, new Date(2027, 0, 1))).toBe('closed');
+    expect(resolveDeadlineStatus(deadline, new Date(2025, 11, 31))).toBe('open');
+  });
+
+  it('兼容斜杠与连字符两种写法及补零/不补零，同一截止日判定一致', () => {
+    const deadlineDay = new Date(2026, 0, 5);
+    expect(resolveDeadlineStatus('2026/01/05', deadlineDay)).toBe('open');
+    expect(resolveDeadlineStatus('2026-01-05', deadlineDay)).toBe('open');
+    expect(resolveDeadlineStatus('2026/1/5', deadlineDay)).toBe('open');
+    expect(resolveDeadlineStatus('2026-1-5', deadlineDay)).toBe('open');
+    expect(resolveDeadlineStatus('2026-01-05', new Date(2026, 0, 6))).toBe('closed');
+  });
+
+  it('null/undefined/空串/纯空格/「—」/「招满即止」一律 unknown，绝不臆断 open/closed', () => {
+    const now = new Date(2026, 11, 15);
+    expect(resolveDeadlineStatus(null, now)).toBe('unknown');
+    expect(resolveDeadlineStatus(undefined, now)).toBe('unknown');
+    expect(resolveDeadlineStatus('', now)).toBe('unknown');
+    expect(resolveDeadlineStatus('   ', now)).toBe('unknown');
+    expect(resolveDeadlineStatus('—', now)).toBe('unknown');
+    expect(resolveDeadlineStatus('招满即止', now)).toBe('unknown');
+  });
+
+  it('夹带其他文字或非法日历日（2026/2/31、2026/13/1、带时分秒）无法解析，回落 unknown', () => {
+    const now = new Date(2026, 11, 15);
+    expect(resolveDeadlineStatus('截止 2026/12/31', now)).toBe('unknown');
+    expect(resolveDeadlineStatus('2026/2/31', now)).toBe('unknown');
+    expect(resolveDeadlineStatus('2026/13/1', now)).toBe('unknown');
+    expect(resolveDeadlineStatus('2026/12/31 23:59', now)).toBe('unknown');
+  });
+
+  it('点号与中文年月日写法可解析；只比当地日历日，时分秒分量不影响结果', () => {
+    const deadlineNight = new Date(2026, 10, 30, 23, 59, 59);
+    expect(resolveDeadlineStatus('2026.11.30', deadlineNight)).toBe('open');
+    expect(resolveDeadlineStatus('2026年11月30日', deadlineNight)).toBe('open');
+    expect(resolveDeadlineStatus('2026年11月30', deadlineNight)).toBe('open');
+    expect(resolveDeadlineStatus('2026.11.30', new Date(2026, 11, 1, 0, 0, 0))).toBe('closed');
+  });
+
+  it('S31 巡检证据回归：蜀道资本 2026/11/30 截止，12 月任一天均 closed、截止当天 open', () => {
+    const deadline = '2026/11/30';
+    expect(resolveDeadlineStatus(deadline, new Date(2026, 10, 30))).toBe('open');
+    expect(resolveDeadlineStatus(deadline, new Date(2026, 11, 1))).toBe('closed');
+    expect(resolveDeadlineStatus(deadline, new Date(2026, 11, 15))).toBe('closed');
+    expect(resolveDeadlineStatus(deadline, new Date(2026, 11, 31))).toBe('closed');
+  });
+});
+
+describe('S31 buildJobRow.deadlineStatus 行内三态派生', () => {
+  it('种子岗无 deadline 回落「—」，deadlineStatus 为 unknown，不臆断状态', () => {
+    const row = buildJobRow(makeJob({ id: 'SEED-S31' }));
+    expect(row.deadline).toBe('—');
+    expect(row.deadlineStatus).toBe('unknown');
+  });
+
+  it('远程岗「招满即止」非日期文本：deadline 原样透传且 status=unknown，投递入口不被拦截', () => {
+    const row = buildJobRow(
+      makeJob({ id: 'REMOTE-UNK-S31', origin: { kind: 'remote', deadline: '招满即止' } }),
+    );
+    expect(row.deadline).toBe('招满即止');
+    expect(row.deadlineStatus).toBe('unknown');
+  });
+
+  it('远程岗明确远古日期恒 closed、明确远期日期恒 open（固定日历事实，不随运行时钟翻转）', () => {
+    const closed = buildJobRow(
+      makeJob({ id: 'REMOTE-CLOSED-S31', origin: { kind: 'remote', deadline: '2000/01/01' } }),
+    );
+    expect(closed.deadline).toBe('2000/01/01');
+    expect(closed.deadlineStatus).toBe('closed');
+
+    const open = buildJobRow(
+      makeJob({ id: 'REMOTE-OPEN-S31', origin: { kind: 'remote', deadline: '2099/12/31' } }),
+    );
+    expect(open.deadline).toBe('2099/12/31');
+    expect(open.deadlineStatus).toBe('open');
   });
 });
 

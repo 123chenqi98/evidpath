@@ -92,7 +92,14 @@ export function JobTable({ rows, onSelect }: JobTableProps) {
                   {/* D1：远程岗仅官方外链跳转，不代填代投、不进本地状态机/集群引擎 */}
                   {row.isRemote && (
                     <>
-                      {row.applyUrl && (
+                      {/* S31：明确已截止则收口为不可点击态（span 无 href/无事件 + aria-disabled），
+                          复用既有 remote-apply-btn-disabled 禁用视觉；open/unknown 维持投递入口，unknown 不拦截 */}
+                      {row.applyUrl && row.deadlineStatus === 'closed' && (
+                        <span className="remote-apply-btn-disabled" aria-disabled="true">
+                          已截止
+                        </span>
+                      )}
+                      {row.applyUrl && row.deadlineStatus !== 'closed' && (
                         <a
                           className="job-table-apply-btn"
                           href={row.applyUrl}
@@ -102,6 +109,7 @@ export function JobTable({ rows, onSelect }: JobTableProps) {
                           立即投递
                         </a>
                       )}
+                      {/* 公告链接只要存在就保留可点，已截止仍可查看公告原文 */}
                       {row.announcementUrl && (
                         <a
                           className="job-table-announce-link"

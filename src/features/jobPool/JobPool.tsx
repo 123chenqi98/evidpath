@@ -94,8 +94,8 @@ export function JobPool({ onGuestEnter, onLaunchCluster }: JobPoolProps) {
       <div className="job-stat-strip">
         <div className="job-stat-card">
           <span className="job-stat-value">{stats.total}</span>
-          <span className="job-stat-label">在招岗位</span>
-          <span className="job-stat-hint">聚合目录岗位总量</span>
+          <span className="job-stat-label">收录岗位</span>
+          <span className="job-stat-hint">聚合目录收录总量，不区分在招/截止</span>
         </div>
         <div className="job-stat-card">
           <span className="job-stat-value">{stats.cohort2027}</span>

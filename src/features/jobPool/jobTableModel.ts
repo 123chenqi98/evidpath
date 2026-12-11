@@ -9,6 +9,14 @@ import { EDUCATION_ORDER } from './filters';
 /** 对标 ai-job /jobs：每页固定 20 条；分页为前端纯切片，不新增后端接口 */
 export const PAGE_SIZE = 20;
 
+/**
+ * S31 截止状态三态：
+ * - open：文本解析为明确公历日期且按中国当地日历仍在投递期（含截止日当天）；
+ * - closed：文本解析为明确公历日期且当地日历已过截止日（次日起）；
+ * - unknown：null/空串/「—」/「招满即止」等一切无法解析为明确日期的输入，绝不臆断。
+ */
+export type DeadlineStatus = 'open' | 'closed' | 'unknown';
+
 /** 行视图模型：列值固定，供 JobTable 语义化表格渲染 */
 export interface JobTableRow {
   id: string;
@@ -23,6 +31,8 @@ export interface JobTableRow {
   education: string;
   /** origin.deadline 缺省（null/undefined/空串）统一回落 '—' */
   deadline: string;
+  /** S31 截止三态，由 resolveDeadlineStatus 按可注入时钟纯函数算出；unknown 不拦截投递入口 */
+  deadlineStatus: DeadlineStatus;
   /** origin.kind === 'remote'；远程岗不进 match/集群引擎，行内只给外链 */
   isRemote: boolean;
   applyUrl: string | null;
@@ -31,7 +41,7 @@ export interface JobTableRow {
 
 /** 顶部统计条三项计数，同输入同输出，空数组三项全 0 */
 export interface JobTableStats {
-  /** 在招岗位总数 = jobs.length */
+  /** S31 收录口径：聚合目录收录岗位总数 = jobs.length，不区分在招/截止 */
   total: number;
   /** 27 届岗位数（届别命中 2027 毕业届别） */
   cohort2027: number;
@@ -83,10 +93,54 @@ export function buildJobTableStats(jobs: Job[]): JobTableStats {
   return { total: list.length, cohort2027, bachelorReachable };
 }
 
+/**
+ * S31 截止日期三态判断（纯函数，时钟可注入）：
+ * - 仅当文本整串匹配明确公历日期（兼容 YYYY/M/D、YYYY-MM-DD、YYYY.M.D、YYYY年M月D日，分隔符与补零容错）
+ *   且通过本地日历真实存在性校验时，才给出 open/closed；其余一切输入一律 unknown，绝不臆断；
+ * - 按中国当地日历比较：只取本地年月日分量（getFullYear/getMonth/getDate），
+ *   禁止 toISOString/UTC 偏移；截止日当天仍为 open，次日起 closed；
+ * - 零 fetch/DOM/window/Date.now 副作用；默认时钟走参数默认值 new Date()，测试可注入固定 Date。
+ */
+export function resolveDeadlineStatus(
+  deadlineText: unknown,
+  now: Date = new Date(),
+): DeadlineStatus {
+  if (typeof deadlineText !== 'string') return 'unknown';
+  const text = deadlineText.trim();
+  if (!text || text === MISSING_DEADLINE) return 'unknown';
+
+  // 整串锚定：年 4 位 + 分隔符 + 月 1~2 位 + 分隔符 + 日 1~2 位（中文写法末尾「日」可选）；
+  // 任何夹带其他文字（如「招满即止」「截止 2026/12/31」）都无法命中，回落 unknown。
+  const match = text.match(/^(\d{4})[/\-.年](\d{1,2})[/\-.月](\d{1,2})日?$/);
+  if (!match) return 'unknown';
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return 'unknown';
+
+  // 本地分量构造并回读校验：拦截 2026/2/31、2026/13/1 等不存在的日历日，不做任何臆断换算
+  const deadlineDate = new Date(year, month - 1, day);
+  if (
+    deadlineDate.getFullYear() !== year ||
+    deadlineDate.getMonth() !== month - 1 ||
+    deadlineDate.getDate() !== day
+  ) {
+    return 'unknown';
+  }
+
+  // 中国当地日历纯量比较：等价于年月日分量逐项比较，杜绝时区/UTC 偏移
+  const deadlineOrdinal = year * 10000 + month * 100 + day;
+  const nowOrdinal = now.getFullYear() * 10000 + (now.getMonth() + 1) * 100 + now.getDate();
+  return nowOrdinal <= deadlineOrdinal ? 'open' : 'closed';
+}
+
 /** 把 Job 映射为表格行视图模型；只读入参，不改原对象与原数组 */
 export function buildJobRow(job: Job): JobTableRow {
   const origin = job.origin;
   const rawDeadline = origin?.deadline;
+  // deadline 文本透传契约不变：缺省统一回落 '—'；三态由同一文本经纯函数派生
+  const deadlineText = rawDeadline ? rawDeadline : MISSING_DEADLINE;
 
   return {
     id: job.id,
@@ -99,7 +153,8 @@ export function buildJobRow(job: Job): JobTableRow {
     city: job.city,
     cohort: job.cohortRequired,
     education: job.educationRequired,
-    deadline: rawDeadline ? rawDeadline : MISSING_DEADLINE,
+    deadline: deadlineText,
+    deadlineStatus: resolveDeadlineStatus(deadlineText),
     isRemote: origin?.kind === 'remote',
     applyUrl: origin?.applyUrl ?? null,
     announcementUrl: origin?.announcementUrl ?? null,
