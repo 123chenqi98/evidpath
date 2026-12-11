@@ -1,10 +1,13 @@
 // S11 助手薄编排层：意图路由 → api.ts 现有函数 → 动作卡数据，是助手模块唯一允许触网的位置。
 // 纪律：
-// 1. 只调用 src/lib/api.ts 既有封装，不新增 fetch、不接 LLM/SSE/WebSocket，助手只读不代写。
+// 1. 只调用 src/lib/api.ts 既有封装，不新增 fetch、不接 SSE/WebSocket，助手只读不代写。
 // 2. 澄清/兜底分支零触网、零伪造；接口失败直接抛错，由面板生成可重试错误卡（复用 ApiError 信息）。
 // 3. 数据卡原样透传接口信封与 degraded，固定提示语保留「演示数据均为虚构、离线分析快照」口径。
+// 4. S42：仅当「意图无法识别 = 开放式问题」且用户自填模型已配置时走模型问答；
+//    模型只做解释与建议，不参与任何评分；未配置或服务端判定未配置时回落既有确定性链路。
 import { jobs } from '@/data/seed';
 import {
+  fetchAssistantModelReply,
   fetchComparison,
   fetchDashboardOverview,
   fetchJobs,
@@ -16,6 +19,12 @@ import type {
   IntentRoute,
   Job,
 } from '@/types';
+import {
+  ASSISTANT_MODEL_NOTICE,
+  normalizeModelSettings,
+  shouldUseModel,
+} from './assistantModel';
+import type { AssistantAnswerMeta, AssistantModelSettings } from './assistantModel';
 import { routeIntent } from './intentRouter';
 
 /** 可识别指令示例：help/unknown/澄清卡复用同一份事实，不散播第二份文案 */
@@ -116,7 +125,9 @@ function buildUnknownCard(): AssistantCard {
   return {
     kind: 'unknown',
     degraded: null,
-    text: '我是内置的确定性规则助手，没有接入大模型，只能识别固定指令并调用现有分析引擎，不会编造岗位、分数或建议。可识别指令示例：',
+    text:
+      '我是内置的确定性规则助手，当前没有可用的模型 Key，只能识别固定指令并调用现有分析引擎，不会编造岗位、分数或建议。' +
+      '想聊开放式问题（改简历、模拟面试、解释不匹配原因），可在「模型设置」填入你自己的 Base URL、模型名与 Key。可识别指令示例：',
     nav: null,
     suggestions: ASSISTANT_COMMAND_EXAMPLES,
   };
@@ -194,12 +205,56 @@ async function resolveProgress(): Promise<AssistantCard> {
 }
 
 /**
- * 执行一条用户提问：先纯路由判定，再按意图调用现有接口。
- * 澄清/兜底不触网；接口错误向上抛，由 UI 层生成可重试错误卡。
+ * 一次提问的解析结果：动作卡（既有确定性链路）或模型回答（开放式问题 + 已配置 Key）。
+ * 面板按 kind 分派到 CardView / AnswerView。
  */
-export async function resolveUserMessage(rawText: string): Promise<AssistantCard> {
-  const route = routeIntent(rawText);
+export type AssistantResolution =
+  | { kind: 'card'; card: AssistantCard }
+  | { kind: 'answer'; answer: string; meta: AssistantAnswerMeta };
 
+export interface AssistantResolveOptions {
+  /** 面板内存态里的模型设置；空设置即「未配置」，行为与无该能力时完全一致 */
+  modelSettings?: Partial<AssistantModelSettings> | null;
+}
+
+/**
+ * 模型问答：仅在开放式问题且已配置时调用。
+ * 服务端回 configured=false 时返回 null，由调用方回落既有意图路由；
+ * 已配置但超时/失败直接抛错，由面板生成可重试错误卡。
+ */
+async function resolveModelAnswer(
+  question: string,
+  settings: AssistantModelSettings,
+): Promise<AssistantResolution | null> {
+  const response = await fetchAssistantModelReply({
+    baseUrl: settings.baseUrl,
+    apiKey: settings.apiKey,
+    model: settings.model,
+    question,
+  });
+
+  if (!response.configured) return null;
+
+  const answer = typeof response.item?.answer === 'string' ? response.item.answer.trim() : '';
+  if (answer.length === 0) {
+    throw new Error(
+      response.message ?? '模型暂时不可用，请检查 Base URL、模型名与网络后重试。',
+    );
+  }
+
+  return {
+    kind: 'answer',
+    answer,
+    meta: {
+      model: response.item?.model || settings.model,
+      provider: '用户自填模型 Key',
+      notice: ASSISTANT_MODEL_NOTICE,
+    },
+  };
+}
+
+/** 既有确定性链路：意图路由 + 现有接口，无 Key 时行为与 S11 完全一致 */
+async function resolveDeterministic(route: IntentRoute): Promise<AssistantCard> {
   switch (route.intent) {
     case 'help':
       return buildHelpCard();
@@ -227,4 +282,23 @@ export async function resolveUserMessage(rawText: string): Promise<AssistantCard
     default:
       return buildUnknownCard();
   }
+}
+
+/**
+ * 执行一条用户提问：先纯路由判定；开放式问题且模型已配置时优先问模型，
+ * 其余意图与「未配置」状态一律走既有确定性链路。接口错误向上抛，由 UI 层生成可重试错误卡。
+ */
+export async function resolveUserMessage(
+  rawText: string,
+  options: AssistantResolveOptions = {},
+): Promise<AssistantResolution> {
+  const route = routeIntent(rawText);
+  const settings = normalizeModelSettings(options.modelSettings);
+
+  if (shouldUseModel(route, settings)) {
+    const reply = await resolveModelAnswer(rawText, settings);
+    if (reply) return reply;
+  }
+
+  return { kind: 'card', card: await resolveDeterministic(route) };
 }

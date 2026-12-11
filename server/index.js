@@ -40,6 +40,9 @@ import { COMPARE_ENGINE_VERSION } from './compare/compareConstants.js';
 import { buildOverview } from './dashboard/dashboardEngine.js';
 import { DASHBOARD_ENGINE_VERSION } from './dashboard/dashboardConstants.js';
 import { createJobCatalog } from './jobs/jobCatalog.js';
+import { parseAssistantChatRequest } from './assistant/assistantRequest.js';
+import { requestAssistantReply } from './assistant/assistantClient.js';
+import { ASSISTANT_DEGRADE_REASONS, ASSISTANT_ERROR_MESSAGES } from './assistant/assistantConstants.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = path.resolve(__dirname, '../dist');
@@ -660,6 +663,61 @@ app.get('/api/dashboard/overview', async (req, res) => {
     degraded: overview.overallDegraded,
     degradeReason: [...degradeReasons][0] ?? null,
     item: overview,
+  });
+});
+
+// ---- S42 循岗助手模型问答：Key 只从请求体进入，仅用于本次出站请求 ----
+// 纪律：不落盘、不打印、不回显；未配置时 configured=false 由前端回落既有意图路由；
+// 超时/失败一律降级为 200 信封 + degradeReason，绝不向上抛 500。
+app.post('/api/assistant/chat', async (req, res) => {
+  const parsed = parseAssistantChatRequest(req.body ?? {});
+  if (!parsed.ok) {
+    return res.status(400).json({ error: { code: parsed.code, message: parsed.message } });
+  }
+  if (!parsed.configured) {
+    return res.json({
+      configured: false,
+      degraded: true,
+      degradeReason: ASSISTANT_DEGRADE_REASONS.notConfigured,
+      item: null,
+      message: ASSISTANT_ERROR_MESSAGES.notConfigured,
+    });
+  }
+
+  let outcome;
+  try {
+    outcome = await requestAssistantReply({
+      baseUrl: parsed.baseUrl,
+      apiKey: parsed.apiKey,
+      model: parsed.model,
+      question: parsed.question,
+    });
+  } catch {
+    // 兜底：客户端层已收敛全部异常，这里只保证不把任何异常升级为 500
+    outcome = {
+      ok: false,
+      code: ASSISTANT_DEGRADE_REASONS.networkError,
+      message: ASSISTANT_ERROR_MESSAGES.networkError,
+    };
+  }
+
+  if (!outcome.ok) {
+    // 只记降级原因码，不记录请求体、凭据与出站地址
+    console.warn('[assistant] model reply degraded:', outcome.code);
+    return res.json({
+      configured: true,
+      degraded: true,
+      degradeReason: outcome.code,
+      item: null,
+      message: outcome.message,
+    });
+  }
+
+  return res.json({
+    configured: true,
+    degraded: false,
+    degradeReason: null,
+    item: outcome.item,
   });
 });
 

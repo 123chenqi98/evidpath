@@ -3,11 +3,26 @@
 // 1. 会话只活在 useReducer 内存态，刷新即失；唯一持久化是两个提示偏好 key（经外壳回调写入）。
 // 2. 所有跳转走外壳注入的 onNavigate(tabKey, payload?)，本组件不持有任何视图状态。
 // 3. 滚动只发生在消息容器内部，不调用 window.scrollTo/scrollIntoView，页面 scrollY 恒不变。
+// 4. S42：模型设置（Base URL / Key / 模型名）只存 sessionStorage，关标签即失效；
+//    Key 输入框为 password 且不回显，回答区固定标注「AI 生成，仅供参考」。
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { findNavSubItem } from '@/app/navConfig';
 import type { TabKey } from '@/app/navConfig';
 import type { AssistantCard, AssistantMessage } from '@/types';
 import { resolveUserMessage } from './assistantActions';
+import {
+  ASSISTANT_MODEL_DEFAULTS,
+  createAnswerMessage,
+  isAnswerMessage,
+  isModelConfigured,
+  validateModelSettings,
+} from './assistantModel';
+import type { AssistantAnswerMessage, AssistantModelSettings } from './assistantModel';
+import {
+  clearStoredModelSettings,
+  persistModelSettings,
+  readStoredModelSettings,
+} from './modelSettings';
 import {
   assistantReducer,
   createAssistantCardMessage,
@@ -62,6 +77,128 @@ function DegradedBadge() {
     <span className="assistant-badge" role="status">
       离线分析快照
     </span>
+  );
+}
+
+/** AI 回答卡：固定标注来源与「AI 生成，仅供参考」，不替代任何证据链评分 */
+function AnswerView({ message }: { message: AssistantAnswerMessage }) {
+  return (
+    <div className="assistant-answer-card">
+      <div className="assistant-answer-head">
+        <span className="assistant-answer-title">模型回答</span>
+        <span className="assistant-answer-badge" role="status">
+          {message.ai.notice}
+        </span>
+      </div>
+      <p className="assistant-answer-body">{message.text}</p>
+      <p className="assistant-answer-source">
+        来源：{message.ai.provider} · {message.ai.model}；评分与证据链仍以规则引擎为准。
+      </p>
+    </div>
+  );
+}
+
+interface ModelSettingsFormProps {
+  settings: AssistantModelSettings;
+  onSave: (settings: AssistantModelSettings) => void;
+  onClear: () => void;
+  onClose: () => void;
+}
+
+const MODEL_FIELDS: Array<{
+  key: keyof AssistantModelSettings;
+  label: string;
+  placeholder: string;
+  type: 'text' | 'password';
+}> = [
+  {
+    key: 'baseUrl',
+    label: 'Base URL',
+    placeholder: ASSISTANT_MODEL_DEFAULTS.baseUrl,
+    type: 'text',
+  },
+  {
+    key: 'model',
+    label: '模型名',
+    placeholder: ASSISTANT_MODEL_DEFAULTS.model,
+    type: 'text',
+  },
+  {
+    key: 'apiKey',
+    label: 'API Key',
+    placeholder: 'sk-...（只存本标签页）',
+    type: 'password',
+  },
+];
+
+/** 模型设置表单：Key 只进 sessionStorage，提交前先做纯函数校验，错误文案不含 Key 片段 */
+function ModelSettingsForm({ settings, onSave, onClear, onClose }: ModelSettingsFormProps) {
+  const [draft, setDraft] = useState<AssistantModelSettings>(settings);
+  const [error, setError] = useState<string | null>(null);
+
+  return (
+    <form
+      className="assistant-model-form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const message = validateModelSettings(draft);
+        if (message) {
+          setError(message);
+          return;
+        }
+        setError(null);
+        onSave(draft);
+      }}
+    >
+      <p className="assistant-model-hint">
+        填入你自己的 OpenAI 兼容模型服务。Key 只存本标签页 sessionStorage，关闭标签即失效，
+        不写磁盘、不进日志；未填写时助手仍按内置规则回答。
+      </p>
+
+      {MODEL_FIELDS.map((field) => (
+        <label key={field.key} className="assistant-model-field">
+          <span className="assistant-model-label">{field.label}</span>
+          <input
+            className="assistant-model-input"
+            type={field.type}
+            value={draft[field.key]}
+            placeholder={field.placeholder}
+            autoComplete="off"
+            spellCheck={false}
+            onChange={(event) => {
+              const value = event.target.value;
+              setDraft((prev) => ({ ...prev, [field.key]: value }));
+            }}
+          />
+        </label>
+      ))}
+
+      {error && (
+        <p className="assistant-model-error" role="alert">
+          {error}
+        </p>
+      )}
+
+      <div className="assistant-model-actions">
+        <button type="submit" className="assistant-model-save">
+          保存
+        </button>
+        <button
+          type="button"
+          className="assistant-model-clear"
+          onClick={() => {
+            setDraft({ baseUrl: '', apiKey: '', model: '' });
+            setError(null);
+            onClear();
+          }}
+        >
+          清除 Key
+        </button>
+        <button type="button" className="assistant-model-cancel" onClick={onClose}>
+          收起
+        </button>
+      </div>
+    </form>
   );
 }
 
@@ -188,9 +325,15 @@ function CardView({
 export function AssistantPanel({ open, onClose, onNavigate, onFirstSend }: AssistantPanelProps) {
   const [state, dispatch] = useReducer(assistantReducer, undefined, createInitialChatState);
   const [draft, setDraft] = useState('');
+  // S42：模型设置只存活于本标签页 sessionStorage + 当前内存态，从不写 localStorage
+  const [modelSettings, setModelSettings] = useState<AssistantModelSettings>(() =>
+    readStoredModelSettings(),
+  );
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const idRef = useRef(0);
   const messagesRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const modelReady = isModelConfigured(modelSettings);
 
   function nextId(): string {
     idRef.current += 1;
@@ -229,12 +372,12 @@ export function AssistantPanel({ open, onClose, onNavigate, onFirstSend }: Assis
     }
 
     try {
-      const card = await resolveUserMessage(text);
-      dispatch({
-        type: 'resolve_pending',
-        pendingId,
-        message: createAssistantCardMessage(card, nextId(), Date.now()),
-      });
+      const resolution = await resolveUserMessage(text, { modelSettings });
+      const message =
+        resolution.kind === 'answer'
+          ? createAnswerMessage(resolution.answer, resolution.meta, nextId(), Date.now())
+          : createAssistantCardMessage(resolution.card, nextId(), Date.now());
+      dispatch({ type: 'resolve_pending', pendingId, message });
     } catch (error) {
       const message = error instanceof Error ? error.message : '请求失败，请稍后重试';
       dispatch({
@@ -279,12 +422,45 @@ export function AssistantPanel({ open, onClose, onNavigate, onFirstSend }: Assis
         <header className="assistant-panel-head">
           <div>
             <h2>循岗助手</h2>
-            <p>确定性规则助手 · 演示数据均为虚构</p>
+            <p>
+              {modelReady ? '规则分析 + 自填模型 · 演示数据均为虚构' : '确定性规则助手 · 演示数据均为虚构'}
+            </p>
           </div>
-          <button type="button" className="assistant-panel-close" aria-label="关闭循岗助手" onClick={onClose}>
-            ×
-          </button>
+          <div className="assistant-panel-head-actions">
+            <button
+              type="button"
+              className="assistant-model-entry"
+              aria-expanded={settingsOpen}
+              onClick={() => setSettingsOpen((value) => !value)}
+            >
+              <span
+                className={['assistant-model-dot', modelReady ? 'assistant-model-dot-on' : '']
+                  .join(' ')
+                  .trim()}
+                aria-hidden="true"
+              />
+              模型设置{modelReady ? ' · 已配置' : ' · 未配置'}
+            </button>
+            <button type="button" className="assistant-panel-close" aria-label="关闭循岗助手" onClick={onClose}>
+              ×
+            </button>
+          </div>
         </header>
+
+        {settingsOpen && (
+          <ModelSettingsForm
+            settings={modelSettings}
+            onSave={(next) => {
+              setModelSettings(persistModelSettings(next));
+              setSettingsOpen(false);
+            }}
+            onClear={() => {
+              clearStoredModelSettings();
+              setModelSettings({ baseUrl: '', apiKey: '', model: '' });
+            }}
+            onClose={() => setSettingsOpen(false)}
+          />
+        )}
 
         <div className="assistant-messages" ref={messagesRef}>
           {state.messages.length === 0 && (
@@ -327,6 +503,9 @@ export function AssistantPanel({ open, onClose, onNavigate, onFirstSend }: Assis
                   disabled={state.pending}
                 />
               );
+            }
+            if (isAnswerMessage(message)) {
+              return <AnswerView key={message.id} message={message} />;
             }
             return (
               <div key={message.id} className="assistant-bubble-assistant">

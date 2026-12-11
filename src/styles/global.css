@@ -7834,3 +7834,224 @@ body {
 
 
 
+
+/* ====================================================================
+   S42 循岗助手模型接入：模型设置表单 + AI 回答卡（本区块全部为新增选择器，
+   不改动任何既有规则；色值只取 :root token，零硬编码品牌色）。
+   纪律：设置表单与回答卡都在既有面板内部滚动，不改变面板宽高与页面几何。
+   ==================================================================== */
+
+.assistant-panel-head-actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* 面板头部「模型设置」入口：未配置时中性灰，已配置时点亮溯源青 */
+.assistant-model-entry {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--canvas);
+  font: inherit;
+  font-size: 11px;
+  color: var(--text-base);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.assistant-model-entry:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary-strong);
+}
+
+.assistant-model-entry:focus-visible {
+  outline: 2px solid var(--color-primary-strong);
+  outline-offset: 2px;
+}
+
+.assistant-model-dot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: var(--radius-pill);
+  background: var(--line-strong);
+}
+
+.assistant-model-dot-on {
+  background: var(--color-primary);
+}
+
+/* 设置表单：固定在面板头部与消息区之间，超高时自身内部滚动 */
+.assistant-model-form {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 44vh;
+  overflow-y: auto;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.assistant-model-hint {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.assistant-model-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.assistant-model-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
+.assistant-model-input {
+  width: 100%;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  font: inherit;
+  font-size: 12px;
+  color: var(--text-base);
+}
+
+.assistant-model-input:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 2px var(--color-primary-soft);
+}
+
+.assistant-model-error {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--color-danger);
+}
+
+.assistant-model-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.assistant-model-save {
+  height: 28px;
+  padding: 0 12px;
+  border: none;
+  border-radius: var(--radius-control);
+  background: var(--color-primary);
+  color: #fff;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.assistant-model-save:hover {
+  background: var(--color-primary-strong);
+}
+
+.assistant-model-save:focus-visible,
+.assistant-model-clear:focus-visible,
+.assistant-model-cancel:focus-visible {
+  outline: 2px solid var(--color-primary-strong);
+  outline-offset: 2px;
+}
+
+.assistant-model-clear,
+.assistant-model-cancel {
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  font: inherit;
+  font-size: 12px;
+  color: var(--text-base);
+  cursor: pointer;
+}
+
+.assistant-model-clear:hover {
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+
+.assistant-model-cancel:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary-strong);
+}
+
+/* AI 回答卡：与动作卡同密度，来源与「AI 生成」标注固定在卡头 */
+.assistant-answer-card {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--surface);
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-control);
+}
+
+.assistant-answer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.assistant-answer-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-strong);
+}
+
+.assistant-answer-badge {
+  flex: none;
+  font-size: 11px;
+  color: var(--color-primary-strong);
+  background: var(--color-primary-soft);
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-tag);
+  padding: 1px 6px;
+  white-space: nowrap;
+}
+
+.assistant-answer-body {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-base);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.assistant-answer-source {
+  margin: 0;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+@media (max-width: 640px) {
+  .assistant-model-form {
+    max-height: 38vh;
+  }
+}

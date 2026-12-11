@@ -335,3 +335,44 @@ export async function resetCandidate(): Promise<CandidateResetResponse> {
   if (!res.ok) return readEnvelopeError(res);
   return (await res.json()) as CandidateResetResponse;
 }
+
+// ---- S42 循岗助手模型问答：Key 只随本次请求体传递，前端不持久化到任何服务端存储 ----
+
+/** POST /api/assistant/chat 请求体：凭据由用户在面板临时填写，服务端不落盘 */
+export interface AssistantChatRequestPayload {
+  baseUrl: string;
+  apiKey: string;
+  model: string;
+  question: string;
+}
+
+/** 模型回答正文；notice 为固定的「AI 生成，仅供参考」标注 */
+export interface AssistantChatItem {
+  answer: string;
+  model: string;
+  generatedAt: string;
+  notice: string;
+}
+
+/** 响应信封：configured 是服务端对「是否带可用凭据」的唯一回执，正文永不回显 Key */
+export interface AssistantChatResponse {
+  configured: boolean;
+  degraded: boolean;
+  degradeReason: string | null;
+  item: AssistantChatItem | null;
+  /** 降级时的面向用户文案（超时/HTTP/网络/载荷异常） */
+  message?: string;
+}
+
+/** 开放式问题交给用户自填模型；未配置/降级由调用方回落既有意图路由 */
+export async function fetchAssistantModelReply(
+  payload: AssistantChatRequestPayload,
+): Promise<AssistantChatResponse> {
+  const res = await fetch('/api/assistant/chat', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) return readEnvelopeError(res);
+  return (await res.json()) as AssistantChatResponse;
+}
