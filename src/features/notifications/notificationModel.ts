@@ -23,6 +23,24 @@ export const NOTIFICATION_KIND_LABEL: Record<NotificationKind, string> = {
 /** 截止提醒窗口：截止日 ≤7 天且未截止的岗位才提醒 */
 export const DEADLINE_WINDOW_DAYS = 7;
 
+/**
+ * S46 演示种子判定：只认服务端信封自报的 source 字段，不靠岗位名/候选人 id 等硬编码。
+ * GET /api/applications 返回 source: 'fictional_seed' 时，整份投递数据都是虚构候选人李明的演示种子，
+ * 与当前浏览器用户无关；本地也没有账号体系可供比对 candidateId，故信封字段是唯一可靠判据。
+ */
+export const DEMO_APPLICATION_SOURCE = 'fictional_seed';
+
+/** 演示投递提醒的标题前缀：让用户一眼看出这条不是自己的投递 */
+export const DEMO_TITLE_PREFIX = '演示 · ';
+
+/** 演示投递提醒的补充说明：解释为什么不该把它当成本人状态 */
+export const DEMO_DETAIL_NOTICE = '来自演示种子（虚构候选人），不是你的投递记录';
+
+/** 是否为演示种子来源：只有明确等于 fictional_seed 才成立，脏值一律不标记 */
+export function isDemoApplicationSource(source: unknown): boolean {
+  return source === DEMO_APPLICATION_SOURCE;
+}
+
 /** 单条站内提醒：内容与跳转目标均由真实数据推导，不含任何示例填充 */
 export interface AppNotification {
   /** 稳定 id：同一事实重复推导得到同一 id，已读状态才能在刷新后继续保持 */
@@ -202,13 +220,17 @@ export function buildDeadlineNotifications(
  * - 已存基线与当前状态不同 → 「状态由 A 变更为 B」；
  * - 首次见到该记录（无基线）→ 如实陈述「当前状态」，不虚构历史变更。
  * 「待投递」尚未真正投递，不产生状态提醒。
+ * S46：applicationsSource 直接透传 GET /api/applications 响应信封的 source；
+ * 为 fictional_seed 时整条提醒加「演示」身份标识，通知本身照常保留以维持演示完整性。
  */
 export function buildStatusNotifications(
   applications: readonly ApplicationView[],
   previousStatuses: Readonly<Record<string, string>> = {},
+  applicationsSource: unknown = '',
 ): AppNotification[] {
   const list = Array.isArray(applications) ? applications : [];
   const items: AppNotification[] = [];
+  const demo = isDemoApplicationSource(applicationsSource);
 
   for (const app of list) {
     if (!app || typeof app.id !== 'string' || !app.id) continue;
@@ -220,14 +242,16 @@ export function buildStatusNotifications(
       typeof previous === 'string' && previous.length > 0 && previous !== app.status;
     const jobTitle =
       typeof app.job?.title === 'string' && app.job.title.length > 0 ? app.job.title : app.jobId;
+    const baseTitle = changed ? `状态变更 · ${jobTitle}` : `投递状态 · ${jobTitle}`;
+    const baseDetail = changed
+      ? `投递状态由「${previous}」变更为「${app.status}」，记录更新于 ${formatChinaDateTime(updatedAt)}`
+      : `当前投递状态「${app.status}」，记录更新于 ${formatChinaDateTime(updatedAt)}`;
 
     items.push({
       id: `status:${app.id}:${app.status}:${updatedAt}`,
       kind: 'status',
-      title: changed ? `状态变更 · ${jobTitle}` : `投递状态 · ${jobTitle}`,
-      detail: changed
-        ? `投递状态由「${previous}」变更为「${app.status}」，记录更新于 ${formatChinaDateTime(updatedAt)}`
-        : `当前投递状态「${app.status}」，记录更新于 ${formatChinaDateTime(updatedAt)}`,
+      title: demo ? `${DEMO_TITLE_PREFIX}${baseTitle}` : baseTitle,
+      detail: demo ? `${baseDetail}（${DEMO_DETAIL_NOTICE}）` : baseDetail,
       tab: 'applications',
       at: updatedAt,
       urgency: 0,
@@ -340,6 +364,8 @@ export function groupNotifications(items: readonly AppNotification[]): Notificat
 export interface BuildNotificationsInput {
   jobs?: readonly Job[];
   applications?: readonly ApplicationView[];
+  /** S46：GET /api/applications 响应信封的 source，用于判定投递类提醒是否为演示种子 */
+  applicationsSource?: unknown;
   previousStatuses?: Readonly<Record<string, string>>;
   subscriptions?: readonly NotificationSubscription[];
   now?: Date;
@@ -351,7 +377,11 @@ export function buildNotifications(input: BuildNotificationsInput): AppNotificat
   const jobs = input?.jobs ?? [];
   return [
     ...buildDeadlineNotifications(jobs, now),
-    ...buildStatusNotifications(input?.applications ?? [], input?.previousStatuses ?? {}),
+    ...buildStatusNotifications(
+      input?.applications ?? [],
+      input?.previousStatuses ?? {},
+      input?.applicationsSource,
+    ),
     ...buildSubscriptionNotifications(jobs, input?.subscriptions ?? [], now),
   ];
 }

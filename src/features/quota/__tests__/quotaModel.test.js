@@ -3,6 +3,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   FREE_QUOTA_TOTAL,
+  QUOTA_ENTRY_EXHAUSTED_HINT,
+  QUOTA_ENTRY_LABEL,
   QUOTA_EXHAUSTED_NOTICE,
   QUOTA_LOCAL_NOTICE,
   QUOTA_PLAN_NOTICE,
@@ -165,5 +167,27 @@ describe('countsAgainstQuota：计数口径不虚增', () => {
   it('只有真实模型回答计入，规则卡片一律不计', () => {
     expect(countsAgainstQuota('answer')).toBe(true);
     expect(countsAgainstQuota('card')).toBe(false);
+  });
+});
+
+describe('S46 额度入口降权文案', () => {
+  it('页眉入口与用尽提示都不含次数数字，额度数字只点击后才可见', () => {
+    expect(QUOTA_ENTRY_LABEL.length).toBeGreaterThan(0);
+    expect(QUOTA_ENTRY_LABEL).not.toMatch(/\d/);
+    expect(QUOTA_ENTRY_EXHAUSTED_HINT).not.toMatch(/\d/);
+  });
+
+  it('用尽提示仍可被发现且不锁功能，口径与 S44 一致', () => {
+    expect(QUOTA_ENTRY_EXHAUSTED_HINT).toContain('免费额度已用完');
+    expect(QUOTA_ENTRY_EXHAUSTED_HINT).toContain('点击查看');
+    expect(QUOTA_EXHAUSTED_NOTICE).toContain('不锁任何功能');
+  });
+
+  it('面板内仍展示完整额度口径（功能未删除）', () => {
+    const snapshot = computeQuotaSnapshot(0);
+
+    expect(snapshot.headline).toContain('免费额度');
+    expect(snapshot.headline).toContain(String(FREE_QUOTA_TOTAL));
+    expect(snapshot.remainingText).toBe(`剩余 ${FREE_QUOTA_TOTAL} 次`);
   });
 });

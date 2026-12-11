@@ -8731,3 +8731,27 @@ body {
   line-height: 1.6;
   color: var(--text-muted);
 }
+
+/* ====================================================================
+   S46 演示数据身份标识与额度入口降权（本段仅在文件末尾追加，不改任何既有行）
+   纪律：色值只取 :root 既有 token，零新增 hex/rgba、零 !important；
+   不改 .tab-panel 的 640px 锁定，不新增文档流占位。
+   ==================================================================== */
+
+/* ---- 额度入口降权：页眉只留图标，额度数字点击后才在面板里出现 ---- */
+.quota-trigger-quiet {
+  position: relative;
+  padding: 0 8px;
+}
+
+/* 用尽提示：只给一个小圆点，不把「0/20」这类数字常驻在首屏页眉 */
+.quota-trigger-dot {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-warning);
+}
+

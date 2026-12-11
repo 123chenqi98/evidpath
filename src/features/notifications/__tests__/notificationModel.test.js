@@ -3,6 +3,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEADLINE_WINDOW_DAYS,
+  DEMO_DETAIL_NOTICE,
+  DEMO_TITLE_PREFIX,
   buildDeadlineNotifications,
   buildNotifications,
   buildStatusNotifications,
@@ -13,6 +15,7 @@ import {
   describeSubscription,
   formatChinaDateTime,
   groupNotifications,
+  isDemoApplicationSource,
   isNotificationRead,
   matchesSubscription,
   parseDeadlineDate,
@@ -372,5 +375,88 @@ describe('S41 未读数与已读判定', () => {
       expect(item.id.length).toBeGreaterThan(0);
       expect(item.id).not.toContain('undefined');
     }
+  });
+});
+
+describe('S46 演示种子投递的身份标识', () => {
+  it('信封声明 fictional_seed 时，投递状态提醒带「演示 · 」前缀并说明不是本人记录', () => {
+    const items = buildStatusNotifications([makeApplication()], {}, 'fictional_seed');
+
+    expect(items).toHaveLength(1);
+    expect(items[0].title.startsWith(DEMO_TITLE_PREFIX)).toBe(true);
+    expect(items[0].title).toContain('投递状态 · 数据分析校招');
+    expect(items[0].detail).toContain(DEMO_DETAIL_NOTICE);
+    expect(items[0].detail).toContain('「面试中」');
+  });
+
+  it('状态变更提醒同样带演示标识，真实的前后状态仍在文案里', () => {
+    const items = buildStatusNotifications(
+      [makeApplication({ status: '笔试' })],
+      { 'APP-0001': '已投递' },
+      'fictional_seed',
+    );
+
+    expect(items[0].title).toBe(`${DEMO_TITLE_PREFIX}状态变更 · 数据分析校招`);
+    expect(items[0].detail).toContain('由「已投递」变更为「笔试」');
+    expect(items[0].detail).toContain(DEMO_DETAIL_NOTICE);
+  });
+
+  it('非演示来源（未声明或其他来源）不加标识，既有文案保持原样', () => {
+    const undeclared = buildStatusNotifications([makeApplication()]);
+    expect(undeclared[0].title).toBe('投递状态 · 数据分析校招');
+    expect(undeclared[0].detail).not.toContain(DEMO_DETAIL_NOTICE);
+
+    const other = buildStatusNotifications([makeApplication()], {}, 'local_user');
+    expect(other[0].title).toBe('投递状态 · 数据分析校招');
+    expect(other[0].detail).not.toContain(DEMO_DETAIL_NOTICE);
+  });
+
+  it('演示标识只改文案不改 id，已读状态仍可跨刷新保持', () => {
+    const plain = buildStatusNotifications([makeApplication()]);
+    const marked = buildStatusNotifications([makeApplication()], {}, 'fictional_seed');
+
+    expect(marked[0].id).toBe(plain[0].id);
+    expect(countUnread(marked, [plain[0].id])).toBe(0);
+  });
+
+  it('演示投递提醒照常保留（不删条），未读数仍如实统计', () => {
+    const items = buildStatusNotifications(
+      [makeApplication({ id: 'APP-0001' }), makeApplication({ id: 'APP-0002' })],
+      {},
+      'fictional_seed',
+    );
+
+    expect(items).toHaveLength(2);
+    expect(countUnread(items, [])).toBe(2);
+  });
+
+  it('只有投递类提醒带演示标识，截止提醒与订阅提醒不受影响', () => {
+    const items = buildNotifications({
+      jobs: [makeRemoteJob('2026/12/15', { city: '杭州' })],
+      applications: [makeApplication()],
+      applicationsSource: 'fictional_seed',
+      subscriptions: [
+        { id: 'sub-1', city: '杭州', direction: '', createdAt: '2026-12-10T02:00:00.000Z' },
+      ],
+      now: NOW,
+    });
+
+    const status = items.filter((item) => item.kind === 'status');
+    expect(status).toHaveLength(1);
+    expect(status[0].title.startsWith(DEMO_TITLE_PREFIX)).toBe(true);
+
+    const others = items.filter((item) => item.kind !== 'status');
+    expect(others.length).toBeGreaterThan(0);
+    for (const item of others) {
+      expect(item.title.startsWith(DEMO_TITLE_PREFIX)).toBe(false);
+    }
+  });
+
+  it('isDemoApplicationSource 只认 fictional_seed，脏值一律不标记', () => {
+    expect(isDemoApplicationSource('fictional_seed')).toBe(true);
+    expect(isDemoApplicationSource('local_user')).toBe(false);
+    expect(isDemoApplicationSource('')).toBe(false);
+    expect(isDemoApplicationSource(undefined)).toBe(false);
+    expect(isDemoApplicationSource(null)).toBe(false);
   });
 });

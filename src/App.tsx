@@ -183,12 +183,13 @@ function App() {
               <p className="tagline">拒绝黑盒打分，每分都有出处</p>
             </div>
           </div>
-          {/* S44 免费额度：已用/剩余次数与口径说明，排名最左优先露出 */}
+          {/* S44 免费额度 + S43 我的数据 + S41 站内消息中心：三者同排，均无账号体系 */}
           <div className="app-header-actions">
-            <QuotaPanel />
             {/* S43 我的数据：本机数据清单 / 导出 / 迁移码 / 清除，与消息中心同排；
                 S45 起按当前模块 key 重建，跨模块切换时面板自动收起，不遮挡新页面 */}
             <MyDataPanel key={tab} />
+            {/* S46 免费额度降权：页眉只留图标入口，额度数字与用尽提示点击后才可见 */}
+            <QuotaPanel />
             <NotificationCenter onNavigate={navigate} activeTab={tab} />
           </div>
         </div>

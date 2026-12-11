@@ -38,6 +38,8 @@ interface NotificationCenterProps {
 interface NotificationData {
   jobs: Job[];
   applications: ApplicationView[];
+  /** S46：投递接口响应信封自报的来源，fictional_seed 即演示种子数据 */
+  applicationsSource: string;
   /** 本次拉取之前的投递状态基线：用于判定「真实状态变更」，并在展示期间保持不变 */
   previousStatuses: Record<string, string>;
   at: number;
@@ -75,8 +77,11 @@ export function NotificationCenter({ onNavigate, activeTab }: NotificationCenter
       const jobs = jobsResult.status === 'fulfilled' ? jobsResult.value.items : [];
       const applications =
         applicationsResult.status === 'fulfilled' ? applicationsResult.value.items : [];
+      // S46：原样透传响应信封的 source，演示种子判定由模型统一负责，界面不另立第二套口径
+      const applicationsSource =
+        applicationsResult.status === 'fulfilled' ? applicationsResult.value.source : '';
       const previousStatuses = readNotificationsSnapshot().statuses;
-      setData({ jobs, applications, previousStatuses, at: Date.now() });
+      setData({ jobs, applications, applicationsSource, previousStatuses, at: Date.now() });
       // 先取旧基线再刷新，保证下一次拉取能识别出真实的投递状态变更
       syncApplicationStatuses(applications);
     } catch {
@@ -125,6 +130,7 @@ export function NotificationCenter({ onNavigate, activeTab }: NotificationCenter
     return buildNotifications({
       jobs: data.jobs,
       applications: data.applications,
+      applicationsSource: data.applicationsSource,
       previousStatuses: data.previousStatuses,
       subscriptions: snapshot.subscriptions,
       now: new Date(data.at),
@@ -216,7 +222,8 @@ export function NotificationCenter({ onNavigate, activeTab }: NotificationCenter
         <header className="notification-panel-head">
           <div>
             <h2>站内消息中心</h2>
-            <p>截止提醒 / 状态变更 / 岗位订阅 · 全部来自真实数据</p>
+            {/* S46：投递类提醒可能来自服务端演示种子，副标题如实说明「演示」前缀的含义 */}
+            <p>截止提醒 / 状态变更 / 岗位订阅 · 带「演示」前缀的不是你的投递</p>
           </div>
           <button
             type="button"

@@ -22,6 +22,15 @@ export const QUOTA_LOCAL_NOTICE = '本地统计，清除浏览器数据会重置
 /** 会员入口固定文案：没有支付通道，绝不出现可付款的假按钮 */
 export const QUOTA_PLAN_NOTICE = '会员套餐暂未开放';
 
+/**
+ * S46 页眉入口文案：只说明入口用途，不含任何次数数字。
+ * 额度数字改为点击后在面板里看，避免新用户首屏第一眼就是「免费额度 0/20」。
+ */
+export const QUOTA_ENTRY_LABEL = '免费额度与会员说明';
+
+/** 用尽时的入口悬浮提示：仍说明「可点击查看」，且同样不把次数数字常驻在页眉 */
+export const QUOTA_ENTRY_EXHAUSTED_HINT = '免费额度已用完，点击查看';
+
 /** 额度用尽提示：只提示、不锁功能，并给出真实的重置路径 */
 export const QUOTA_EXHAUSTED_NOTICE =
   `免费额度已用完：这里只做提示，不锁任何功能；内置规则指令（如「JOB-001 匹配评分」）照常可用。${QUOTA_LOCAL_NOTICE}。`;
