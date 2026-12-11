@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Job, ParsedJobProfile } from '@/types';
 import { fetchParsedJob } from '@/lib/api';
 import { JoinApplicationButton } from '@/features/applications/JoinApplicationButton';
@@ -42,17 +42,95 @@ export function JobDrawer({ job, onClose, onLaunchCluster }: JobDrawerProps) {
     };
   }, [job.id]);
 
+  // S32 模态抽屉焦点管理（WAI-ARIA dialog 模式）。
+  // 本 effect 只在挂载/卸载时运行一次：fetchParsedJob 的 loading/error/profile 重渲染不会重跑，
+  // 因此异步内容加载、三态切换都不会重新移动焦点（异步不抢焦）。
+  const panelRef = useRef<HTMLElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  // 挂载期 effect 依赖为空，用 ref 调用最新 onClose，避免闭包过期
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
   useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+    // 挂载瞬间背景触发按钮（「详情」/岗位标题按钮）仍是 document.activeElement，先保存为归还目标
+    const previouslyFocused =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    // 打开即聚焦关闭键，不让焦点残留在背景控件
+    closeButtonRef.current?.focus();
+
+    const panel = panelRef.current;
+    if (!panel) {
+      return () => {
+        if (previouslyFocused?.isConnected) previouslyFocused.focus();
+      };
+    }
+
+    // 收集抽屉内当前可聚焦元素：原生可聚焦标签 + 显式 tabindex；
+    // 统一过滤 disabled / aria-disabled（含 S31 截止禁用投递控件）/ hidden / 不可见元素
+    const collectFocusable = (): HTMLElement[] => {
+      const candidates = panel.querySelectorAll<HTMLElement>(
+        'a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])',
+      );
+      return Array.from(candidates).filter((element) => {
+        if (element.hasAttribute('disabled')) return false;
+        if (element.getAttribute('aria-disabled') === 'true') return false;
+        if (element.hidden) return false;
+        // display:none 等不可见元素 offsetParent 为 null（position:fixed 元素例外）
+        if (element.offsetParent === null && getComputedStyle(element).position !== 'fixed') {
+          return false;
+        }
+        return true;
+      });
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
+
+    const handlePanelKeyDown = (event: KeyboardEvent) => {
+      // 保留既有 Escape 关闭行为，并入同一键盘 effect
+      if (event.key === 'Escape') {
+        onCloseRef.current();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+
+      const focusables = collectFocusable();
+      if (focusables.length === 0) {
+        event.preventDefault();
+        return;
+      }
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      const active = document.activeElement;
+      const focusInside = active instanceof HTMLElement && panel.contains(active);
+
+      if (event.shiftKey) {
+        // 首元素 Shift+Tab 回到末元素；焦点异常越界时同样拉回末元素
+        if (!focusInside || active === first) {
+          event.preventDefault();
+          last.focus();
+        }
+      } else {
+        // 末元素 Tab 回到首元素
+        if (!focusInside || active === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
+    };
+
+    // 陷阱监听挂在抽屉容器上：焦点已在挂载时移入且被循环限定，键盘事件不会漏到背景
+    panel.addEventListener('keydown', handlePanelKeyDown);
+    return () => {
+      panel.removeEventListener('keydown', handlePanelKeyDown);
+      // 清理函数覆盖任何卸载路径（Esc / 关闭键 / backdrop 点击 / 父级卸载），统一归还原触发按钮
+      if (previouslyFocused?.isConnected) {
+        previouslyFocused.focus();
+      }
+    };
+  }, []);
 
   return (
     <div className="drawer-backdrop" onClick={onClose}>
       <aside
+        ref={panelRef}
         className="drawer-panel"
         role="dialog"
         aria-modal="true"
@@ -69,7 +147,13 @@ export function JobDrawer({ job, onClose, onLaunchCluster }: JobDrawerProps) {
               </p>
             )}
           </div>
-          <button type="button" className="drawer-close" onClick={onClose} aria-label="关闭详情">
+          <button
+            ref={closeButtonRef}
+            type="button"
+            className="drawer-close"
+            onClick={onClose}
+            aria-label="关闭详情"
+          >
             ×
           </button>
         </header>
