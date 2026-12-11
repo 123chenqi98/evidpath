@@ -1,6 +1,7 @@
-// S13 工作台首页：全站默认落地页，只读聚合 dashboard overview 与 onboarding 使命进度。
-// S26 减法重构（NowClaw 高密度模块风格）：删除长文案与独立 hero，使命进度压缩为页头右侧紧凑胶囊，
+// S13 工作台首页：全站默认落地页，只读聚合 dashboard overview；onboarding 进度仅在模型层保留，首页不再渲染。
+// S26 减法重构（NowClaw 高密度模块风格）：删除长文案与独立 hero，
 // 指标四卡上移第一屏，快速开始改单行紧凑入口条，今日待办去 footnote；模型层与取数口径零改动。
+// S35 减法：移除页头右侧「求职使命进度」胶囊及其 progressbar 读屏文案，页头只保留标题区；底层进度存储与 model 字段不动。
 // 纪律：
 // 1. 取数范式对齐 Dashboard：useState/useEffect + fetchDashboardOverview，加载/错误/空态/降级四态齐备。
 // 2. 聚合/映射/截断/兜底全部在 workbenchModel 纯函数，本组件只做取数注入与渲染，node 可测性不受影响。
@@ -46,41 +47,12 @@ export function Home({ onNavigate }: HomeProps) {
 
   return (
     <section className="workbench">
-      {/* S26 页头收紧：标题 + 一句短说明（左）；使命进度压缩为右侧紧凑胶囊，进度唯一来自 model.progress */}
+      {/* 页头只保留标题区（标题 + 一句短说明）；S35 已移除右侧使命进度胶囊与 progressbar 读屏文案，容器类保留避免布局塌陷 */}
       <div className="workbench-head workbench-overview-head">
         <div className="workbench-overview-heading">
           <h2>工作台首页</h2>
           <p>证据可溯源的求职作战总览</p>
         </div>
-        {model && (
-          <div className="workbench-overview-progress">
-            <div className="workbench-overview-progress-meta">
-              <span className="workbench-overview-progress-label">求职使命进度</span>
-              <span className="workbench-overview-progress-count">
-                {model.progress.done}/{model.progress.total}
-                {model.progress.allDone ? ' · 已全部完成' : ''}
-              </span>
-            </div>
-            <div
-              className="workbench-overview-progress-track"
-              role="progressbar"
-              aria-label="求职使命进度"
-              aria-valuenow={model.progress.done}
-              aria-valuemin={0}
-              aria-valuemax={model.progress.total}
-            >
-              <div
-                className={[
-                  'workbench-overview-progress-value',
-                  model.progress.allDone ? 'workbench-overview-progress-value-done' : '',
-                ]
-                  .join(' ')
-                  .trim()}
-                style={{ width: `${model.progressPercent}%` }}
-              />
-            </div>
-          </div>
-        )}
       </div>
 
       {loading && (
