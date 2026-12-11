@@ -31,6 +31,10 @@ import {
   createPendingMessage,
   createUserMessage,
 } from './assistantReducer';
+// S44 免费额度：只在拿到真实模型回答时计 1 次，未配置 Key 的内置规则链路不计数
+import { QUOTA_LOCAL_NOTICE, countsAgainstQuota } from '@/features/quota/quotaModel';
+import { recordQuotaUse } from '@/features/quota/quotaStore';
+import { useQuotaSnapshot } from '@/features/quota/useQuota';
 
 interface AssistantPanelProps {
   open: boolean;
@@ -334,6 +338,8 @@ export function AssistantPanel({ open, onClose, onNavigate, onFirstSend }: Assis
   const messagesRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const modelReady = isModelConfigured(modelSettings);
+  // S44 免费额度：只读本机计数，额度用尽仅提示、不阻断任何既有指令
+  const quota = useQuotaSnapshot();
 
   function nextId(): string {
     idRef.current += 1;
@@ -373,6 +379,10 @@ export function AssistantPanel({ open, onClose, onNavigate, onFirstSend }: Assis
 
     try {
       const resolution = await resolveUserMessage(text, { modelSettings });
+      // S44：只有真正拿到模型回答才计 1 次；规则卡片、未配置 Key、失败重试均不计数
+      if (countsAgainstQuota(resolution.kind)) {
+        recordQuotaUse();
+      }
       const message =
         resolution.kind === 'answer'
           ? createAnswerMessage(resolution.answer, resolution.meta, nextId(), Date.now())
@@ -446,6 +456,19 @@ export function AssistantPanel({ open, onClose, onNavigate, onFirstSend }: Assis
             </button>
           </div>
         </header>
+
+        {/* S44 免费额度：用尽只在 AI 入口提示，不锁功能、不改既有链路 */}
+        {quota.exhausted && (
+          <div className="assistant-quota-banner" role="status">
+            <span className="assistant-quota-banner-title">
+              免费额度已用完（{quota.usageText}）
+            </span>
+            <span className="assistant-quota-banner-text">
+              这里只做提示，不影响任何功能：不填 Key 的内置规则指令照常可用，已配置的模型问答也不会被拦。
+              {QUOTA_LOCAL_NOTICE}，也可在「我的数据」清除本机数据后归零。
+            </span>
+          </div>
+        )}
 
         {settingsOpen && (
           <ModelSettingsForm
