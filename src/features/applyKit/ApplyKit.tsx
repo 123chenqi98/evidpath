@@ -97,10 +97,11 @@ export function ApplyKit() {
     }
   }
 
-  function feedbackText(key: string): string {
+  // S37：反馈文案携带字段名，aria-live 槽位播报时可分清具体字段（槽位固定宽度，视觉几何不变）
+  function feedbackText(key: string, label: string): string {
     const kind = feedback[key];
-    if (kind === 'success') return '已复制';
-    if (kind === 'error') return '复制失败，请手动选择文本';
+    if (kind === 'success') return `已复制${label}`;
+    if (kind === 'error') return `${label}复制失败，请手动选择`;
     return '';
   }
 
@@ -195,7 +196,7 @@ export function ApplyKit() {
           </p>
           <div className="apply-kit-copy-head-row">
             <span className={feedbackClassName('full')} aria-live="polite">
-              {feedbackText('full')}
+              {feedbackText('full', '全部档案')}
             </span>
             <button
               type="button"
@@ -244,11 +245,13 @@ export function ApplyKit() {
                 </div>
                 <div className="apply-kit-field-actions">
                   <span className={feedbackClassName(field.key)} aria-live="polite">
-                    {feedbackText(field.key)}
+                    {feedbackText(field.key, field.label)}
                   </span>
                   <button
                     type="button"
                     className="resume-upload-btn"
+                    // S37：视觉文字仍为「复制」，aria-label 补全字段名，读屏单独浏览按钮可区分字段且盒尺寸不变
+                    aria-label={`复制${field.label}`}
                     disabled={field.value === ''}
                     // 同上：鼠标点击不抢焦点、不引发滚动位移，键盘 Tab 焦点不受影响
                     onMouseDown={(event) => event.preventDefault()}
