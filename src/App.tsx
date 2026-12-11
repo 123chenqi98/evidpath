@@ -110,7 +110,7 @@ function App() {
             <div className="app-content-inner">
               {guestMode && (
                 <div className="guest-banner" role="status">
-                  <span>演示数据均为虚构，当前为游客体验</span>
+                  <span>当前为游客体验：演示候选人李明、演示档案与投递记录均为虚构示例；外部校招岗位及官方投递入口为真实信息</span>
                   <button
                     type="button"
                     className="guest-banner-close"
@@ -177,7 +177,7 @@ function App() {
         </div>
       </main>
 
-      <footer className="app-footer">本产品演示数据均为虚构</footer>
+      <footer className="app-footer">本产品演示候选人、演示档案与投递记录均为虚构示例；外部校招岗位与企业官方投递入口为真实信息</footer>
 
       {/* S11 循岗助手：fixed 浮层不占文档流，六个视图下均可开合，跳转经 handleAssistantNavigate 透传 */}
       <AssistantFab

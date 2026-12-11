@@ -83,7 +83,7 @@ export function JobPool({ onGuestEnter, onLaunchCluster }: JobPoolProps) {
       <div className="guest-entry-bar">
         <div className="guest-entry-copy">
           <strong>游客模式 · 一键体验虚构候选人李明</strong>
-          <span>自动准备虚构演示投递数据，并引导至投递看板；全站数据均为虚构</span>
+          <span>自动准备虚构演示投递数据并引导至投递看板；演示候选人、演示档案与投递记录均为虚构示例，外部校招岗位及官方投递入口为真实信息</span>
         </div>
         <button type="button" className="guest-entry-btn" onClick={onGuestEnter}>
           游客模式 · 一键体验
