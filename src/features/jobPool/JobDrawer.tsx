@@ -17,6 +17,8 @@ export function JobDrawer({ job, onClose, onLaunchCluster }: JobDrawerProps) {
   const [profile, setProfile] = useState<ParsedJobProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // S33：解析失败后的「重新解析」只靠本地 tick 重跑同一个 fetchParsedJob 流程，不新增接口、不引依赖
+  const [reloadTick, setReloadTick] = useState(0);
   const isRemote = job.origin?.kind === 'remote';
   // S31：截止三态复用纯函数（默认当前时钟）；unknown（含「招满即止」/缺省）不臆断、不拦截
   const deadlineStatus = resolveDeadlineStatus(job.origin?.deadline);
@@ -40,7 +42,11 @@ export function JobDrawer({ job, onClose, onLaunchCluster }: JobDrawerProps) {
     return () => {
       cancelled = true;
     };
-  }, [job.id]);
+    // reloadTick 仅服务 S33 重试：自增即按同一 job.id 重走完整解析流程（重置三态后再次 fetchParsedJob）
+  }, [job.id, reloadTick]);
+
+  // S33：重试只重新触发解析，不改变远程岗零本地引擎的隔离；重试按钮无 autoFocus，不抢占 S32 焦点管理
+  const handleRetry = () => setReloadTick((tick) => tick + 1);
 
   // S32 模态抽屉焦点管理（WAI-ARIA dialog 模式）。
   // 本 effect 只在挂载/卸载时运行一次：fetchParsedJob 的 loading/error/profile 重渲染不会重跑，
@@ -161,74 +167,96 @@ export function JobDrawer({ job, onClose, onLaunchCluster }: JobDrawerProps) {
         <div className="drawer-body">
           {loading && <div className="drawer-status">正在用本地规则解析 JD 原文…</div>}
           {error && (
-            <div className="drawer-status drawer-status-error" role="alert">
-              {error}
-            </div>
+            <>
+              <div className="drawer-status drawer-status-error" role="alert">
+                {error}
+              </div>
+              {/* S33：远程岗解析失败时提供重试，复用全站既有错误重试按钮范式；种子岗错误态保持原样、最小改动 */}
+              {isRemote && (
+                <button
+                  type="button"
+                  className="cluster-btn cluster-btn-secondary dashboard-retry-btn"
+                  onClick={handleRetry}
+                >
+                  重新解析
+                </button>
+              )}
+            </>
+          )}
+
+          {/* S33 远程岗官方投递区：数据只来自岗位快照 job.origin，与 JD 解析三态解耦——
+              loading/error/profile 任一状态下都保留投递入口与公告链接；截止门禁仍完全遵循 S31 三态 */}
+          {isRemote && (
+            <section className="drawer-section remote-apply-box">
+              <h3>真实外链投递 · 不进本地状态机</h3>
+              {isDeadlineClosed ? (
+                <>
+                  {/* S31：明确已截止不引导投递——复用既有禁用按钮视觉与 aria-disabled，无 href 不可跳转 */}
+                  <a
+                    className="remote-apply-btn remote-apply-btn-disabled"
+                    role="link"
+                    aria-disabled="true"
+                  >
+                    去官方入口投递
+                  </a>
+                  <p className="remote-apply-note">
+                    该岗位网申已截止，投递入口已关闭、不再引导投递；请查看公告原文了解后续安排。
+                  </p>
+                </>
+              ) : job.origin?.applyUrl ? (
+                <a
+                  className="remote-apply-btn"
+                  href={job.origin.applyUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  去官方入口投递
+                </a>
+              ) : (
+                <>
+                  <a
+                    className="remote-apply-btn remote-apply-btn-disabled"
+                    role="link"
+                    aria-disabled="true"
+                  >
+                    去官方入口投递
+                  </a>
+                  <p className="remote-apply-note">
+                    该岗位暂未提供官方投递链接，请以公告原文入口为准。
+                  </p>
+                </>
+              )}
+              <div className="remote-apply-meta">
+                {job.origin?.deadline && (
+                  <span className="remote-apply-deadline">
+                    投递截止：{job.origin.deadline}
+                  </span>
+                )}
+                {job.origin?.announcementUrl && (
+                  <a
+                    className="remote-apply-link"
+                    href={job.origin.announcementUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    查看公告原文
+                  </a>
+                )}
+              </div>
+            </section>
+          )}
+
+          {/* S33：JD 原文是岗位数据自带字段（job.jdRawText），本不依赖解析结果；
+              远程岗在 loading/error/profile 任一状态都可回看原文，避免解析失败丢失信息 */}
+          {isRemote && (
+            <section className="drawer-section">
+              <h3>JD 原文</h3>
+              <p className="jd-raw-text">{job.jdRawText}</p>
+            </section>
           )}
 
           {profile && (
             <>
-              {/* S16 远程岗模式：真实外链投递承接，不走本地投递状态机与评分/决策引擎 */}
-              {isRemote && (
-                <section className="drawer-section remote-apply-box">
-                  <h3>真实外链投递 · 不进本地状态机</h3>
-                  {isDeadlineClosed ? (
-                    <>
-                      {/* S31：明确已截止不引导投递——复用既有禁用按钮视觉与 aria-disabled，无 href 不可跳转 */}
-                      <a
-                        className="remote-apply-btn remote-apply-btn-disabled"
-                        role="link"
-                        aria-disabled="true"
-                      >
-                        去官方入口投递
-                      </a>
-                      <p className="remote-apply-note">
-                        该岗位网申已截止，投递入口已关闭、不再引导投递；请查看公告原文了解后续安排。
-                      </p>
-                    </>
-                  ) : job.origin?.applyUrl ? (
-                    <a
-                      className="remote-apply-btn"
-                      href={job.origin.applyUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      去官方入口投递
-                    </a>
-                  ) : (
-                    <>
-                      <a
-                        className="remote-apply-btn remote-apply-btn-disabled"
-                        role="link"
-                        aria-disabled="true"
-                      >
-                        去官方入口投递
-                      </a>
-                      <p className="remote-apply-note">
-                        该岗位暂未提供官方投递链接，请以公告原文入口为准。
-                      </p>
-                    </>
-                  )}
-                  <div className="remote-apply-meta">
-                    {job.origin?.deadline && (
-                      <span className="remote-apply-deadline">
-                        投递截止：{job.origin.deadline}
-                      </span>
-                    )}
-                    {job.origin?.announcementUrl && (
-                      <a
-                        className="remote-apply-link"
-                        href={job.origin.announcementUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        查看公告原文
-                      </a>
-                    )}
-                  </div>
-                </section>
-              )}
-
               {!isRemote && (
                 <section className="drawer-section">
                   <h3>投递看板 · 本地状态机跟踪</h3>
@@ -323,10 +351,13 @@ export function JobDrawer({ job, onClose, onLaunchCluster }: JobDrawerProps) {
                 </section>
               )}
 
-              <section className="drawer-section">
-                <h3>JD 原文</h3>
-                <p className="jd-raw-text">{job.jdRawText}</p>
-              </section>
+              {/* 种子岗 JD 原文维持既有 profile 门禁与结构不变；远程岗原文已在上方解耦展示，此处不再重复渲染 */}
+              {!isRemote && (
+                <section className="drawer-section">
+                  <h3>JD 原文</h3>
+                  <p className="jd-raw-text">{job.jdRawText}</p>
+                </section>
+              )}
 
               <section className="drawer-section">
                 <h3>结构化解析 · {profile.parserVersion}</h3>
