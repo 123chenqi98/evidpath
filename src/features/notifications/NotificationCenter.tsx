@@ -31,6 +31,8 @@ import {
 
 interface NotificationCenterProps {
   onNavigate: (tab: TabKey) => void;
+  /** S45：当前模块。模块切换（侧栏 / 深链 / 前进后退）时面板必须自动收起，避免浮层遮挡新页面 */
+  activeTab: TabKey;
 }
 
 interface NotificationData {
@@ -47,7 +49,7 @@ function jumpLabel(tab: TabKey): string {
   return item ? item.label : '查看';
 }
 
-export function NotificationCenter({ onNavigate }: NotificationCenterProps) {
+export function NotificationCenter({ onNavigate, activeTab }: NotificationCenterProps) {
   const snapshot = useNotificationsSnapshot();
   const [open, setOpen] = useState(false);
   const [data, setData] = useState<NotificationData | null>(null);
@@ -101,6 +103,13 @@ export function NotificationCenter({ onNavigate }: NotificationCenterProps) {
     refreshedSinceOpen.current = true;
     void load();
   }, [open, load]);
+
+  // S45：模块 tab 一变就收起面板（侧栏跳转 / 深链 / 浏览器前进后退都会改 tab）。
+  // 面板与遮罩都是 position: fixed 的 display 切换浮层，收起不占用文档流、
+  // 也不触发过渡动画，因此既不会遮挡新页面，也不会造成布局跳动。
+  useEffect(() => {
+    setOpen(false);
+  }, [activeTab]);
 
   useEffect(() => {
     if (!open) return;

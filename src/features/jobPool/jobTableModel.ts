@@ -363,10 +363,13 @@ export function buildCompareMatrix(rows: JobTableRow[]): CompareField[] {
 /** 抽屉内可跳转的分区键：与 JobDrawer 实际渲染的分区一一对应 */
 export type DrawerSectionKey = 'apply' | 'risk' | 'match' | 'plan' | 'interview' | 'jd' | 'parsed';
 
-export interface DrawerAnchor {
+export interface DrawerSection {
   key: DrawerSectionKey;
   label: string;
 }
+
+/** 锚点就是区块：同一份定义，不允许另写一套顺序（S45 修 P3 的根因） */
+export type DrawerAnchor = DrawerSection;
 
 export interface DrawerAnchorInput {
   /** 远程岗：有官方投递区与解耦的 JD 原文 */
@@ -378,27 +381,72 @@ export interface DrawerAnchorInput {
 }
 
 /**
- * 抽屉分区锚点：只输出当前真实存在的分区，绝不生成点了会落空的死锚点。
- * 顺序与抽屉正文渲染顺序一致，便于用户建立稳定心智。
+ * 远程岗正文渲染顺序的唯一权威定义：官方投递 → JD 原文 → 风险线索 → 结构化解析。
+ * 远程岗的 JD 原文与解析三态解耦、紧跟投递区渲染，因此排在风险线索之前。
+ */
+const REMOTE_SECTION_LAYOUT: readonly DrawerSection[] = [
+  { key: 'apply', label: '官方投递' },
+  { key: 'jd', label: 'JD 原文' },
+  { key: 'risk', label: '风险线索' },
+  { key: 'parsed', label: '结构化解析' },
+];
+
+/**
+ * 种子岗正文渲染顺序的唯一权威定义：风险线索 → 匹配分析 → 简历方案 → 面试题单 → JD 原文 → 结构化解析。
+ * 投递看板与决策集群入口无锚点，由 JobDrawer 固定渲染在首个锚点区块之前。
+ */
+const SEED_SECTION_LAYOUT: readonly DrawerSection[] = [
+  { key: 'risk', label: '风险线索' },
+  { key: 'match', label: '匹配分析' },
+  { key: 'plan', label: '简历方案' },
+  { key: 'interview', label: '面试题单' },
+  { key: 'jd', label: 'JD 原文' },
+  { key: 'parsed', label: '结构化解析' },
+];
+
+/** 单键可见性：与 JobDrawer 各分区的条件渲染一一对应，不可见的分区绝不产出锚点 */
+function isDrawerSectionRendered(key: DrawerSectionKey, input: DrawerAnchorInput): boolean {
+  switch (key) {
+    case 'apply':
+      return input.isRemote;
+    // 远程岗在 profile 就绪后恒渲染风险区块（无线索时如实提示），种子岗仅在有线索时渲染
+    case 'risk':
+      return input.hasProfile && (input.isRemote || input.hasRiskClues);
+    // 匹配分析 / 简历方案 / 面试题单是种子岗专属分区
+    case 'match':
+    case 'plan':
+    case 'interview':
+      return input.hasProfile && !input.isRemote;
+    case 'jd':
+      return input.isRemote || input.hasProfile;
+    case 'parsed':
+      return input.hasProfile;
+    default:
+      return false;
+  }
+}
+
+/**
+ * 抽屉正文区块（锚点条同源）：按真实渲染顺序输出当前存在的区块，
+ * JobDrawer 直接遍历本函数结果渲染正文，锚点条与正文不可能再各写一套顺序。
+ */
+export function resolveDrawerSections(input: DrawerAnchorInput): DrawerSection[] {
+  const normalized: DrawerAnchorInput = {
+    isRemote: input?.isRemote === true,
+    hasProfile: input?.hasProfile === true,
+    hasRiskClues: input?.hasRiskClues === true,
+  };
+  const layout = normalized.isRemote ? REMOTE_SECTION_LAYOUT : SEED_SECTION_LAYOUT;
+  return layout.filter((section) => isDrawerSectionRendered(section.key, normalized));
+}
+
+/**
+ * 抽屉分区锚点：由 resolveDrawerSections 逐项派生（不另写顺序），
+ * 因此「锚点顺序 === 区块顺序」由构造保证，且只输出真实存在的分区，绝不生成点了会落空的死锚点。
  */
 export function buildDrawerAnchors(input: DrawerAnchorInput): DrawerAnchor[] {
-  const isRemote = input?.isRemote === true;
-  const hasProfile = input?.hasProfile === true;
-  const hasRiskClues = input?.hasRiskClues === true;
-  const anchors: DrawerAnchor[] = [];
-
-  if (isRemote) anchors.push({ key: 'apply', label: '官方投递' });
-  // 远程岗在 profile 就绪后恒渲染风险区块（无线索时如实提示），种子岗仅在有线索时渲染
-  if (hasProfile && (isRemote || hasRiskClues)) {
-    anchors.push({ key: 'risk', label: '风险线索' });
-  }
-  if (hasProfile && !isRemote) {
-    anchors.push({ key: 'match', label: '匹配分析' });
-    anchors.push({ key: 'plan', label: '简历方案' });
-    anchors.push({ key: 'interview', label: '面试题单' });
-  }
-  if (isRemote || hasProfile) anchors.push({ key: 'jd', label: 'JD 原文' });
-  if (hasProfile) anchors.push({ key: 'parsed', label: '结构化解析' });
-
-  return anchors;
+  return resolveDrawerSections(input).map((section) => ({
+    key: section.key,
+    label: section.label,
+  }));
 }

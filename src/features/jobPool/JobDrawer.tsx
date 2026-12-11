@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import type { Job, ParsedJobProfile } from '@/types';
 import { fetchParsedJob } from '@/lib/api';
 import { JoinApplicationButton } from '@/features/applications/JoinApplicationButton';
-import { buildDrawerAnchors, resolveDeadlineStatus } from './jobTableModel';
+import { resolveDeadlineStatus, resolveDrawerSections } from './jobTableModel';
 import type { DrawerSectionKey } from './jobTableModel';
 import { MatchAnalysis } from './MatchAnalysis';
 import { TargetedPlan } from './TargetedPlan';
@@ -57,8 +57,10 @@ export function JobDrawer({ job, onClose, onLaunchCluster }: JobDrawerProps) {
   const registerSection = (key: DrawerSectionKey) => (node: HTMLElement | null) => {
     sectionRefs.current[key] = node;
   };
-  // 只输出当前真实存在的分区，绝不生成点了会落空的死锚点
-  const anchors = buildDrawerAnchors({
+  // S45：锚点条与正文区块共用同一份区块定义（resolveDrawerSections），
+  // 区块顺序即锚点顺序，不可能再出现「锚点顺序 ≠ 正文 h3 顺序」；
+  // 且只输出当前真实存在的分区，绝不生成点了会落空的死锚点
+  const sections = resolveDrawerSections({
     isRemote,
     hasProfile: profile !== null,
     hasRiskClues: (profile?.riskClues.length ?? 0) > 0,
@@ -157,6 +159,232 @@ export function JobDrawer({ job, onClose, onLaunchCluster }: JobDrawerProps) {
     };
   }, []);
 
+  /**
+   * 区块渲染表：key 与 jobTableModel 的区块布局一一对应，
+   * 正文由 sections 顺序驱动，锚点条读同一份 sections，两者不会分叉。
+   */
+  function renderSection(key: DrawerSectionKey) {
+    switch (key) {
+      // S33 远程岗官方投递区：数据只来自岗位快照 job.origin，与 JD 解析三态解耦——
+      // loading/error/profile 任一状态下都保留投递入口与公告链接；截止门禁仍完全遵循 S31 三态
+      case 'apply':
+        return (
+          <section
+            className="drawer-section remote-apply-box"
+            ref={registerSection('apply')}
+            tabIndex={-1}
+          >
+            <h3>真实外链投递 · 不进本地状态机</h3>
+            {isDeadlineClosed ? (
+              <>
+                {/* S31：明确已截止不引导投递——复用既有禁用按钮视觉与 aria-disabled，无 href 不可跳转 */}
+                <a
+                  className="remote-apply-btn remote-apply-btn-disabled"
+                  role="link"
+                  aria-disabled="true"
+                >
+                  去官方入口投递
+                </a>
+                <p className="remote-apply-note">
+                  该岗位网申已截止，投递入口已关闭、不再引导投递；请查看公告原文了解后续安排。
+                </p>
+              </>
+            ) : job.origin?.applyUrl ? (
+              <a
+                className="remote-apply-btn"
+                href={job.origin.applyUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                去官方入口投递
+              </a>
+            ) : (
+              <>
+                <a
+                  className="remote-apply-btn remote-apply-btn-disabled"
+                  role="link"
+                  aria-disabled="true"
+                >
+                  去官方入口投递
+                </a>
+                <p className="remote-apply-note">
+                  该岗位暂未提供官方投递链接，请以公告原文入口为准。
+                </p>
+              </>
+            )}
+            <div className="remote-apply-meta">
+              {job.origin?.deadline && (
+                <span className="remote-apply-deadline">投递截止：{job.origin.deadline}</span>
+              )}
+              {job.origin?.announcementUrl && (
+                <a
+                  className="remote-apply-link"
+                  href={job.origin.announcementUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  查看公告原文
+                </a>
+              )}
+            </div>
+          </section>
+        );
+
+      // S33：JD 原文是岗位数据自带字段（job.jdRawText），本不依赖解析结果；
+      // 远程岗在 loading/error/profile 任一状态都可回看原文，避免解析失败丢失信息
+      case 'jd':
+        return (
+          <section className="drawer-section" ref={registerSection('jd')} tabIndex={-1}>
+            <h3>JD 原文</h3>
+            <p className="jd-raw-text">{job.jdRawText}</p>
+          </section>
+        );
+
+      case 'risk': {
+        if (!profile) return null;
+        // 种子岗风险区块：保持既有条件渲染与证据结构原样
+        if (!isRemote) {
+          return (
+            <section className="drawer-section drawer-risk" ref={registerSection('risk')} tabIndex={-1}>
+              <h3>风险线索 · 置顶核验</h3>
+              <div className="risk-tag-row">
+                {profile.riskClues.map((clue) => (
+                  <span key={clue.keyword} className="risk-tag">
+                    {clue.label}
+                  </span>
+                ))}
+              </div>
+              <ul className="risk-evidence-list">
+                {profile.riskClues.map((clue) => (
+                  <li key={clue.keyword} className="risk-evidence-item">
+                    <span className="risk-evidence-label">{clue.label}</span>
+                    <span className="risk-evidence-quote">「{clue.evidence}」</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          );
+        }
+        // 远程岗风险区块：解析为空时如实提示，不造假线索
+        return (
+          <section className="drawer-section drawer-risk" ref={registerSection('risk')} tabIndex={-1}>
+            <h3>风险线索 · 置顶核验</h3>
+            {profile.riskClues.length > 0 ? (
+              <>
+                <div className="risk-tag-row">
+                  {profile.riskClues.map((clue) => (
+                    <span key={clue.keyword} className="risk-tag">
+                      {clue.label}
+                    </span>
+                  ))}
+                </div>
+                <ul className="risk-evidence-list">
+                  {profile.riskClues.map((clue) => (
+                    <li key={clue.keyword} className="risk-evidence-item">
+                      <span className="risk-evidence-label">{clue.label}</span>
+                      <span className="risk-evidence-quote">「{clue.evidence}」</span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : (
+              <p className="remote-apply-note">暂未识别到风险线索，请结合公告原文自行核验。</p>
+            )}
+          </section>
+        );
+      }
+
+      case 'match':
+        return (
+          <section className="drawer-section" ref={registerSection('match')} tabIndex={-1}>
+            <h3>匹配分析 · 混合评分引擎</h3>
+            <MatchAnalysis jobId={job.id} />
+          </section>
+        );
+
+      case 'plan':
+        return (
+          <section className="drawer-section" ref={registerSection('plan')} tabIndex={-1}>
+            <h3>定向简历方案 · 四步证据链驱动</h3>
+            <TargetedPlan jobId={job.id} />
+          </section>
+        );
+
+      case 'interview':
+        return (
+          <section className="drawer-section" ref={registerSection('interview')} tabIndex={-1}>
+            <h3>文字版面试题单 · 仅文字题与应答要点</h3>
+            <InterviewPrepPanel jobId={job.id} />
+          </section>
+        );
+
+      case 'parsed': {
+        if (!profile) return null;
+        return (
+          <section className="drawer-section" ref={registerSection('parsed')} tabIndex={-1}>
+            <h3>结构化解析 · {profile.parserVersion}</h3>
+
+            <div className="gate-row">
+              <span className="gate-chip">
+                学历门槛<b>{profile.hardGates.education ?? '未提及'}</b>
+              </span>
+              <span className="gate-chip">
+                毕业届别<b>{profile.hardGates.cohort ?? '未提及'}</b>
+              </span>
+              <span className="gate-chip">
+                工作城市<b>{profile.hardGates.city ?? '未提及'}</b>
+              </span>
+            </div>
+
+            <div className="parsed-grid">
+              <div>
+                <h4 className="parsed-subhead">职责要点</h4>
+                <ul className="parsed-list">
+                  {profile.responsibilityPoints.map((point) => (
+                    <li key={point}>{point}</li>
+                  ))}
+                </ul>
+              </div>
+              <div>
+                <h4 className="parsed-subhead">要求要点</h4>
+                <ul className="parsed-list">
+                  {profile.requirementPoints.map((point) => (
+                    <li key={point}>{point}</li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+
+            <h4 className="parsed-subhead">必备技能词集</h4>
+            <div className="job-skill-row">
+              {profile.requiredSkills.map((skill) => (
+                <span key={skill} className="skill-tag">
+                  {skill}
+                </span>
+              ))}
+            </div>
+
+            {profile.preferredSkills.length > 0 && (
+              <>
+                <h4 className="parsed-subhead">加分技能词集</h4>
+                <div className="job-skill-row">
+                  {profile.preferredSkills.map((skill) => (
+                    <span key={skill} className="skill-tag skill-tag-preferred">
+                      {skill}
+                    </span>
+                  ))}
+                </div>
+              </>
+            )}
+          </section>
+        );
+      }
+
+      default:
+        return null;
+    }
+  }
+
   return (
     <div className="drawer-backdrop" onClick={onClose}>
       <aside
@@ -188,17 +416,18 @@ export function JobDrawer({ job, onClose, onLaunchCluster }: JobDrawerProps) {
           </button>
         </header>
 
-        {/* S40 分区锚点：抽屉很长时一键跳到风险线索 / 匹配分析 / 面试题单等分区，不用长滚 */}
-        {anchors.length > 0 && (
+        {/* S40 分区锚点：抽屉很长时一键跳到风险线索 / 匹配分析 / 面试题单等分区，不用长滚；
+            S45 起锚点直接由区块定义派生，顺序与正文 h3 顺序逐项一致 */}
+        {sections.length > 0 && (
           <nav className="drawer-anchor-bar" aria-label="详情分区跳转">
-            {anchors.map((anchor) => (
+            {sections.map((section) => (
               <button
-                key={anchor.key}
+                key={section.key}
                 type="button"
                 className="drawer-anchor-btn"
-                onClick={() => handleAnchorJump(anchor.key)}
+                onClick={() => handleAnchorJump(section.key)}
               >
-                {anchor.label}
+                {section.label}
               </button>
             ))}
           </nav>
@@ -224,243 +453,35 @@ export function JobDrawer({ job, onClose, onLaunchCluster }: JobDrawerProps) {
             </>
           )}
 
-          {/* S33 远程岗官方投递区：数据只来自岗位快照 job.origin，与 JD 解析三态解耦——
-              loading/error/profile 任一状态下都保留投递入口与公告链接；截止门禁仍完全遵循 S31 三态 */}
-          {isRemote && (
-            <section
-              className="drawer-section remote-apply-box"
-              ref={registerSection('apply')}
-              tabIndex={-1}
-            >
-              <h3>真实外链投递 · 不进本地状态机</h3>
-              {isDeadlineClosed ? (
-                <>
-                  {/* S31：明确已截止不引导投递——复用既有禁用按钮视觉与 aria-disabled，无 href 不可跳转 */}
-                  <a
-                    className="remote-apply-btn remote-apply-btn-disabled"
-                    role="link"
-                    aria-disabled="true"
-                  >
-                    去官方入口投递
-                  </a>
-                  <p className="remote-apply-note">
-                    该岗位网申已截止，投递入口已关闭、不再引导投递；请查看公告原文了解后续安排。
-                  </p>
-                </>
-              ) : job.origin?.applyUrl ? (
-                <a
-                  className="remote-apply-btn"
-                  href={job.origin.applyUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  去官方入口投递
-                </a>
-              ) : (
-                <>
-                  <a
-                    className="remote-apply-btn remote-apply-btn-disabled"
-                    role="link"
-                    aria-disabled="true"
-                  >
-                    去官方入口投递
-                  </a>
-                  <p className="remote-apply-note">
-                    该岗位暂未提供官方投递链接，请以公告原文入口为准。
-                  </p>
-                </>
-              )}
-              <div className="remote-apply-meta">
-                {job.origin?.deadline && (
-                  <span className="remote-apply-deadline">
-                    投递截止：{job.origin.deadline}
-                  </span>
-                )}
-                {job.origin?.announcementUrl && (
-                  <a
-                    className="remote-apply-link"
-                    href={job.origin.announcementUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    查看公告原文
-                  </a>
-                )}
-              </div>
-            </section>
-          )}
-
-          {/* S33：JD 原文是岗位数据自带字段（job.jdRawText），本不依赖解析结果；
-              远程岗在 loading/error/profile 任一状态都可回看原文，避免解析失败丢失信息 */}
-          {isRemote && (
-            <section className="drawer-section" ref={registerSection('jd')} tabIndex={-1}>
-              <h3>JD 原文</h3>
-              <p className="jd-raw-text">{job.jdRawText}</p>
-            </section>
-          )}
-
-          {profile && (
+          {/* 无锚点的固定前导区块（种子岗专属）：投递看板与决策集群入口，
+              固定渲染在首个锚点区块之前，不参与锚点排序 */}
+          {!isRemote && profile && (
             <>
-              {!isRemote && (
-                <section className="drawer-section">
-                  <h3>投递看板 · 本地状态机跟踪</h3>
-                  <JoinApplicationButton jobId={job.id} />
-                </section>
-              )}
+              <section className="drawer-section">
+                <h3>投递看板 · 本地状态机跟踪</h3>
+                <JoinApplicationButton jobId={job.id} />
+              </section>
 
-              {!isRemote && (
-                <section className="drawer-section">
-                  <h3>求职决策 Agent 集群 · 五角色门禁编排</h3>
-                  <div className="join-app-box">
-                    <button
-                      type="button"
-                      className="cluster-launch-btn"
-                      onClick={() => onLaunchCluster(job.id)}
-                    >
-                      启动决策集群
-                    </button>
-                    <p className="join-app-hint">带当前岗位进入「决策集群」Tab，逐阶段人工签批后产出岗位备战包。</p>
-                  </div>
-                </section>
-              )}
-
-              {/* 种子岗风险区块：保持既有条件渲染与证据结构原样 */}
-              {!isRemote && profile.riskClues.length > 0 && (
-                <section className="drawer-section drawer-risk" ref={registerSection('risk')} tabIndex={-1}>
-                  <h3>风险线索 · 置顶核验</h3>
-                  <div className="risk-tag-row">
-                    {profile.riskClues.map((clue) => (
-                      <span key={clue.keyword} className="risk-tag">
-                        {clue.label}
-                      </span>
-                    ))}
-                  </div>
-                  <ul className="risk-evidence-list">
-                    {profile.riskClues.map((clue) => (
-                      <li key={clue.keyword} className="risk-evidence-item">
-                        <span className="risk-evidence-label">{clue.label}</span>
-                        <span className="risk-evidence-quote">「{clue.evidence}」</span>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              )}
-
-              {/* 远程岗风险区块：解析为空时如实提示，不造假线索 */}
-              {isRemote && (
-                <section className="drawer-section drawer-risk" ref={registerSection('risk')} tabIndex={-1}>
-                  <h3>风险线索 · 置顶核验</h3>
-                  {profile.riskClues.length > 0 ? (
-                    <>
-                      <div className="risk-tag-row">
-                        {profile.riskClues.map((clue) => (
-                          <span key={clue.keyword} className="risk-tag">
-                            {clue.label}
-                          </span>
-                        ))}
-                      </div>
-                      <ul className="risk-evidence-list">
-                        {profile.riskClues.map((clue) => (
-                          <li key={clue.keyword} className="risk-evidence-item">
-                            <span className="risk-evidence-label">{clue.label}</span>
-                            <span className="risk-evidence-quote">「{clue.evidence}」</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </>
-                  ) : (
-                    <p className="remote-apply-note">暂未识别到风险线索，请结合公告原文自行核验。</p>
-                  )}
-                </section>
-              )}
-
-              {!isRemote && (
-                <section className="drawer-section" ref={registerSection('match')} tabIndex={-1}>
-                  <h3>匹配分析 · 混合评分引擎</h3>
-                  <MatchAnalysis jobId={job.id} />
-                </section>
-              )}
-
-              {!isRemote && (
-                <section className="drawer-section" ref={registerSection('plan')} tabIndex={-1}>
-                  <h3>定向简历方案 · 四步证据链驱动</h3>
-                  <TargetedPlan jobId={job.id} />
-                </section>
-              )}
-
-              {!isRemote && (
-                <section className="drawer-section" ref={registerSection('interview')} tabIndex={-1}>
-                  <h3>文字版面试题单 · 仅文字题与应答要点</h3>
-                  <InterviewPrepPanel jobId={job.id} />
-                </section>
-              )}
-
-              {/* 种子岗 JD 原文维持既有 profile 门禁与结构不变；远程岗原文已在上方解耦展示，此处不再重复渲染 */}
-              {!isRemote && (
-                <section className="drawer-section" ref={registerSection('jd')} tabIndex={-1}>
-                  <h3>JD 原文</h3>
-                  <p className="jd-raw-text">{job.jdRawText}</p>
-                </section>
-              )}
-
-              <section className="drawer-section" ref={registerSection('parsed')} tabIndex={-1}>
-                <h3>结构化解析 · {profile.parserVersion}</h3>
-
-                <div className="gate-row">
-                  <span className="gate-chip">
-                    学历门槛<b>{profile.hardGates.education ?? '未提及'}</b>
-                  </span>
-                  <span className="gate-chip">
-                    毕业届别<b>{profile.hardGates.cohort ?? '未提及'}</b>
-                  </span>
-                  <span className="gate-chip">
-                    工作城市<b>{profile.hardGates.city ?? '未提及'}</b>
-                  </span>
+              <section className="drawer-section">
+                <h3>求职决策 Agent 集群 · 五角色门禁编排</h3>
+                <div className="join-app-box">
+                  <button
+                    type="button"
+                    className="cluster-launch-btn"
+                    onClick={() => onLaunchCluster(job.id)}
+                  >
+                    启动决策集群
+                  </button>
+                  <p className="join-app-hint">带当前岗位进入「决策集群」Tab，逐阶段人工签批后产出岗位备战包。</p>
                 </div>
-
-                <div className="parsed-grid">
-                  <div>
-                    <h4 className="parsed-subhead">职责要点</h4>
-                    <ul className="parsed-list">
-                      {profile.responsibilityPoints.map((point) => (
-                        <li key={point}>{point}</li>
-                      ))}
-                    </ul>
-                  </div>
-                  <div>
-                    <h4 className="parsed-subhead">要求要点</h4>
-                    <ul className="parsed-list">
-                      {profile.requirementPoints.map((point) => (
-                        <li key={point}>{point}</li>
-                      ))}
-                    </ul>
-                  </div>
-                </div>
-
-                <h4 className="parsed-subhead">必备技能词集</h4>
-                <div className="job-skill-row">
-                  {profile.requiredSkills.map((skill) => (
-                    <span key={skill} className="skill-tag">
-                      {skill}
-                    </span>
-                  ))}
-                </div>
-
-                {profile.preferredSkills.length > 0 && (
-                  <>
-                    <h4 className="parsed-subhead">加分技能词集</h4>
-                    <div className="job-skill-row">
-                      {profile.preferredSkills.map((skill) => (
-                        <span key={skill} className="skill-tag skill-tag-preferred">
-                          {skill}
-                        </span>
-                      ))}
-                    </div>
-                  </>
-                )}
               </section>
             </>
           )}
+
+          {/* 正文区块严格按 sections 顺序渲染：锚点条读的是同一份列表，顺序不可能错位 */}
+          {sections.map((section) => (
+            <Fragment key={section.key}>{renderSection(section.key)}</Fragment>
+          ))}
         </div>
       </aside>
     </div>

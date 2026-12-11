@@ -186,9 +186,10 @@ function App() {
           {/* S44 免费额度：已用/剩余次数与口径说明，排名最左优先露出 */}
           <div className="app-header-actions">
             <QuotaPanel />
-            {/* S43 我的数据：本机数据清单 / 导出 / 迁移码 / 清除，与消息中心同排 */}
-            <MyDataPanel />
-            <NotificationCenter onNavigate={navigate} />
+            {/* S43 我的数据：本机数据清单 / 导出 / 迁移码 / 清除，与消息中心同排；
+                S45 起按当前模块 key 重建，跨模块切换时面板自动收起，不遮挡新页面 */}
+            <MyDataPanel key={tab} />
+            <NotificationCenter onNavigate={navigate} activeTab={tab} />
           </div>
         </div>
       </header>

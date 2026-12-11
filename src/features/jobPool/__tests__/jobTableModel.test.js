@@ -15,6 +15,7 @@ import {
   paginateRows,
   removeFilterChip,
   resolveDeadlineStatus,
+  resolveDrawerSections,
   shouldShowBackToTop,
   toggleCompareSelection,
   toggleFavoriteId,
@@ -586,9 +587,80 @@ describe('S40 buildDrawerAnchors 抽屉分区锚点', () => {
     expect(anchors.map((anchor) => anchor.key)).toEqual(['apply', 'jd']);
   });
 
-  it('远程岗解析就绪：追加风险与结构化锚点，且不出现种子岗专属分区', () => {
+  it('远程岗解析就绪：锚点按正文真实顺序「官方投递 → JD 原文 → 风险线索 → 结构化解析」，且不出现种子岗专属分区', () => {
     const anchors = buildDrawerAnchors({ isRemote: true, hasProfile: true, hasRiskClues: false });
-    expect(anchors.map((anchor) => anchor.key)).toEqual(['apply', 'risk', 'jd', 'parsed']);
+    expect(anchors.map((anchor) => anchor.key)).toEqual(['apply', 'jd', 'risk', 'parsed']);
+    expect(anchors.map((anchor) => anchor.label)).toEqual([
+      '官方投递',
+      'JD 原文',
+      '风险线索',
+      '结构化解析',
+    ]);
     expect(anchors.some((anchor) => anchor.key === 'match')).toBe(false);
+  });
+});
+
+describe('S45 锚点顺序 === 区块顺序（同一份区块定义派生）', () => {
+  /** 三个布尔输入的 8 种组合：覆盖种子/远程 × 解析就绪/未就绪 × 有无风险线索 */
+  const CASES = [false, true].flatMap((isRemote) =>
+    [false, true].flatMap((hasProfile) =>
+      [false, true].map((hasRiskClues) => ({ isRemote, hasProfile, hasRiskClues })),
+    ),
+  );
+
+  it('远程岗区块顺序：官方投递 → JD 原文 → 风险线索 → 结构化解析（JD 原文紧跟投递区，先于风险线索）', () => {
+    expect(
+      resolveDrawerSections({ isRemote: true, hasProfile: true, hasRiskClues: true }).map(
+        (section) => section.key,
+      ),
+    ).toEqual(['apply', 'jd', 'risk', 'parsed']);
+    expect(
+      resolveDrawerSections({ isRemote: true, hasProfile: true, hasRiskClues: false }).map(
+        (section) => section.key,
+      ),
+    ).toEqual(['apply', 'jd', 'risk', 'parsed']);
+  });
+
+  it('种子岗区块顺序：风险线索 → 匹配分析 → 简历方案 → 面试题单 → JD 原文 → 结构化解析', () => {
+    expect(
+      resolveDrawerSections({ isRemote: false, hasProfile: true, hasRiskClues: true }).map(
+        (section) => section.key,
+      ),
+    ).toEqual(['risk', 'match', 'plan', 'interview', 'jd', 'parsed']);
+    // 无风险线索时不产出风险区块，其余顺序保持不变
+    expect(
+      resolveDrawerSections({ isRemote: false, hasProfile: true, hasRiskClues: false }).map(
+        (section) => section.key,
+      ),
+    ).toEqual(['match', 'plan', 'interview', 'jd', 'parsed']);
+  });
+
+  it('解析未就绪：种子岗零区块，远程岗只有官方投递与 JD 原文', () => {
+    expect(resolveDrawerSections({ isRemote: false, hasProfile: false, hasRiskClues: false })).toEqual(
+      [],
+    );
+    expect(
+      resolveDrawerSections({ isRemote: true, hasProfile: false, hasRiskClues: true }).map(
+        (section) => section.key,
+      ),
+    ).toEqual(['apply', 'jd']);
+  });
+
+  it('不变量：8 种输入下锚点与区块逐项完全一致（key 与文案都不允许分叉）', () => {
+    for (const input of CASES) {
+      const sections = resolveDrawerSections(input);
+      const anchors = buildDrawerAnchors(input);
+      expect(anchors).toEqual(sections);
+      expect(anchors.map((anchor) => anchor.key)).toEqual(sections.map((section) => section.key));
+      expect(anchors.map((anchor) => anchor.label)).toEqual(
+        sections.map((section) => section.label),
+      );
+    }
+  });
+
+  it('非法/缺省入参不抛错：按种子岗空态处理，不臆造区块', () => {
+    expect(resolveDrawerSections(undefined)).toEqual([]);
+    expect(resolveDrawerSections(null)).toEqual([]);
+    expect(buildDrawerAnchors(undefined)).toEqual([]);
   });
 });
