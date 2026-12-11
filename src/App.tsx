@@ -18,6 +18,7 @@ import {
 } from './features/assistant/assistantPrefs';
 import { HOME_TAB_KEY, type TabKey } from './app/navConfig';
 import { parseTabFromHash, tabToHash } from './app/tabLocation';
+import { NotificationCenter } from './features/notifications/NotificationCenter';
 
 // S7 决策集群工作台按需懒加载，不增加首屏包体
 const ClusterWorkbench = lazy(() =>
@@ -169,14 +170,18 @@ function App() {
   return (
     <div className="app-shell">
       <header className="app-header">
-        <div className="brand">
-          <span className="brand-mark" aria-hidden="true">
-            循
-          </span>
-          <div className="brand-text">
-            <h1>循岗 EvidPath</h1>
-            <p className="tagline">拒绝黑盒打分，每分都有出处</p>
+        {/* S41 站内消息中心：铃铛入口持真实未读红点，面板 fixed 浮层不占文档流 */}
+        <div className="app-header-bar">
+          <div className="brand">
+            <span className="brand-mark" aria-hidden="true">
+              循
+            </span>
+            <div className="brand-text">
+              <h1>循岗 EvidPath</h1>
+              <p className="tagline">拒绝黑盒打分，每分都有出处</p>
+            </div>
           </div>
+          <NotificationCenter onNavigate={navigate} />
         </div>
       </header>
 
