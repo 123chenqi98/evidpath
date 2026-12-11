@@ -5,6 +5,7 @@
 // 2. 字段映射/全文拼装/双品牌教学步骤/官方链接全部委托 applyKitModel 纯函数与常量；复制只消费 clipboard.copyText 零依赖封装。
 // 3. 复制反馈与品牌切换只活在组件内存，不写 storage；反馈槽位固定宽度，复制前后按钮行与页面几何零位移；卸载清理全部 timer。
 import { useEffect, useRef, useState } from 'react';
+import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { fetchCurrentCandidate } from '@/lib/api';
 import { browserProfileStore } from '@/features/profile/profileStore';
 import type { Candidate } from '@/types';
@@ -36,6 +37,35 @@ export function ApplyKit() {
   // S27 品牌切换：纯内存态、默认牛客，刷新回默认是预期；不写 localStorage/sessionStorage
   const [brandKey, setBrandKey] = useState<ApplyBrandKey>('nowcoder');
   const activeBrand = getApplyBrand(brandKey);
+  // S38：品牌 tab 按钮 ref 集合，roving tabindex 下方向键移动 DOM 焦点用；仅持有两个按钮，不做全文档 querySelector
+  const brandTabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+
+  // S38：WAI-ARIA Tabs（automatic activation）——方向键/Home/End 移动焦点即选中，首尾循环；
+  // 与鼠标点击共用同一 setBrandKey，不分叉两套状态；普通 Tab/Shift+Tab 不拦截，走 roving tabindex 自然进出
+  function handleBrandTabKeyDown(event: ReactKeyboardEvent<HTMLButtonElement>, index: number) {
+    const lastIndex = APPLY_BRANDS.length - 1;
+    let nextIndex: number;
+    switch (event.key) {
+      case 'ArrowRight':
+        nextIndex = index === lastIndex ? 0 : index + 1;
+        break;
+      case 'ArrowLeft':
+        nextIndex = index === 0 ? lastIndex : index - 1;
+        break;
+      case 'Home':
+        nextIndex = 0;
+        break;
+      case 'End':
+        nextIndex = lastIndex;
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    const targetBrand = APPLY_BRANDS[nextIndex];
+    setBrandKey(targetBrand.key);
+    brandTabRefs.current[targetBrand.key]?.focus();
+  }
 
   // 档案三态：挂载与手动重载优先读浏览器本地档案，本地缺失时防御性拉种子初始化；
   // cancelled-flag 防竞态，失败可重试
@@ -126,64 +156,85 @@ export function ApplyKit() {
           </p>
         </div>
 
-        <div className="apply-kit-brand-tabs" role="tablist" aria-label="网申助手品牌切换">
-          {APPLY_BRANDS.map((brand) => (
+        <div
+          className="apply-kit-brand-tabs"
+          role="tablist"
+          aria-label="网申助手品牌切换"
+          aria-orientation="horizontal"
+        >
+          {APPLY_BRANDS.map((brand, index) => (
             <button
               key={brand.key}
+              ref={(el) => {
+                brandTabRefs.current[brand.key] = el;
+              }}
+              id={`apply-kit-tab-${brand.key}`}
               type="button"
               role="tab"
               aria-selected={brand.key === activeBrand.key}
+              aria-controls={`apply-kit-panel-${brand.key}`}
+              // S38 roving tabindex：仅选中品牌入 Tab 序列（整个 tablist 只停一次），其余 -1 靠方向键到达
+              tabIndex={brand.key === activeBrand.key ? 0 : -1}
               className={`apply-kit-brand-tab${
                 brand.key === activeBrand.key ? ' apply-kit-brand-tab-active' : ''
               }`}
               // 阻止鼠标点击产生焦点滚动，保证切换前后 scrollY 零位移（键盘 Tab 焦点不受影响）
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => setBrandKey(brand.key)}
+              onKeyDown={(event) => handleBrandTabKeyDown(event, index)}
             >
               {brand.tabLabel}
             </button>
           ))}
         </div>
 
-        <ol className="apply-kit-steps">
-          {activeBrand.guideSteps.map((step, index) => (
-            <li className="apply-kit-step" key={step.title}>
-              <span className="apply-kit-step-index" aria-hidden="true">
-                {index + 1}
-              </span>
-              <div className="apply-kit-step-body">
-                <h4>{step.title}</h4>
-                <p>{step.desc}</p>
-              </div>
-            </li>
-          ))}
-        </ol>
+        {/* S38：教学内容作为当前品牌 tab 的 tabpanel，id/aria-labelledby 与按钮双向关联；
+            面板随 activeBrand 只渲染当前品牌内容，非激活品牌面板不在 DOM（ARIA 允许的引用暂缺） */}
+        <div
+          role="tabpanel"
+          id={`apply-kit-panel-${activeBrand.key}`}
+          aria-labelledby={`apply-kit-tab-${activeBrand.key}`}
+        >
+          <ol className="apply-kit-steps">
+            {activeBrand.guideSteps.map((step, index) => (
+              <li className="apply-kit-step" key={step.title}>
+                <span className="apply-kit-step-index" aria-hidden="true">
+                  {index + 1}
+                </span>
+                <div className="apply-kit-step-body">
+                  <h4>{step.title}</h4>
+                  <p>{step.desc}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
 
-        <p className="apply-kit-notice">
-          牛客网申助手与 NextOffer 网申一键填表均为第三方浏览器扩展，本页仅提供其官方入口与教学说明，不开发、不打包、不联动任何插件；安装前请自行评估扩展的权限、评价与隐私政策。
-        </p>
+          <p className="apply-kit-notice">
+            牛客网申助手与 NextOffer 网申一键填表均为第三方浏览器扩展，本页仅提供其官方入口与教学说明，不开发、不打包、不联动任何插件；安装前请自行评估扩展的权限、评价与隐私政策。
+          </p>
 
-        <div className="apply-kit-store-grid">
-          <a
-            className="apply-kit-store-card"
-            href={activeBrand.storeUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <span className="apply-kit-store-label">{activeBrand.name} · Chrome 网上应用店</span>
-            <span className="apply-kit-store-hint">{activeBrand.storeHint}</span>
-            <span className="apply-kit-store-go">前往 Chrome 商店 ↗</span>
-          </a>
-          <a
-            className="apply-kit-store-card"
-            href={activeBrand.introUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <span className="apply-kit-store-label">{activeBrand.name} · 官方教学页</span>
-            <span className="apply-kit-store-hint">{activeBrand.introHint}</span>
-            <span className="apply-kit-store-go">查看官方教学 ↗</span>
-          </a>
+          <div className="apply-kit-store-grid">
+            <a
+              className="apply-kit-store-card"
+              href={activeBrand.storeUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <span className="apply-kit-store-label">{activeBrand.name} · Chrome 网上应用店</span>
+              <span className="apply-kit-store-hint">{activeBrand.storeHint}</span>
+              <span className="apply-kit-store-go">前往 Chrome 商店 ↗</span>
+            </a>
+            <a
+              className="apply-kit-store-card"
+              href={activeBrand.introUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <span className="apply-kit-store-label">{activeBrand.name} · 官方教学页</span>
+              <span className="apply-kit-store-hint">{activeBrand.introHint}</span>
+              <span className="apply-kit-store-go">查看官方教学 ↗</span>
+            </a>
+          </div>
         </div>
       </div>
 
