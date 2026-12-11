@@ -5,6 +5,7 @@
 // 3. 所有计数零值兜底，严禁 NaN/undefined；分页对负数/NaN/Infinity/超大值统一安全钳制，不伪造服务端总数。
 import type { Job } from '@/types';
 import { EDUCATION_ORDER } from './filters';
+import type { JobFilterState } from './filters';
 
 /** 对标 ai-job /jobs：每页固定 20 条；分页为前端纯切片，不新增后端接口 */
 export const PAGE_SIZE = 20;
@@ -196,4 +197,208 @@ export function paginateRows(
     totalPages,
     total,
   };
+}
+
+/* ============================================================================
+   S40 岗位池交互效率：以下仍是纯函数/纯数据，node 环境可直接单测。
+   纪律：不 import React/DOM/fetch/storage，不读写浏览器存储，不修改入参；
+   收藏/筛选的会话保持由组件层负责，本模块只产出与消费普通数组/对象。
+   ============================================================================ */
+
+/** 对比可选上下限：与 S18 对比决策台口径一致（2–5 个），不新造第二套口径 */
+export const COMPARE_MIN = 2;
+export const COMPARE_MAX = 5;
+
+/** 长列表阈值：当前页超过该行数时提供「回到顶部」，避免看完 20 行再手滚回去 */
+export const BACK_TO_TOP_THRESHOLD = 10;
+
+/** 已选筛选条件标签：供筛选区回显已生效条件，可逐个移除 */
+export interface ActiveFilterChip {
+  key: keyof JobFilterState;
+  label: string;
+  value: string;
+}
+
+/** 标签固定顺序：与筛选控件从左到右的排列一致，回显不乱序 */
+const FILTER_CHIP_META: ReadonlyArray<{ key: keyof JobFilterState; label: string }> = [
+  { key: 'keyword', label: '关键词' },
+  { key: 'city', label: '城市' },
+  { key: 'education', label: '学历' },
+  { key: 'direction', label: '方向' },
+  { key: 'recruitType', label: '校招类型' },
+];
+
+/** 汇总已生效条件：空串/纯空格视为未选择，不产出标签；同输入同输出 */
+export function buildActiveFilterChips(filter: JobFilterState): ActiveFilterChip[] {
+  if (!filter) return [];
+  const chips: ActiveFilterChip[] = [];
+  for (const meta of FILTER_CHIP_META) {
+    const raw = filter[meta.key];
+    const value = typeof raw === 'string' ? raw.trim() : '';
+    if (value) chips.push({ key: meta.key, label: meta.label, value });
+  }
+  return chips;
+}
+
+/** 移除单个条件：返回新对象，其余条件原样保留，不修改入参 */
+export function removeFilterChip(filter: JobFilterState, key: keyof JobFilterState): JobFilterState {
+  const fallback: JobFilterState = {
+    keyword: '',
+    city: '',
+    education: '',
+    direction: '',
+    recruitType: '',
+  };
+  const base = filter ?? fallback;
+  const next: JobFilterState = {
+    keyword: base.keyword,
+    city: base.city,
+    education: base.education,
+    direction: base.direction,
+    recruitType: base.recruitType,
+  };
+  if (key in next) next[key] = '';
+  return next;
+}
+
+/**
+ * 会话恢复用：把任意已解析 JSON 收敛成合法筛选状态。
+ * 非对象、字段缺失、字段类型不符一律回落空串，绝不把脏数据带进筛选。
+ */
+export function normalizeFilterState(value: unknown): JobFilterState {
+  const source = value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
+  const read = (key: keyof JobFilterState): string => {
+    const raw = source[key];
+    return typeof raw === 'string' ? raw : '';
+  };
+  return {
+    keyword: read('keyword'),
+    city: read('city'),
+    education: read('education'),
+    direction: read('direction'),
+    recruitType: read('recruitType'),
+  };
+}
+
+/** 多选加入/移出对比：已选则移除；未选且未达上限则追加；返回新数组，不修改入参 */
+export function toggleCompareSelection(
+  ids: readonly string[],
+  jobId: string,
+  max: number = COMPARE_MAX,
+): string[] {
+  const list = Array.isArray(ids) ? [...ids] : [];
+  if (typeof jobId !== 'string' || jobId === '') return list;
+  if (list.includes(jobId)) return list.filter((id) => id !== jobId);
+  if (list.length >= toPositiveInt(max, COMPARE_MAX)) return list;
+  return [...list, jobId];
+}
+
+/** 发起对比的门禁：数量落在 [min,max] 之间才可一键对比 */
+export function canCompare(
+  ids: readonly string[],
+  min: number = COMPARE_MIN,
+  max: number = COMPARE_MAX,
+): boolean {
+  const count = Array.isArray(ids) ? ids.length : 0;
+  return count >= toPositiveInt(min, COMPARE_MIN) && count <= toPositiveInt(max, COMPARE_MAX);
+}
+
+/** 收藏开关：返回新数组，不修改入参；空 id 原样返回 */
+export function toggleFavoriteId(ids: readonly string[], jobId: string): string[] {
+  const list = Array.isArray(ids) ? [...ids] : [];
+  if (typeof jobId !== 'string' || jobId === '') return list;
+  return list.includes(jobId) ? list.filter((id) => id !== jobId) : [...list, jobId];
+}
+
+/** 是否展示「回到顶部」：仅当当前页行数超过阈值，短列表不出现多余控件 */
+export function shouldShowBackToTop(rowCount: number): boolean {
+  return Number.isFinite(rowCount) && rowCount > BACK_TO_TOP_THRESHOLD;
+}
+
+/** 已选岗位并排对照的一行：label 为字段名，values 与传入行顺序严格对齐 */
+export interface CompareField {
+  label: string;
+  values: string[];
+}
+
+/** 缺失值统一展示为「—」，与表格 deadline 口径一致，不臆造内容 */
+const MISSING_CELL = '—';
+
+/**
+ * 已选岗位字段对照矩阵：只用岗位目录的真实字段（不重新打分、不新增模型调用）。
+ * 空入参返回空数组，调用方无需额外判空。
+ */
+export function buildCompareMatrix(rows: JobTableRow[]): CompareField[] {
+  const list = Array.isArray(rows) ? rows : [];
+  if (list.length === 0) return [];
+  const cell = (value: string | null | undefined): string => {
+    const text = typeof value === 'string' ? value.trim() : '';
+    return text ? text : MISSING_CELL;
+  };
+  return [
+    { label: '公司', values: list.map((row) => cell(row.company)) },
+    { label: '招聘岗位', values: list.map((row) => cell(row.title)) },
+    { label: '地点', values: list.map((row) => cell(row.city)) },
+    { label: '届别', values: list.map((row) => cell(row.cohort)) },
+    { label: '学历', values: list.map((row) => cell(row.education)) },
+    { label: '校招类型', values: list.map((row) => cell(row.recruitType)) },
+    {
+      label: '网申截止',
+      // 已截止与 S31 同一事实来源（deadlineStatus），只做文案标注，不改判定
+      values: list.map((row) =>
+        row.deadlineStatus === 'closed'
+          ? `${cell(row.deadline)}（已截止）`
+          : cell(row.deadline),
+      ),
+    },
+    {
+      label: '必备技能',
+      values: list.map((row) =>
+        row.skillTags.length > 0 ? row.skillTags.join('、') : MISSING_CELL,
+      ),
+    },
+  ];
+}
+
+/** 抽屉内可跳转的分区键：与 JobDrawer 实际渲染的分区一一对应 */
+export type DrawerSectionKey = 'apply' | 'risk' | 'match' | 'plan' | 'interview' | 'jd' | 'parsed';
+
+export interface DrawerAnchor {
+  key: DrawerSectionKey;
+  label: string;
+}
+
+export interface DrawerAnchorInput {
+  /** 远程岗：有官方投递区与解耦的 JD 原文 */
+  isRemote: boolean;
+  /** 解析结果已就绪（种子岗多数分区依赖它） */
+  hasProfile: boolean;
+  /** 种子岗风险线索非空才渲染风险区块 */
+  hasRiskClues: boolean;
+}
+
+/**
+ * 抽屉分区锚点：只输出当前真实存在的分区，绝不生成点了会落空的死锚点。
+ * 顺序与抽屉正文渲染顺序一致，便于用户建立稳定心智。
+ */
+export function buildDrawerAnchors(input: DrawerAnchorInput): DrawerAnchor[] {
+  const isRemote = input?.isRemote === true;
+  const hasProfile = input?.hasProfile === true;
+  const hasRiskClues = input?.hasRiskClues === true;
+  const anchors: DrawerAnchor[] = [];
+
+  if (isRemote) anchors.push({ key: 'apply', label: '官方投递' });
+  // 远程岗在 profile 就绪后恒渲染风险区块（无线索时如实提示），种子岗仅在有线索时渲染
+  if (hasProfile && (isRemote || hasRiskClues)) {
+    anchors.push({ key: 'risk', label: '风险线索' });
+  }
+  if (hasProfile && !isRemote) {
+    anchors.push({ key: 'match', label: '匹配分析' });
+    anchors.push({ key: 'plan', label: '简历方案' });
+    anchors.push({ key: 'interview', label: '面试题单' });
+  }
+  if (isRemote || hasProfile) anchors.push({ key: 'jd', label: 'JD 原文' });
+  if (hasProfile) anchors.push({ key: 'parsed', label: '结构化解析' });
+
+  return anchors;
 }

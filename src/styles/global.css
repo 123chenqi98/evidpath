@@ -6847,4 +6847,496 @@ body {
   }
 }
 
+/* ============================================================================
+   S40 岗位池交互效率（整行点击 / 已选条件回显 / 回到顶部 / 多选对比 /
+   抽屉分区锚点 / 窄屏卡片降级 / 收藏）
+   纪律：仅在文件末尾追加，不删改任何既有行；色值只取 :root 既有 token，
+   零新增 hex/rgba、零 !important；不改 .tab-panel 的 640px 锁定；
+   滚动只发生在容器内部（抽屉正文 / 对照表滚动盒），切页与点击前后 scrollY 零位移。
+   ============================================================================ */
+
+/* ---- 整行点击：行内按钮与官方外链已在 JS 侧 stopPropagation，鼠标给出可点提示 ---- */
+.job-table-row {
+  cursor: pointer;
+}
+
+/* ---- S40 新增「对比」列后重新分配八列百分比（合计 100%），既有列宽随之等量下调 ---- */
+.job-table-col-select {
+  width: 6%;
+}
+
+/* 勾选列收窄左右内边距，表头「对比」二字与复选框在 6% 列宽内不溢出 */
+.job-table th.job-table-col-select,
+.job-table td.job-table-col-select {
+  padding-left: 10px;
+  padding-right: 6px;
+}
+
+.job-table-col-company {
+  width: 13%;
+}
+
+.job-table-col-title {
+  width: 25%;
+}
+
+.job-table-col-city {
+  width: 11%;
+}
+
+.job-table-col-cohort {
+  width: 9%;
+}
+
+.job-table-col-edu {
+  width: 7%;
+}
+
+.job-table-col-deadline {
+  width: 12%;
+}
+
+.job-table-col-actions {
+  width: 17%;
+}
+
+/* ---- 对比多选复选框：盒尺寸固定，勾选不改变行高 ---- */
+.job-select-check {
+  width: 15px;
+  height: 15px;
+  margin: 2px 0 0;
+  cursor: pointer;
+  accent-color: var(--color-primary);
+}
+
+.job-select-check:focus-visible {
+  outline: 2px solid var(--color-primary-soft);
+  outline-offset: 2px;
+}
+
+.job-select-check:disabled {
+  cursor: not-allowed;
+}
+
+/* ---- 收藏按钮：与「详情」同层级，收藏态换主色实心描边 ---- */
+.job-table-fav-btn {
+  height: 30px;
+  padding: 0 10px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.job-table-fav-btn:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.job-table-fav-btn:focus-visible {
+  outline: 2px solid var(--color-primary-soft);
+  outline-offset: 1px;
+}
+
+.job-table-fav-btn.is-favorite {
+  border: 1px solid var(--color-primary);
+  background: var(--color-primary-soft);
+  color: var(--color-primary-strong);
+}
+
+/* ---- 对比选择条：只在有勾选时渲染，出现/消失不影响表格列宽 ---- */
+.job-compare-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  background: var(--color-primary-soft);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-card);
+}
+
+.job-compare-count {
+  font-size: 12.5px;
+  color: var(--text-base);
+  font-variant-numeric: tabular-nums;
+}
+
+.job-compare-count b {
+  font-size: 14px;
+  color: var(--color-primary-strong);
+}
+
+.job-compare-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* ---- 回到顶部：贴分页条右缘，仅在当前页超过 10 行时渲染 ---- */
+.job-back-top-row {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0 2px;
+}
+
+.job-back-top-btn {
+  height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text-base);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.job-back-top-btn:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.job-back-top-btn:focus-visible {
+  outline: 2px solid var(--color-primary-soft);
+  outline-offset: 1px;
+}
+
+/* ---- 已选岗位字段对照面板：只展示真实目录字段，不参与评分 ---- */
+.job-compare-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px 16px 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+.job-compare-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.job-compare-panel-title {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text-strong);
+}
+
+.job-compare-panel-close {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text-base);
+  font: inherit;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.job-compare-panel-close:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.job-compare-panel-close:focus-visible {
+  outline: 2px solid var(--color-primary-soft);
+  outline-offset: 1px;
+}
+
+/* 窄容器横滚只发生在自己的滚动盒里，父级 min-width:0 保证不撑破页面 */
+.job-compare-scroll {
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.job-compare-table {
+  width: 100%;
+  min-width: 520px;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.job-compare-table th,
+.job-compare-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.job-compare-table thead th {
+  background: var(--canvas);
+  color: var(--text-strong);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.job-compare-table tbody th {
+  color: var(--text-muted);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.job-compare-table tbody tr:last-child th,
+.job-compare-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.job-compare-cell-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.job-compare-panel-note {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.job-compare-panel-footnote {
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+/* ---- 已选条件标签：回显当前生效筛选，可逐个移除 ---- */
+.filter-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.filter-chip-row-label {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 3px 6px 3px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--color-primary-soft);
+  color: var(--color-primary-strong);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.filter-chip-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.filter-chip-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-primary-strong);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.filter-chip-remove:hover {
+  background: var(--surface);
+}
+
+.filter-chip-remove:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+/* ---- 抽屉分区锚点条：头部与正文之间的独立一行，不参与正文滚动 ---- */
+.drawer-anchor-bar {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 22px;
+  background: var(--canvas);
+  border-bottom: 1px solid var(--line);
+}
+
+.drawer-anchor-btn {
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--color-primary-strong);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.drawer-anchor-btn:hover {
+  border-color: var(--color-primary);
+}
+
+.drawer-anchor-btn:focus-visible {
+  outline: 2px solid var(--color-primary-soft);
+  outline-offset: 1px;
+}
+
+/* 锚点跳转后焦点落在目标分区：鼠标跳转不出描边，键盘跳转保留可见焦点 */
+.drawer-body .drawer-section:focus {
+  outline: none;
+}
+
+.drawer-body .drawer-section:focus-visible {
+  outline: 2px solid var(--color-primary-soft);
+  outline-offset: 2px;
+}
+
+/* ---- 窄屏（≤768）：表格降级为卡片列表，宽屏的表内横滚在此收口，页面零横向溢出 ---- */
+@media (max-width: 768px) {
+  .job-table-wrap {
+    overflow-x: visible;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .job-table {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    table-layout: auto;
+    font-size: 13px;
+  }
+
+  /* 表头在卡片形态下没有意义，字段名改由每个单元格的 data-label 呈现 */
+  .job-table thead {
+    display: none;
+  }
+
+  .job-table tbody {
+    display: block;
+  }
+
+  .job-table tbody tr {
+    display: block;
+    margin-bottom: 10px;
+    padding: 10px 12px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-card);
+  }
+
+  .job-table tbody tr:hover {
+    background: var(--surface);
+  }
+
+  .job-table tbody tr:last-child {
+    margin-bottom: 0;
+  }
+
+  .job-table td {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 8px;
+    width: auto;
+    max-width: 100%;
+    padding: 5px 0;
+    border-bottom: none;
+    white-space: normal;
+    word-break: break-word;
+  }
+
+  /* 单个 flex 子项不得撑破卡片 */
+  .job-table td > * {
+    min-width: 0;
+  }
+
+  .job-table td::before {
+    content: attr(data-label);
+    flex: 0 0 52px;
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--text-muted);
+  }
+
+  /* 勾选格保留字段名，与复选框同行；标题与操作格独占整行且不再显示字段名 */
+  .job-table td.job-table-col-select {
+    align-items: center;
+    gap: 4px;
+    padding-bottom: 8px;
+  }
+
+  .job-table td.job-table-col-title,
+  .job-table td.job-table-col-actions {
+    display: block;
+  }
+
+  .job-table td.job-table-col-title::before,
+  .job-table td.job-table-col-actions::before {
+    content: none;
+  }
+
+  /* 公司格：公司名与首行字段名同行，来源/校招类型标签独占下一行 */
+  .job-table-col-company .job-table-tag-row {
+    flex: 1 1 100%;
+  }
+
+  .job-table-city-text {
+    flex: 1 1 auto;
+    -webkit-line-clamp: 3;
+  }
+
+  .job-table-title-btn {
+    -webkit-line-clamp: 3;
+  }
+
+  .job-table-actions {
+    width: 100%;
+  }
+
+  /* 对照面板在窄屏同样只在自己的滚动盒内横滚 */
+  .job-compare-table {
+    min-width: 420px;
+  }
+
+  .job-compare-panel {
+    padding: 12px;
+  }
+
+  .filter-keyword {
+    width: 100%;
+  }
+}
+
+
 

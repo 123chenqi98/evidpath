@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import type { Job, ParsedJobProfile } from '@/types';
 import { fetchParsedJob } from '@/lib/api';
 import { JoinApplicationButton } from '@/features/applications/JoinApplicationButton';
-import { resolveDeadlineStatus } from './jobTableModel';
+import { buildDrawerAnchors, resolveDeadlineStatus } from './jobTableModel';
+import type { DrawerSectionKey } from './jobTableModel';
 import { MatchAnalysis } from './MatchAnalysis';
 import { TargetedPlan } from './TargetedPlan';
 import { InterviewPrepPanel } from './InterviewPrepPanel';
@@ -50,6 +51,27 @@ export function JobDrawer({ job, onClose, onLaunchCluster }: JobDrawerProps) {
   // 因此异步内容加载、三态切换都不会重新移动焦点（异步不抢焦）。
   const panelRef = useRef<HTMLElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
+  // S40 分区锚点：滚动只发生在抽屉内容容器内部，页面 scrollY 与布局零位移
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const sectionRefs = useRef<Partial<Record<DrawerSectionKey, HTMLElement | null>>>({});
+  const registerSection = (key: DrawerSectionKey) => (node: HTMLElement | null) => {
+    sectionRefs.current[key] = node;
+  };
+  // 只输出当前真实存在的分区，绝不生成点了会落空的死锚点
+  const anchors = buildDrawerAnchors({
+    isRemote,
+    hasProfile: profile !== null,
+    hasRiskClues: (profile?.riskClues.length ?? 0) > 0,
+  });
+  const handleAnchorJump = (key: DrawerSectionKey) => {
+    const body = bodyRef.current;
+    const target = sectionRefs.current[key];
+    if (!body || !target) return;
+    const delta = target.getBoundingClientRect().top - body.getBoundingClientRect().top;
+    body.scrollTop += delta - 8;
+    // 键盘 / 读屏：焦点同步落到目标区块；preventScroll 避免浏览器二次滚动覆盖上面的定位
+    target.focus({ preventScroll: true });
+  };
   // 重试按钮会在加载时卸载，先将焦点交给抽屉内持续存在的关闭按钮。
   const handleRetry = () => {
     closeButtonRef.current?.focus({ preventScroll: true });
@@ -166,7 +188,23 @@ export function JobDrawer({ job, onClose, onLaunchCluster }: JobDrawerProps) {
           </button>
         </header>
 
-        <div className="drawer-body">
+        {/* S40 分区锚点：抽屉很长时一键跳到风险线索 / 匹配分析 / 面试题单等分区，不用长滚 */}
+        {anchors.length > 0 && (
+          <nav className="drawer-anchor-bar" aria-label="详情分区跳转">
+            {anchors.map((anchor) => (
+              <button
+                key={anchor.key}
+                type="button"
+                className="drawer-anchor-btn"
+                onClick={() => handleAnchorJump(anchor.key)}
+              >
+                {anchor.label}
+              </button>
+            ))}
+          </nav>
+        )}
+
+        <div className="drawer-body" ref={bodyRef}>
           {loading && <div className="drawer-status">正在用本地规则解析 JD 原文…</div>}
           {error && (
             <>
@@ -189,7 +227,11 @@ export function JobDrawer({ job, onClose, onLaunchCluster }: JobDrawerProps) {
           {/* S33 远程岗官方投递区：数据只来自岗位快照 job.origin，与 JD 解析三态解耦——
               loading/error/profile 任一状态下都保留投递入口与公告链接；截止门禁仍完全遵循 S31 三态 */}
           {isRemote && (
-            <section className="drawer-section remote-apply-box">
+            <section
+              className="drawer-section remote-apply-box"
+              ref={registerSection('apply')}
+              tabIndex={-1}
+            >
               <h3>真实外链投递 · 不进本地状态机</h3>
               {isDeadlineClosed ? (
                 <>
@@ -251,7 +293,7 @@ export function JobDrawer({ job, onClose, onLaunchCluster }: JobDrawerProps) {
           {/* S33：JD 原文是岗位数据自带字段（job.jdRawText），本不依赖解析结果；
               远程岗在 loading/error/profile 任一状态都可回看原文，避免解析失败丢失信息 */}
           {isRemote && (
-            <section className="drawer-section">
+            <section className="drawer-section" ref={registerSection('jd')} tabIndex={-1}>
               <h3>JD 原文</h3>
               <p className="jd-raw-text">{job.jdRawText}</p>
             </section>
@@ -284,7 +326,7 @@ export function JobDrawer({ job, onClose, onLaunchCluster }: JobDrawerProps) {
 
               {/* 种子岗风险区块：保持既有条件渲染与证据结构原样 */}
               {!isRemote && profile.riskClues.length > 0 && (
-                <section className="drawer-section drawer-risk">
+                <section className="drawer-section drawer-risk" ref={registerSection('risk')} tabIndex={-1}>
                   <h3>风险线索 · 置顶核验</h3>
                   <div className="risk-tag-row">
                     {profile.riskClues.map((clue) => (
@@ -306,7 +348,7 @@ export function JobDrawer({ job, onClose, onLaunchCluster }: JobDrawerProps) {
 
               {/* 远程岗风险区块：解析为空时如实提示，不造假线索 */}
               {isRemote && (
-                <section className="drawer-section drawer-risk">
+                <section className="drawer-section drawer-risk" ref={registerSection('risk')} tabIndex={-1}>
                   <h3>风险线索 · 置顶核验</h3>
                   {profile.riskClues.length > 0 ? (
                     <>
@@ -333,21 +375,21 @@ export function JobDrawer({ job, onClose, onLaunchCluster }: JobDrawerProps) {
               )}
 
               {!isRemote && (
-                <section className="drawer-section">
+                <section className="drawer-section" ref={registerSection('match')} tabIndex={-1}>
                   <h3>匹配分析 · 混合评分引擎</h3>
                   <MatchAnalysis jobId={job.id} />
                 </section>
               )}
 
               {!isRemote && (
-                <section className="drawer-section">
+                <section className="drawer-section" ref={registerSection('plan')} tabIndex={-1}>
                   <h3>定向简历方案 · 四步证据链驱动</h3>
                   <TargetedPlan jobId={job.id} />
                 </section>
               )}
 
               {!isRemote && (
-                <section className="drawer-section">
+                <section className="drawer-section" ref={registerSection('interview')} tabIndex={-1}>
                   <h3>文字版面试题单 · 仅文字题与应答要点</h3>
                   <InterviewPrepPanel jobId={job.id} />
                 </section>
@@ -355,13 +397,13 @@ export function JobDrawer({ job, onClose, onLaunchCluster }: JobDrawerProps) {
 
               {/* 种子岗 JD 原文维持既有 profile 门禁与结构不变；远程岗原文已在上方解耦展示，此处不再重复渲染 */}
               {!isRemote && (
-                <section className="drawer-section">
+                <section className="drawer-section" ref={registerSection('jd')} tabIndex={-1}>
                   <h3>JD 原文</h3>
                   <p className="jd-raw-text">{job.jdRawText}</p>
                 </section>
               )}
 
-              <section className="drawer-section">
+              <section className="drawer-section" ref={registerSection('parsed')} tabIndex={-1}>
                 <h3>结构化解析 · {profile.parserVersion}</h3>
 
                 <div className="gate-row">

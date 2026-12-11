@@ -2,10 +2,22 @@
 // 沿用 trackingModel.test.js 的 .js + vitest 显式 import 写法，相对路径引入被测模块。
 import { describe, expect, it } from 'vitest';
 import {
+  BACK_TO_TOP_THRESHOLD,
+  buildActiveFilterChips,
+  buildCompareMatrix,
+  buildDrawerAnchors,
   buildJobRow,
   buildJobTableStats,
+  canCompare,
+  COMPARE_MAX,
+  COMPARE_MIN,
+  normalizeFilterState,
   paginateRows,
+  removeFilterChip,
   resolveDeadlineStatus,
+  shouldShowBackToTop,
+  toggleCompareSelection,
+  toggleFavoriteId,
   PAGE_SIZE,
 } from '../jobTableModel';
 
@@ -341,5 +353,242 @@ describe('paginateRows 前端纯分页', () => {
     expect(paginateRows(rows, 1, -4).pageSize).toBe(PAGE_SIZE);
     expect(paginateRows(rows, 1, Number.NaN).pageSize).toBe(PAGE_SIZE);
     expect(paginateRows(rows, 1, 0).items).toHaveLength(20);
+  });
+});
+
+// S40 岗位池交互效率：筛选回显 / 多选对比 / 收藏 / 回到顶部 / 抽屉锚点
+const EMPTY = { keyword: '', city: '', education: '', direction: '', recruitType: '' };
+
+describe('S40 buildActiveFilterChips 已选条件回显', () => {
+  it('全空筛选不产出任何标签', () => {
+    expect(buildActiveFilterChips(EMPTY)).toEqual([]);
+  });
+
+  it('按关键词/城市/学历/方向/校招类型固定顺序输出，与筛选控件排列一致', () => {
+    const chips = buildActiveFilterChips({
+      keyword: 'python',
+      city: '杭州',
+      education: '本科',
+      direction: '数据分析',
+      recruitType: '秋招',
+    });
+    expect(chips.map((chip) => chip.key)).toEqual([
+      'keyword',
+      'city',
+      'education',
+      'direction',
+      'recruitType',
+    ]);
+    expect(chips.map((chip) => chip.label)).toEqual([
+      '关键词',
+      '城市',
+      '学历',
+      '方向',
+      '校招类型',
+    ]);
+    expect(chips[0].value).toBe('python');
+  });
+
+  it('仅回显已生效条件；纯空格关键词不产出标签且 value 已去首尾空格', () => {
+    const chips = buildActiveFilterChips({ ...EMPTY, keyword: '   ', city: ' 上海 ' });
+    expect(chips).toHaveLength(1);
+    expect(chips[0]).toEqual({ key: 'city', label: '城市', value: '上海' });
+  });
+
+  it('只有关键词时单独产出 1 个标签，其余条件不受影响', () => {
+    const chips = buildActiveFilterChips({ ...EMPTY, keyword: 'SQL' });
+    expect(chips).toEqual([{ key: 'keyword', label: '关键词', value: 'SQL' }]);
+  });
+});
+
+describe('S40 removeFilterChip 单个条件移除', () => {
+  it('只清空目标条件，其余条件原样保留', () => {
+    const filter = { keyword: 'SQL', city: '杭州', education: '本科', direction: '风控', recruitType: '秋招' };
+    const next = removeFilterChip(filter, 'city');
+    expect(next).toEqual({ ...filter, city: '' });
+    // 入参不被修改
+    expect(filter.city).toBe('杭州');
+    expect(next).not.toBe(filter);
+  });
+
+  it('移除最后一个条件后回到全空筛选状态', () => {
+    const next = removeFilterChip({ ...EMPTY, direction: '风控' }, 'direction');
+    expect(next).toEqual(EMPTY);
+    expect(buildActiveFilterChips(next)).toEqual([]);
+  });
+});
+
+describe('S40 normalizeFilterState 会话恢复容错', () => {
+  it('合法对象原样收敛五项字符串', () => {
+    const filter = { keyword: 'SQL', city: '上海', education: '硕士', direction: '数据', recruitType: '春招' };
+    expect(normalizeFilterState(filter)).toEqual(filter);
+  });
+
+  it('null / undefined / 数组 / 字符串一律回落全空，不抛错', () => {
+    expect(normalizeFilterState(null)).toEqual(EMPTY);
+    expect(normalizeFilterState(undefined)).toEqual(EMPTY);
+    expect(normalizeFilterState(['SQL'])).toEqual(EMPTY);
+    expect(normalizeFilterState('SQL')).toEqual(EMPTY);
+  });
+
+  it('字段类型不符回落空串，多余键被丢弃', () => {
+    const restored = normalizeFilterState({ keyword: 123, city: '杭州', extra: 'x' });
+    expect(restored).toEqual({ ...EMPTY, city: '杭州' });
+    expect(Object.keys(restored).sort()).toEqual(
+      ['city', 'direction', 'education', 'keyword', 'recruitType'].sort(),
+    );
+  });
+});
+
+describe('S40 多选对比选择与门禁', () => {
+  it('对比口径与 S18 对齐：最少 2 个、最多 5 个', () => {
+    expect(COMPARE_MIN).toBe(2);
+    expect(COMPARE_MAX).toBe(5);
+  });
+
+  it('未选则加入、已选则移出，返回新数组且不修改入参', () => {
+    const start = ['A'];
+    const added = toggleCompareSelection(start, 'B');
+    expect(added).toEqual(['A', 'B']);
+    expect(start).toEqual(['A']);
+
+    const removed = toggleCompareSelection(added, 'A');
+    expect(removed).toEqual(['B']);
+    expect(added).toEqual(['A', 'B']);
+  });
+
+  it('达到上限后拒绝新增，已选中的仍可移出', () => {
+    const full = ['A', 'B', 'C', 'D', 'E'];
+    expect(toggleCompareSelection(full, 'F')).toEqual(full);
+    expect(toggleCompareSelection(full, 'C')).toEqual(['A', 'B', 'D', 'E']);
+  });
+
+  it('空 id 与非字符串 id 不改变选择集', () => {
+    expect(toggleCompareSelection(['A'], '')).toEqual(['A']);
+    expect(toggleCompareSelection(['A'], null)).toEqual(['A']);
+  });
+
+  it('canCompare：0/1 个不可发起，2–5 个可发起，超过 5 个不可发起', () => {
+    expect(canCompare([])).toBe(false);
+    expect(canCompare(['A'])).toBe(false);
+    expect(canCompare(['A', 'B'])).toBe(true);
+    expect(canCompare(['A', 'B', 'C', 'D', 'E'])).toBe(true);
+    expect(canCompare(['A', 'B', 'C', 'D', 'E', 'F'])).toBe(false);
+  });
+});
+
+describe('S40 收藏与会话内状态', () => {
+  it('收藏开关返回新数组，重复点击可取消收藏', () => {
+    const empty = [];
+    const favorited = toggleFavoriteId(empty, 'JOB-1');
+    expect(favorited).toEqual(['JOB-1']);
+    expect(empty).toEqual([]);
+    expect(toggleFavoriteId(favorited, 'JOB-1')).toEqual([]);
+  });
+
+  it('多岗位收藏保持加入顺序，空 id 不写入', () => {
+    const list = toggleFavoriteId(toggleFavoriteId([], 'JOB-2'), 'JOB-1');
+    expect(list).toEqual(['JOB-2', 'JOB-1']);
+    expect(toggleFavoriteId(list, '')).toEqual(list);
+  });
+});
+
+describe('S40 shouldShowBackToTop 长列表阈值', () => {
+  it('阈值固定为 10 行：10 行不出现，11 行起出现', () => {
+    expect(BACK_TO_TOP_THRESHOLD).toBe(10);
+    expect(shouldShowBackToTop(10)).toBe(false);
+    expect(shouldShowBackToTop(11)).toBe(true);
+    expect(shouldShowBackToTop(PAGE_SIZE)).toBe(true);
+  });
+
+  it('空列表与非法行数不出现控件', () => {
+    expect(shouldShowBackToTop(0)).toBe(false);
+    expect(shouldShowBackToTop(Number.NaN)).toBe(false);
+    expect(shouldShowBackToTop(Number.POSITIVE_INFINITY)).toBe(false);
+  });
+});
+
+describe('S40 buildCompareMatrix 已选岗位并排对照', () => {
+  it('空入参返回空数组，不抛错', () => {
+    expect(buildCompareMatrix([])).toEqual([]);
+  });
+
+  it('字段顺序固定，values 与传入行顺序严格对齐', () => {
+    const rows = [
+      buildJobRow(makeJob({ id: 'JOB-A', company: '甲科技', title: '数据研发', city: '杭州' })),
+      buildJobRow(makeJob({ id: 'JOB-B', company: '乙金融', title: '风控建模', city: '上海' })),
+    ];
+    const matrix = buildCompareMatrix(rows);
+    expect(matrix.map((field) => field.label)).toEqual([
+      '公司',
+      '招聘岗位',
+      '地点',
+      '届别',
+      '学历',
+      '校招类型',
+      '网申截止',
+      '必备技能',
+    ]);
+    const company = matrix.find((field) => field.label === '公司');
+    expect(company.values).toEqual(['甲科技', '乙金融']);
+    expect(company.values[0]).toBe(rows[0].company);
+    expect(company.values[1]).toBe(rows[1].company);
+  });
+
+  it('缺失字段回落「—」，已截止岗位在截止列标注（已截止），未截止不标注', () => {
+    const blank = makeJob({ id: 'JOB-BLANK', city: '', requiredSkills: [] });
+    const closed = makeJob({
+      id: 'JOB-CLOSED',
+      origin: { kind: 'remote', deadline: '2000/01/01' },
+    });
+    const matrix = buildCompareMatrix([buildJobRow(blank), buildJobRow(closed)]);
+    const city = matrix.find((field) => field.label === '地点');
+    expect(city.values[0]).toBe('—');
+    const skills = matrix.find((field) => field.label === '必备技能');
+    expect(skills.values[0]).toBe('—');
+    const deadline = matrix.find((field) => field.label === '网申截止');
+    expect(deadline.values[0]).toBe('—');
+    expect(deadline.values[1]).toBe('2000/01/01（已截止）');
+  });
+});
+
+describe('S40 buildDrawerAnchors 抽屉分区锚点', () => {
+  it('种子岗解析就绪且有风险线索：含风险/匹配/简历/面试/原文/结构化六项，顺序稳定', () => {
+    const anchors = buildDrawerAnchors({ isRemote: false, hasProfile: true, hasRiskClues: true });
+    expect(anchors.map((anchor) => anchor.key)).toEqual([
+      'risk',
+      'match',
+      'plan',
+      'interview',
+      'jd',
+      'parsed',
+    ]);
+    expect(anchors[0].label).toBe('风险线索');
+  });
+
+  it('种子岗无风险线索：不产出点了会落空的风险锚点', () => {
+    const anchors = buildDrawerAnchors({ isRemote: false, hasProfile: true, hasRiskClues: false });
+    expect(anchors.map((anchor) => anchor.key)).toEqual([
+      'match',
+      'plan',
+      'interview',
+      'jd',
+      'parsed',
+    ]);
+  });
+
+  it('种子岗解析未就绪：不产出依赖 profile 的锚点', () => {
+    expect(buildDrawerAnchors({ isRemote: false, hasProfile: false, hasRiskClues: false })).toEqual([]);
+  });
+
+  it('远程岗解析未就绪仍有官方投递与 JD 原文两项锚点', () => {
+    const anchors = buildDrawerAnchors({ isRemote: true, hasProfile: false, hasRiskClues: false });
+    expect(anchors.map((anchor) => anchor.key)).toEqual(['apply', 'jd']);
+  });
+
+  it('远程岗解析就绪：追加风险与结构化锚点，且不出现种子岗专属分区', () => {
+    const anchors = buildDrawerAnchors({ isRemote: true, hasProfile: true, hasRiskClues: false });
+    expect(anchors.map((anchor) => anchor.key)).toEqual(['apply', 'risk', 'jd', 'parsed']);
+    expect(anchors.some((anchor) => anchor.key === 'match')).toBe(false);
   });
 });

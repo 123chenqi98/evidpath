@@ -1,4 +1,5 @@
 import type { JobFilterState } from './filters';
+import { buildActiveFilterChips, removeFilterChip } from './jobTableModel';
 
 interface JobFilterBarProps {
   filter: JobFilterState;
@@ -24,6 +25,8 @@ export function JobFilterBar({
 }: JobFilterBarProps) {
   const patch = (key: keyof JobFilterState, value: string) =>
     onChange({ ...filter, [key]: value });
+  // S40：已生效条件回显成标签，单个 × 只移除该条件（其余条件原样保留）
+  const chips = buildActiveFilterChips(filter);
 
   return (
     <section className="filter-bar" aria-label="岗位筛选">
@@ -97,6 +100,28 @@ export function JobFilterBar({
           清除筛选
         </button>
       </div>
+
+      {/* S40 已选条件回显：标签可单个移除，解决「筛完不知道选了哪些条件」 */}
+      {chips.length > 0 && (
+        <div className="filter-chip-row" role="group" aria-label="已选筛选条件">
+          <span className="filter-chip-row-label">已选条件</span>
+          {chips.map((chip) => (
+            <span key={chip.key} className="filter-chip">
+              <span className="filter-chip-text">
+                {chip.label}：{chip.value}
+              </span>
+              <button
+                type="button"
+                className="filter-chip-remove"
+                onClick={() => onChange(removeFilterChip(filter, chip.key))}
+                aria-label={`移除筛选条件 ${chip.label}：${chip.value}`}
+              >
+                ×
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
 
       <p className="filter-result-count" aria-live="polite">
         共 {totalCount} 个岗位，当前命中 <strong>{resultCount}</strong> 个
