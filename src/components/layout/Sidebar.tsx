@@ -4,10 +4,12 @@
 // 仅保留 data-tour-anchor 漫游锚点与底部「重看新手漫游」按钮，折叠锁分组恒传 null。
 // S39 认知减负：七个入口全部保留、只做收纳——分组头显式声明「可收起」（title + aria-label），
 // 密度收紧后 1470 宽首屏完整可见、无纵向滚动；底部重放入口改为描边按钮并加图标，跳过后更容易找回。
+// S49 移动端：≤768px 只留一行「功能导航 · 当前模块」开关，点开才展开全部七个入口与重放入口；
+// 开关态只活在内存（无 localStorage），桌面端开关 display:none，DOM 与既有盒尺寸零影响。
 import { useState } from 'react';
-import { HOME_NAV_ITEM, HOME_TAB_KEY, NAV_GROUPS } from '@/app/navConfig';
+import { HOME_NAV_ITEM, HOME_TAB_KEY, NAV_GROUPS, findNavSubItem } from '@/app/navConfig';
 import type { TabKey } from '@/app/navConfig';
-import { startTour } from '@/features/onboarding/onboardingStore';
+import { startTour, useOnboardingSnapshot } from '@/features/onboarding/onboardingStore';
 import { SidebarIcon } from './SidebarIcons';
 import {
   createInitialCollapse,
@@ -24,10 +26,45 @@ interface SidebarProps {
 export function Sidebar({ activeTab, onSelect }: SidebarProps) {
   // 折叠态只活在内存：无 localStorage、无持久化，刷新回到默认全展开
   const [collapse, setCollapse] = useState<SidebarCollapseState>(createInitialCollapse);
+  // S49 移动端抽屉开合：同样只活在内存，桌面端此状态不产生任何可见效果（开关 display:none）
+  const [mobileOpen, setMobileOpen] = useState(false);
+  // 漫游运行期间强制展开：六个漫游锚点全部挂在侧栏入口上，收起态会让聚光落到 0,0
+  const tourActive = useOnboardingSnapshot().active;
+  const navOpen = mobileOpen || tourActive;
+  const activeLabel = findNavSubItem(activeTab)?.label ?? HOME_NAV_ITEM.label;
+
+  // 移动端点选入口后顺手收起抽屉：桌面端开关不可见，该动作对桌面无副作用
+  function handleSelect(tab: TabKey) {
+    onSelect(tab);
+    setMobileOpen(false);
+  }
 
   return (
     <nav className="app-sidebar" aria-label="功能分组导航">
-      <div className="sidebar-scroll">
+      <button
+        type="button"
+        className="sidebar-mobile-toggle"
+        aria-expanded={navOpen}
+        aria-controls="sidebar-nav-region"
+        onClick={() => setMobileOpen((open) => !open)}
+      >
+        <span className="sidebar-mobile-toggle-icon" aria-hidden="true">
+          ☰
+        </span>
+        <span className="sidebar-mobile-toggle-text">功能导航 · {activeLabel}</span>
+        <span
+          className={['sidebar-mobile-toggle-caret', navOpen ? 'sidebar-mobile-toggle-caret-open' : '']
+            .join(' ')
+            .trim()}
+          aria-hidden="true"
+        >
+          ⌄
+        </span>
+      </button>
+      <div
+        id="sidebar-nav-region"
+        className={['sidebar-scroll', navOpen ? 'sidebar-scroll-mobile-open' : ''].join(' ').trim()}
+      >
         {/* S13 工作台首页：独立于五级漏斗之外的顶级入口，data-tour-anchor 承接漫游首步聚光 */}
         <div className="sidebar-home-slot">
           <button
@@ -38,7 +75,7 @@ export function Sidebar({ activeTab, onSelect }: SidebarProps) {
             aria-pressed={activeTab === HOME_TAB_KEY}
             aria-current={activeTab === HOME_TAB_KEY ? 'page' : undefined}
             data-tour-anchor={HOME_TAB_KEY}
-            onClick={() => onSelect(HOME_TAB_KEY)}
+            onClick={() => handleSelect(HOME_TAB_KEY)}
           >
             <span className="sidebar-sub-icon" aria-hidden="true">
               {HOME_NAV_ITEM.icon ? <SidebarIcon name={HOME_NAV_ITEM.icon} /> : null}
@@ -96,7 +133,7 @@ export function Sidebar({ activeTab, onSelect }: SidebarProps) {
                           aria-pressed={isActive}
                           aria-current={isActive ? 'page' : undefined}
                           data-tour-anchor={item.key}
-                          onClick={() => onSelect(item.key)}
+                          onClick={() => handleSelect(item.key)}
                         >
                           <span className="sidebar-sub-icon" aria-hidden="true">
                             {item.icon ? <SidebarIcon name={item.icon} /> : null}

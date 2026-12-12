@@ -239,8 +239,8 @@ export function ApplicationBoard({ scrollSignal }: ApplicationBoardProps) {
           </div>
         ) : (
           overview && (
-            <div className="dashboard-table-wrap">
-              <table className="compare-table dashboard-table">
+            <div className="dashboard-table-wrap track-card-wrap">
+              <table className="compare-table dashboard-table track-card-table">
                 <thead>
                   <tr>
                     <th scope="col" className="compare-table-index">
@@ -258,19 +258,19 @@ export function ApplicationBoard({ scrollSignal }: ApplicationBoardProps) {
                     const linked = itemById.get(todo.applicationId);
                     return (
                       <tr key={todo.applicationId} className="track-row">
-                        <th scope="row" className="dashboard-cell-token track-cell-id">
+                        <th scope="row" className="dashboard-cell-token track-cell-id" data-label="记录 ID">
                           {todo.applicationId}
                         </th>
-                        <td>
+                        <td data-label="岗位">
                           <div className="track-cell-job">
                             <span className="dashboard-todo-title">{todo.title ?? todo.jobId}</span>
                             <span className="compare-table-sub dashboard-cell-token">{todo.jobId}</span>
                           </div>
                         </td>
-                        <td>
+                        <td data-label="当前态">
                           <span className="verdict-pill verdict-partial">{todo.status}</span>
                         </td>
-                        <td className="dashboard-cell-next">
+                        <td className="dashboard-cell-next" data-label="合法下一步">
                           {todo.nextStatuses.length === 0 ? (
                             <span className="compare-cell-empty">无</span>
                           ) : (
@@ -281,10 +281,10 @@ export function ApplicationBoard({ scrollSignal }: ApplicationBoardProps) {
                             ))
                           )}
                         </td>
-                        <td className="dashboard-cell-note">
+                        <td className="dashboard-cell-note" data-label="备注">
                           {todo.note || <span className="compare-cell-empty">—</span>}
                         </td>
-                        <td>
+                        <td data-label="操作">
                           {linked ? (
                             <TodoActionCell
                               item={linked}
@@ -340,8 +340,8 @@ export function ApplicationBoard({ scrollSignal }: ApplicationBoardProps) {
               暂无投递记录，可在岗位抽屉或岗位备战包中点击「加入投递看板」新建。
             </div>
           ) : (
-            <div className="dashboard-table-wrap">
-              <table className="compare-table dashboard-table">
+            <div className="dashboard-table-wrap track-card-wrap">
+              <table className="compare-table dashboard-table track-card-table">
                 <thead>
                   <tr>
                     <th scope="col" className="compare-table-index">

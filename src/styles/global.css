@@ -8830,4 +8830,243 @@ body {
   overflow: hidden;
 }
 
+/* ====================================================================
+   S49 移动端适配补齐（本段仅在文件末尾追加，不改任何既有行）
+   覆盖 P11 投递追踪表格卡片化、P12 移动端侧栏收起。
+   纪律：色值只取 :root 既有 token，零新增 hex/rgba、零 !important；
+   不改 .tab-panel 的 640px 锁定；>768px 桌面形态与既有盒尺寸完全不受影响。
+   ==================================================================== */
+
+/* ---- P12 移动端导航开关：桌面端恒不渲染，不占位、不进栅格、不改既有 DOM 盒尺寸 ---- */
+.sidebar-mobile-toggle {
+  display: none;
+}
+
+/* ---- 窄屏（≤768）：侧栏收起为一行开关，投递追踪两张表降级为卡片 ---- */
+@media (max-width: 768px) {
+  /* 侧栏外壳只留开关一行，纵向高度从多头芯片条压到单行 */
+  .app-sidebar {
+    padding: 6px 10px;
+  }
+
+  .sidebar-mobile-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-control);
+    background: var(--surface);
+    color: var(--text-strong);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.5;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .sidebar-mobile-toggle:hover {
+    border-color: var(--color-primary);
+    background: var(--color-primary-soft);
+  }
+
+  .sidebar-mobile-toggle:focus-visible {
+    outline: 2px solid var(--color-primary-soft);
+    outline-offset: 1px;
+  }
+
+  .sidebar-mobile-toggle-icon {
+    flex: none;
+    font-size: 14px;
+    line-height: 1;
+    color: var(--color-primary);
+  }
+
+  .sidebar-mobile-toggle-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  /* caret 与分组头同一范式：只旋转，不引发布局位移 */
+  .sidebar-mobile-toggle-caret {
+    flex: none;
+    font-size: 12px;
+    line-height: 1;
+    color: var(--text-muted);
+    transition: transform 0.15s ease;
+  }
+
+  .sidebar-mobile-toggle-caret-open {
+    transform: rotate(180deg);
+  }
+
+  /* 收起态：导航面板整体退出布局，首屏只剩一行开关；七个入口仍在 DOM 内，展开即达 */
+  .app-sidebar .sidebar-scroll {
+    display: none;
+  }
+
+  /* 展开态：沿用 ≤960 的芯片语言，纵向堆叠并在 60vh 内自滚动，
+     七个功能入口与「重看新手漫游」按钮全部可达，既不裁切也不横向溢出 */
+  .app-sidebar .sidebar-scroll-mobile-open {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    max-height: 60vh;
+    padding: 8px 0 10px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* ---- P11 投递追踪表格卡片化：与岗位池 S40 的窄屏降级保持同一套视觉语言 ---- */
+  .track-card-wrap {
+    overflow-x: visible;
+    border: none;
+    border-radius: 0;
+  }
+
+  .track-card-table {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    table-layout: auto;
+    font-size: 13px;
+  }
+
+  /* 卡片形态下表头没有意义，字段名改由每个单元格的 data-label 呈现 */
+  .track-card-table thead {
+    display: none;
+  }
+
+  .track-card-table tbody {
+    display: block;
+  }
+
+  .track-card-table tbody tr {
+    display: block;
+    margin-bottom: 10px;
+    padding: 10px 12px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-card);
+  }
+
+  .track-card-table tbody tr:last-child {
+    margin-bottom: 0;
+  }
+
+  /* 单元格改为「字段名 + 值」横排：长文本换行，绝不撑宽卡片 */
+  .track-card-table tbody th,
+  .track-card-table tbody td {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 8px;
+    width: auto;
+    min-width: 0;
+    max-width: 100%;
+    padding: 5px 0;
+    border-bottom: none;
+    background: transparent;
+    white-space: normal;
+    word-break: break-word;
+  }
+
+  /* 单个 flex 子项不得撑破卡片 */
+  .track-card-table tbody th > *,
+  .track-card-table tbody td > * {
+    min-width: 0;
+  }
+
+  /* 字段名：固定 62px 槽位，值列在多行之间保持同一左基线 */
+  .track-card-table tbody th::before,
+  .track-card-table tbody td::before {
+    content: attr(data-label);
+    flex: 0 0 62px;
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 1.6;
+    color: var(--text-muted);
+  }
+
+  /* 记录 ID 与时间列在宽表里锁了 nowrap，卡片内允许换行 */
+  .track-card-table .track-cell-id,
+  .track-card-table .track-cell-time {
+    white-space: normal;
+  }
+
+  /* 备注列宽表里锁了 160px 下限，卡片内交还给容器宽度 */
+  .track-card-table .dashboard-cell-note {
+    min-width: 0;
+  }
+
+  /* 全部投递表：行组件 ApplicationCard 不在本次白名单内，
+     字段名按 ApplicationRow 的固定列序注入（记录 ID / 岗位 / 当前态 / 备注 / 投递时间 / 更新时间 / 操作） */
+  .track-table-body .track-card-table tbody tr.track-row > th:nth-child(1)::before {
+    content: "记录 ID";
+  }
+
+  .track-table-body .track-card-table tbody tr.track-row > td:nth-child(2)::before {
+    content: "岗位";
+  }
+
+  .track-table-body .track-card-table tbody tr.track-row > td:nth-child(3)::before {
+    content: "当前态";
+  }
+
+  .track-table-body .track-card-table tbody tr.track-row > td:nth-child(4)::before {
+    content: "备注";
+  }
+
+  .track-table-body .track-card-table tbody tr.track-row > td:nth-child(5)::before {
+    content: "投递时间";
+  }
+
+  .track-table-body .track-card-table tbody tr.track-row > td:nth-child(6)::before {
+    content: "更新时间";
+  }
+
+  /* 操作格独占整行（两张表的列序末位都是操作），按钮区不再重复字段名 */
+  .track-card-table tbody tr > td:last-child {
+    display: block;
+    padding-top: 8px;
+  }
+
+  .track-card-table tbody tr > td:last-child::before {
+    content: none;
+  }
+
+  /* 展开的时间线行紧贴上方记录卡：视觉上作为同一张卡的延续，而不是另一张卡 */
+  .track-card-table tbody tr.track-timeline-row {
+    margin-top: -10px;
+    padding-top: 0;
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+    box-shadow: none;
+  }
+
+  .track-card-table tbody tr.track-timeline-row > td {
+    display: block;
+    padding: 10px 0 0;
+  }
+
+  .track-card-table tbody tr.track-timeline-row > td::before {
+    content: none;
+  }
+
+  /* 卡片内不再套第二个描边盒子 */
+  .track-card-table tbody tr.track-timeline-row .track-timeline {
+    padding: 0;
+    border: none;
+    background: transparent;
+  }
+}
+
 
