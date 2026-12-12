@@ -66,15 +66,31 @@ export function collectCityOptions(cityValues: string[]): string[] {
   return cities;
 }
 
+/**
+ * S51 关键词分词：按空白（含全角空格）拆成多个检索条件，统一小写、去空、去重并保持顺序。
+ * 单个关键词只产出一个词元，匹配口径与拆分前逐字一致（仍是子串包含、大小写不敏感）。
+ */
+export function tokenizeKeyword(rawKeyword: string): string[] {
+  const text = typeof rawKeyword === 'string' ? rawKeyword.toLowerCase() : '';
+  return [
+    ...new Set(
+      text
+        .split(/\s+/)
+        .map((token) => token.trim())
+        .filter((token) => token.length > 0),
+    ),
+  ];
+}
+
 export function filterJobs(jobs: Job[], filter: JobFilterState): Job[] {
-  const keyword = filter.keyword.trim().toLowerCase();
+  const keywordTokens = tokenizeKeyword(filter.keyword);
   return jobs.filter((job) => {
     // 城市按原子词整词相等匹配：多城岗（如「上海、杭州、嘉兴」）选任一城市都能命中，不做模糊包含
     if (filter.city && !splitCities(job.city).includes(filter.city)) return false;
     if (filter.education && job.educationRequired !== filter.education) return false;
     if (filter.direction && job.direction !== filter.direction) return false;
     if (filter.recruitType && job.recruitType !== filter.recruitType) return false;
-    if (keyword) {
+    if (keywordTokens.length > 0) {
       const haystack = [
         job.company,
         job.title,
@@ -84,7 +100,8 @@ export function filterJobs(jobs: Job[], filter: JobFilterState): Job[] {
       ]
         .join(' ')
         .toLowerCase();
-      if (!haystack.includes(keyword)) return false;
+      // S51：多关键词（空格组合）按 AND 匹配，必须全部命中；单个关键词仍是原子串包含
+      if (!keywordTokens.every((token) => haystack.includes(token))) return false;
     }
     return true;
   });

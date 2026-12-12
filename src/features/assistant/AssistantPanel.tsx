@@ -9,7 +9,7 @@ import { useEffect, useReducer, useRef, useState } from 'react';
 import { findNavSubItem } from '@/app/navConfig';
 import type { TabKey } from '@/app/navConfig';
 import type { AssistantCard, AssistantMessage } from '@/types';
-import { resolveUserMessage } from './assistantActions';
+import { ASSISTANT_QUICK_COMMANDS, resolveUserMessage } from './assistantActions';
 import {
   ASSISTANT_MODEL_DEFAULTS,
   createAnswerMessage,
@@ -44,7 +44,6 @@ interface AssistantPanelProps {
   onFirstSend: () => void;
 }
 
-const QUICK_COMMANDS = ['帮助', '找岗位', '查进度'];
 const TEXTAEA_MAX_HEIGHT = 96;
 
 function navButtonLabel(tab: TabKey): string {
@@ -539,15 +538,16 @@ export function AssistantPanel({ open, onClose, onNavigate, onFirstSend }: Assis
         </div>
 
         <div className="assistant-quick-commands">
-          {QUICK_COMMANDS.map((command) => (
+          {ASSISTANT_QUICK_COMMANDS.map((item) => (
             <button
-              key={command}
+              key={item.label}
               type="button"
               className="assistant-quick-chip"
+              title={item.command}
               disabled={state.pending}
-              onClick={() => submit(command)}
+              onClick={() => submit(item.command)}
             >
-              {command}
+              {item.label}
             </button>
           ))}
         </div>

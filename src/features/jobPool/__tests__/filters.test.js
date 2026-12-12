@@ -7,6 +7,7 @@ import {
   collectCityOptions,
   filterJobs,
   splitCities,
+  tokenizeKeyword,
 } from '../filters';
 
 function makeJob(overrides = {}) {
@@ -148,5 +149,86 @@ describe('filterJobs 城市匹配（整词相等，不做模糊包含）', () =>
     ];
     const hit = filterJobs(jobs, { ...EMPTY_FILTER, city: '杭州', education: '硕士' });
     expect(hit.map((job) => job.id)).toEqual(['JOB-B']);
+  });
+});
+
+describe('S51 关键词按空白拆分为多条件 AND 匹配', () => {
+  it('tokenizeKeyword：按空白（含全角空格）拆分、小写、去空、去重且保持顺序', () => {
+    expect(tokenizeKeyword('  杭州   数据分析 ')).toEqual(['杭州', '数据分析']);
+    expect(tokenizeKeyword('SQL sql')).toEqual(['sql']);
+    expect(tokenizeKeyword('杭州\u3000数据分析')).toEqual(['杭州', '数据分析']);
+    expect(tokenizeKeyword('   ')).toEqual([]);
+    expect(tokenizeKeyword('')).toEqual([]);
+    expect(tokenizeKeyword(undefined)).toEqual([]);
+  });
+
+  it('S51 回归：「杭州 数据分析」与「数据分析 杭州」都能命中（Q2 根因）', () => {
+    const jobs = [
+      makeJob({
+        id: 'JOB-HZ',
+        company: '杭州云帆零售科技（虚构）',
+        title: '数据分析校招生',
+        city: '杭州',
+        direction: '数据分析',
+      }),
+      makeJob({
+        id: 'JOB-SH',
+        company: '上海星槎智能科技（虚构）',
+        title: 'AI 数据分析师（校招）',
+        city: '上海',
+        direction: 'AI 数据分析',
+      }),
+    ];
+    expect(
+      filterJobs(jobs, { ...EMPTY_FILTER, keyword: '杭州 数据分析' }).map((job) => job.id),
+    ).toEqual(['JOB-HZ']);
+    expect(
+      filterJobs(jobs, { ...EMPTY_FILTER, keyword: '数据分析 杭州' }).map((job) => job.id),
+    ).toEqual(['JOB-HZ']);
+  });
+
+  it('AND 语义：只命中其中一个关键词不算命中', () => {
+    const jobs = [
+      makeJob({ id: 'JOB-A', company: '杭州云帆零售科技（虚构）', requiredSkills: ['SQL'] }),
+      makeJob({ id: 'JOB-B', company: '上海星槎智能科技（虚构）', requiredSkills: ['SQL'] }),
+      makeJob({
+        id: 'JOB-C',
+        company: '北京麦穗金融科技（虚构）',
+        requiredSkills: ['Python'],
+        preferredSkills: ['Excel'],
+      }),
+    ];
+    expect(filterJobs(jobs, { ...EMPTY_FILTER, keyword: 'SQL 杭州' }).map((job) => job.id)).toEqual(
+      ['JOB-A'],
+    );
+    expect(filterJobs(jobs, { ...EMPTY_FILTER, keyword: 'SQL Python' })).toHaveLength(0);
+  });
+
+  it('单关键词行为不变：仍按子串包含、大小写不敏感', () => {
+    const jobs = [
+      makeJob({ id: 'JOB-SQL', requiredSkills: ['SQL'] }),
+      makeJob({ id: 'JOB-PY', requiredSkills: ['Python'] }),
+    ];
+    expect(filterJobs(jobs, { ...EMPTY_FILTER, keyword: 'sql' }).map((job) => job.id)).toEqual([
+      'JOB-SQL',
+    ]);
+    expect(filterJobs(jobs, { ...EMPTY_FILTER, keyword: 'SQL' }).map((job) => job.id)).toEqual([
+      'JOB-SQL',
+    ]);
+    // 子串口径不收紧：单个「数」仍能命中标题/方向里含「数」的岗位
+    expect(filterJobs(jobs, { ...EMPTY_FILTER, keyword: '数' })).toHaveLength(2);
+  });
+
+  it('空白关键词不过滤，且多关键词可与城市等维度叠加', () => {
+    const jobs = [
+      makeJob({ id: 'JOB-HZ', company: '杭州云帆零售科技（虚构）', direction: '数据分析' }),
+    ];
+    expect(filterJobs(jobs, { ...EMPTY_FILTER, keyword: '   ' })).toHaveLength(1);
+    expect(
+      filterJobs(jobs, { ...EMPTY_FILTER, keyword: '杭州 数据分析', city: '杭州' }),
+    ).toHaveLength(1);
+    expect(
+      filterJobs(jobs, { ...EMPTY_FILTER, keyword: '杭州 数据分析', city: '上海' }),
+    ).toHaveLength(0);
   });
 });

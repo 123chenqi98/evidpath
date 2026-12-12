@@ -25,7 +25,7 @@ import {
   shouldUseModel,
 } from './assistantModel';
 import type { AssistantAnswerMeta, AssistantModelSettings } from './assistantModel';
-import { routeIntent } from './intentRouter';
+import { hasUnparsedResidual, routeIntent } from './intentRouter';
 
 /** 可识别指令示例：help/unknown/澄清卡复用同一份事实，不散播第二份文案 */
 export const ASSISTANT_COMMAND_EXAMPLES = [
@@ -36,6 +36,18 @@ export const ASSISTANT_COMMAND_EXAMPLES = [
   '解析简历',
   '帮助',
 ];
+
+/**
+ * S51 底栏快捷按钮：与帮助文本声明的六种能力一一对应（找岗位/匹配评分/对比/查进度/解析简历/帮助）。
+ * 命令原文直接复用 ASSISTANT_COMMAND_EXAMPLES，不复制第二份指令文案。
+ */
+const QUICK_COMMAND_LABELS = ['找岗位', '匹配评分', '对比', '查进度', '解析简历', '帮助'];
+
+export const ASSISTANT_QUICK_COMMANDS: Array<{ label: string; command: string }> =
+  QUICK_COMMAND_LABELS.map((label, index) => ({
+    label,
+    command: ASSISTANT_COMMAND_EXAMPLES[index],
+  }));
 
 const SEED_JOB_IDS = jobs.map((job) => job.id);
 
@@ -111,6 +123,19 @@ function buildClarifyCard(route: IntentRoute): AssistantCard {
   };
 }
 
+/** S51 抽不到实体时的澄清卡：明确说明「没有检索」，并给出可直接点的正确说法 */
+function buildSearchClarifyCard(): AssistantCard {
+  return {
+    kind: 'clarify',
+    degraded: null,
+    text:
+      '我没能从这句话里识别出岗位方向、城市或技能，所以没有直接检索，也没有把整句当成关键词。' +
+      '可以换成「找岗位 数据分析 杭州」这样的说法，或点下面的快捷指令。',
+    nav: null,
+    suggestions: ASSISTANT_COMMAND_EXAMPLES,
+  };
+}
+
 function buildHelpCard(): AssistantCard {
   return {
     kind: 'help',
@@ -142,16 +167,20 @@ function buildResumeCard(): AssistantCard {
   };
 }
 
-async function resolveFindJobs(route: IntentRoute): Promise<AssistantCard> {
-  const response = await fetchJobs();
+async function resolveFindJobs(route: IntentRoute, rawText: string): Promise<AssistantCard> {
   const keyword = route.entities.keyword;
+  // S51：没有抽到实体时绝不拿整句去搜；只剩礼貌语/泛称（如「推荐岗位」）才沿用展示前 3 条
+  if (!keyword && hasUnparsedResidual(rawText)) return buildSearchClarifyCard();
+
+  const response = await fetchJobs();
   const matched = filterJobsByKeyword(response.items, keyword);
   const text =
     matched.length > 0
       ? keyword
-        ? `按「${keyword}」筛选到 ${matched.length} 个岗位（最多展示 3 条），均来自虚构种子。`
+        ? // S51：实体检索会同时命中虚构种子与远程聚合条目，不再声称「均来自虚构种子」
+          `按「${keyword}」匹配到 ${matched.length} 个岗位（最多展示 3 条），虚构种子与远程校招源混合展示。`
         : `为你展示前 ${matched.length} 个虚构校招岗位，可在岗位池继续筛选。`
-      : `没有找到包含「${keyword}」的岗位，可换个关键词，或到岗位池浏览全部虚构岗位。`;
+      : `没有找到包含「${keyword}」的岗位，可换个关键词，或到岗位池浏览全部岗位。`;
   return {
     kind: 'jobs',
     // 岗位列表接口无 degraded 字段：虚构种子本身即离线数据，按无 key 下恒 true 标注
@@ -254,7 +283,7 @@ async function resolveModelAnswer(
 }
 
 /** 既有确定性链路：意图路由 + 现有接口，无 Key 时行为与 S11 完全一致 */
-async function resolveDeterministic(route: IntentRoute): Promise<AssistantCard> {
+async function resolveDeterministic(route: IntentRoute, rawText: string): Promise<AssistantCard> {
   switch (route.intent) {
     case 'help':
       return buildHelpCard();
@@ -274,7 +303,7 @@ async function resolveDeterministic(route: IntentRoute): Promise<AssistantCard> 
       return resolveCompare(route);
 
     case 'find_jobs':
-      return resolveFindJobs(route);
+      return resolveFindJobs(route, rawText);
 
     case 'progress':
       return resolveProgress();
@@ -300,5 +329,5 @@ export async function resolveUserMessage(
     if (reply) return reply;
   }
 
-  return { kind: 'card', card: await resolveDeterministic(route) };
+  return { kind: 'card', card: await resolveDeterministic(route, rawText) };
 }

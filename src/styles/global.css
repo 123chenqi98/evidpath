@@ -9259,4 +9259,7 @@ body {
   }
 }
 
-
+/* S51 六项快捷指令：沿用既有 chip 样式与色值，仅在面板宽度不足时逐行换行，不撑高固定底栏 */
+.assistant-quick-commands {
+  flex-wrap: wrap;
+}

@@ -1,6 +1,12 @@
 // S11 意图路由纯函数测试：node 环境，不依赖 DOM/fetch；种子合法性由路由内部静态白名单判定。
 import { describe, expect, it } from 'vitest';
-import { extractJobIds, extractKeyword, routeIntent } from '../intentRouter';
+import {
+  extractJobIds,
+  extractKeyword,
+  extractSearchEntities,
+  hasUnparsedResidual,
+  routeIntent,
+} from '../intentRouter';
 
 describe('七意图代表性输入归类', () => {
   it('help：帮助指令', () => {
@@ -133,5 +139,62 @@ describe('空输入与噪声稳定性', () => {
 
   it('四位数字不会被截断成三位 id', () => {
     expect(extractJobIds('JOB-0011 匹配')).toEqual([]);
+  });
+});
+
+describe('S51 自然语言实体抽取（不再把整句当关键词）', () => {
+  it('「我想去杭州做数据分析」抽出城市与方向，关键词不含口语整句（Q1 根因）', () => {
+    const entities = extractSearchEntities('我想去杭州做数据分析');
+    expect(entities.cities).toEqual(['杭州']);
+    expect(entities.directions).toEqual(['数据分析']);
+    expect(entities.keyword).toBe('杭州 数据分析');
+    expect(entities.keyword).not.toContain('我想去');
+  });
+
+  it('routeIntent 的 find_jobs 关键词即实体词，不再是整句残句', () => {
+    const route = routeIntent('我想去杭州做数据分析');
+    expect(route.intent).toBe('find_jobs');
+    expect(route.entities.keyword).toBe('杭州 数据分析');
+  });
+
+  it('长词优先：AI 数据分析 不会被降级成通用数据分析', () => {
+    expect(extractSearchEntities('上海的 AI 数据分析岗').directions).toEqual(['AI 数据分析']);
+  });
+
+  it('方向别名归一到种子 direction 同词：商业分析→BI 分析、数仓/数据仓库→数据研发', () => {
+    expect(extractSearchEntities('想找商业分析的岗位').directions).toEqual(['BI 分析']);
+    expect(extractSearchEntities('数据仓库方向').directions).toEqual(['数据研发']);
+    expect(extractSearchEntities('数仓').directions).toEqual(['数据研发']);
+  });
+
+  it('技能词识别大小写不敏感且按出现顺序去重', () => {
+    const entities = extractSearchEntities('会 SQL 和 python，sql 熟练');
+    expect(entities.skills).toEqual(['SQL', 'Python']);
+    expect(entities.keyword).toBe('SQL Python');
+  });
+
+  it('城市 + 方向 + 技能组合按原文顺序拼接', () => {
+    expect(extractSearchEntities('杭州 数据分析 SQL').keyword).toBe('杭州 数据分析 SQL');
+  });
+
+  it('抽不到实体时返回空关键词，绝不回吐整句（由编排层回落澄清）', () => {
+    const entities = extractSearchEntities('随便看看吧');
+    expect(entities.keyword).toBe('');
+    expect(entities.cities).toEqual([]);
+    expect(entities.directions).toEqual([]);
+    expect(entities.skills).toEqual([]);
+  });
+
+  it('空输入、纯标点与非字符串输入安全返回空结构', () => {
+    expect(extractSearchEntities('').keyword).toBe('');
+    expect(extractSearchEntities('！！！，。').keyword).toBe('');
+    expect(extractSearchEntities(undefined).keyword).toBe('');
+  });
+
+  it('hasUnparsedResidual：泛泛而谈为 false，有具体但抽不到实体的诉求为 true', () => {
+    expect(hasUnparsedResidual('推荐岗位')).toBe(false);
+    expect(hasUnparsedResidual('帮我找个好工作')).toBe(false);
+    expect(hasUnparsedResidual('随便推荐几个岗位')).toBe(true);
+    expect(hasUnparsedResidual('我想去杭州做数据分析')).toBe(true);
   });
 });
