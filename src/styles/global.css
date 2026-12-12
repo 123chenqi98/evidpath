@@ -9069,4 +9069,194 @@ body {
   }
 }
 
+/* ============================================================================
+   S50 流程效率与下一步引导（仅末尾追加，不改既有 .tab-panel / .cluster-runbar 等锁定几何）
+   · 决策集群「快速跑完（自动签批）」模式条、阶段卡自动签批徽标
+   · 简历解析完成后的下一步主 CTA
+   全部复用 :root 既有 token，零新增 hex/rgba，无 !important。
+   ============================================================================ */
+.cluster-auto-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--color-accent);
+  border-radius: var(--radius-card);
+  padding: 12px 16px;
+}
+
+.cluster-auto-copy {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  min-width: 0;
+  flex: 1 1 460px;
+}
+
+.cluster-auto-tag {
+  flex: none;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: var(--canvas);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  padding: 3px 10px;
+}
+
+/* 快速模式开启态：与关闭态明确分层，避免两种签批模式视觉混淆 */
+.cluster-auto-tag-on {
+  color: var(--color-primary-strong);
+  background: var(--color-primary-soft);
+  border-color: var(--color-primary);
+}
+
+.cluster-auto-desc {
+  margin: 0;
+  max-width: 620px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-muted);
+}
+
+.cluster-auto-notice {
+  flex: 1 0 100%;
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--text-strong);
+}
+
+.cluster-auto-btn {
+  flex: none;
+  height: 34px;
+}
+
+/* 阶段卡头部：自动签批徽标与状态胶囊同排，门禁处即可看到当前签批模式 */
+.cluster-agent-flags {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cluster-auto-badge {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-primary-strong);
+  background: var(--color-primary-soft);
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-pill);
+  padding: 3px 10px;
+  white-space: nowrap;
+}
+
+/* 简历解析完成后的下一步引导：主 CTA 实心、次 CTA 描边，层级不复用 */
+.resume-next-step {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  margin: 0 0 calc(var(--space) * 2);
+  padding: 16px;
+  background: var(--color-primary-soft);
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-card);
+}
+
+.resume-next-copy {
+  min-width: 0;
+  flex: 1 1 420px;
+}
+
+.resume-next-copy h3 {
+  margin: 0 0 6px;
+  font-size: 15px;
+  color: var(--color-primary-strong);
+}
+
+.resume-next-copy p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--text-base);
+}
+
+.resume-next-actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.resume-next-primary {
+  height: 38px;
+  padding: 0 18px;
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-control);
+  background: var(--color-primary);
+  color: var(--surface);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.resume-next-primary:hover {
+  background: var(--color-primary-strong);
+  border-color: var(--color-primary-strong);
+}
+
+.resume-next-primary:focus-visible {
+  outline: 2px solid var(--color-primary-strong);
+  outline-offset: 1px;
+}
+
+.resume-next-secondary {
+  height: 38px;
+  padding: 0 16px;
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--color-primary-strong);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.resume-next-secondary:hover {
+  border-color: var(--color-primary-strong);
+}
+
+.resume-next-secondary:focus-visible {
+  outline: 2px solid var(--color-primary-strong);
+  outline-offset: 1px;
+}
+
+@media (max-width: 640px) {
+  .cluster-auto-btn {
+    width: 100%;
+  }
+
+  .resume-next-actions {
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .resume-next-primary,
+  .resume-next-secondary {
+    width: 100%;
+  }
+}
+
 

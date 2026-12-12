@@ -7,10 +7,13 @@ import {
   clusterReducer,
   countApprovedStages,
   countFinishedStages,
+  countRemainingStages,
   createInitialState,
+  firstOpenStageKey,
   formatReviewTime,
   getStageReviews,
   isOverallDegraded,
+  nextAutoApproveStep,
   nextStageKey,
 } from '../clusterReducer';
 
@@ -366,5 +369,167 @@ describe('formatReviewTime 纯函数', () => {
   it('单位数月日时分自动补零', () => {
     const at = new Date(2026, 0, 5, 8, 7).getTime();
     expect(formatReviewTime(at)).toBe('2026-01-05 08:07');
+  });
+});
+
+describe('S50 快速模式单步决策 nextAutoApproveStep', () => {
+  it('初始状态先返回 run：阶段必须先真实执行，绝不允许直接签批', () => {
+    const step = nextAutoApproveStep(createInitialState('JOB-001'));
+    expect(step).toEqual({ kind: 'run', stageKey: 'screen' });
+  });
+
+  it('停在门禁（blocked）才返回 approve，且目标是该阶段', () => {
+    const state = runToBlocked(createInitialState('JOB-001'), 'screen');
+    expect(nextAutoApproveStep(state)).toEqual({ kind: 'approve', stageKey: 'screen' });
+  });
+
+  it('running 阶段返回 stop(stage_running)：结果未回来前不签批', () => {
+    const state = stateWithStatuses('JOB-001', ['running']);
+    expect(nextAutoApproveStep(state)).toEqual({
+      kind: 'stop',
+      reason: 'stage_running',
+      stageKey: 'screen',
+    });
+  });
+
+  it('failed 阶段返回 stop(stage_failed) 交回人工', () => {
+    let state = createInitialState('JOB-001');
+    state = clusterReducer(state, { type: 'run_start', stageKey: 'screen' });
+    state = clusterReducer(state, {
+      type: 'run_success',
+      stageKey: 'screen',
+      result: failedResult('screen'),
+      durationMs: 60,
+    });
+    expect(nextAutoApproveStep(state)).toEqual({
+      kind: 'stop',
+      reason: 'stage_failed',
+      stageKey: 'screen',
+    });
+  });
+
+  it('rejected 阶段返回 stop(stage_rejected)：驳回语义只属于人工', () => {
+    let state = runToBlocked(createInitialState('JOB-001'), 'screen');
+    state = clusterReducer(state, {
+      type: 'reject',
+      stageKey: 'screen',
+      reason: '证据不足',
+      at: 800,
+    });
+    expect(nextAutoApproveStep(state)).toEqual({
+      kind: 'stop',
+      reason: 'stage_rejected',
+      stageKey: 'screen',
+    });
+  });
+
+  it('finished 后返回 stop(finished)，不重复签批', () => {
+    let state = createInitialState('JOB-001');
+    CLUSTER_STAGE_KEYS.forEach((key, index) => {
+      state = runToBlocked(state, key);
+      state = clusterReducer(state, { type: 'approve', stageKey: key, at: 900 + index });
+    });
+    expect(state.finished).toBe(true);
+    expect(nextAutoApproveStep(state)).toEqual({
+      kind: 'stop',
+      reason: 'finished',
+      stageKey: null,
+    });
+  });
+
+  it('用户回看已完成阶段不打断推进：仍驱动第一个未签批阶段', () => {
+    let state = runToBlocked(createInitialState('JOB-001'), 'screen');
+    state = clusterReducer(state, { type: 'approve', stageKey: 'screen', at: 950 });
+    state = runToBlocked(state, 'diagnose');
+    state = clusterReducer(state, { type: 'focus_stage', stageKey: 'screen' });
+    expect(state.activeStageKey).toBe('screen');
+    expect(nextAutoApproveStep(state)).toEqual({ kind: 'approve', stageKey: 'diagnose' });
+  });
+});
+
+describe('S50 快速模式全链路（自动签批仍逐段真实执行）', () => {
+  it('一次开启即跑完五阶段：每阶段真实执行一次、五条 approved 记录、finished=true', () => {
+    let state = createInitialState('JOB-001');
+    const runLog = [];
+    let stopReason = null;
+
+    // 模拟组件层驱动循环：run 时真实下发 run_start→run_success，approve 时才写签批记录
+    for (let guard = 0; guard < 50; guard += 1) {
+      const step = nextAutoApproveStep(state);
+      if (step.kind === 'stop') {
+        stopReason = step.reason;
+        break;
+      }
+      if (step.kind === 'run') {
+        runLog.push(step.stageKey);
+        state = clusterReducer(state, { type: 'run_start', stageKey: step.stageKey });
+        state = clusterReducer(state, {
+          type: 'run_success',
+          stageKey: step.stageKey,
+          result: doneResult(step.stageKey),
+          durationMs: 90,
+        });
+        continue;
+      }
+      // 铁律：approve 只能落在已产出真实结果并停在门禁的阶段
+      expect(state.stages[step.stageKey].status).toBe('blocked');
+      expect(state.stages[step.stageKey].result).not.toBeNull();
+      state = clusterReducer(state, {
+        type: 'approve',
+        stageKey: step.stageKey,
+        at: 2000 + runLog.length,
+      });
+    }
+
+    expect(stopReason).toBe('finished');
+    // 五个阶段各真实执行一次且顺序不变，证明快速模式没有「直接跳到完成」
+    expect(runLog).toEqual(CLUSTER_STAGE_KEYS);
+    expect(state.finished).toBe(true);
+    CLUSTER_STAGE_KEYS.forEach((key) => {
+      expect(state.stages[key].status).toBe('done');
+      expect(state.stages[key].durationMs).toBe(90);
+      expect(state.stages[key].reviews).toHaveLength(1);
+      expect(state.stages[key].reviews[0].decision).toBe('approved');
+    });
+  });
+
+  it('中途阶段执行失败即停止自动签批，后续阶段保持 pending 不越权推进', () => {
+    let state = runToBlocked(createInitialState('JOB-001'), 'screen');
+    state = clusterReducer(state, { type: 'approve', stageKey: 'screen', at: 3000 });
+    state = clusterReducer(state, { type: 'run_start', stageKey: 'diagnose' });
+    state = clusterReducer(state, {
+      type: 'run_success',
+      stageKey: 'diagnose',
+      result: failedResult('diagnose'),
+      durationMs: 70,
+    });
+
+    const step = nextAutoApproveStep(state);
+    expect(step).toEqual({ kind: 'stop', reason: 'stage_failed', stageKey: 'diagnose' });
+    // 失败不被自动重跑、后面三段也不会被跳过执行
+    (['plan', 'interview', 'track']).forEach((key) => {
+      expect(state.stages[key].status).toBe('pending');
+      expect(state.stages[key].result).toBeNull();
+    });
+    expect(state.stages.diagnose.reviews).toEqual([]);
+    expect(state.finished).toBe(false);
+  });
+});
+
+describe('S50 待签批阶段口径', () => {
+  it('firstOpenStageKey 返回第一个未 done 阶段，全 done 时返回 null', () => {
+    expect(firstOpenStageKey(createInitialState('JOB-001'))).toBe('screen');
+    const partial = stateWithStatuses('JOB-001', ['done', 'done', 'blocked', 'pending', 'pending']);
+    expect(firstOpenStageKey(partial)).toBe('plan');
+    const allDone = stateWithStatuses('JOB-001', ['done', 'done', 'done', 'done', 'done']);
+    expect(firstOpenStageKey(allDone)).toBeNull();
+  });
+
+  it('countRemainingStages 只数未签批阶段，供快速模式按钮「剩余 N 阶段」使用', () => {
+    expect(countRemainingStages(createInitialState('JOB-001'))).toBe(5);
+    const partial = stateWithStatuses('JOB-001', ['done', 'done', 'blocked', 'failed', 'pending']);
+    expect(countRemainingStages(partial)).toBe(3);
+    const allDone = stateWithStatuses('JOB-001', ['done', 'done', 'done', 'done', 'done']);
+    expect(countRemainingStages(allDone)).toBe(0);
   });
 });

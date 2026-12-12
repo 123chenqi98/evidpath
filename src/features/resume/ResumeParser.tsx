@@ -9,6 +9,7 @@ import {
 } from '@/lib/api';
 import { markOnboardingStep } from '@/features/onboarding/onboardingStore';
 import { browserProfileStore } from '@/features/profile/profileStore';
+import type { TabKey } from '@/app/navConfig';
 import { ResumePrintSheet } from './ResumePrintSheet';
 import { GapAnalysisPanel } from './GapAnalysisPanel';
 import { buildResumeCoverage } from './resumeInsights';
@@ -132,7 +133,15 @@ function ChipEditor({
   );
 }
 
-export function ResumeParser() {
+interface ResumeParserProps {
+  /**
+   * S50 下一步引导：解析完成后跳转岗位池 / 决策集群。
+   * 导航能力由 App 层透传（与 Home、ApplyKit 同一套 navigate），组件自身不建路由、不碰 history。
+   */
+  onNavigate?: (tab: TabKey) => void;
+}
+
+export function ResumeParser({ onNavigate }: ResumeParserProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [result, setResult] = useState<ParsedResume | null>(null);
   const [loading, setLoading] = useState(false);
@@ -454,6 +463,36 @@ export function ResumeParser() {
                 </p>
               )}
             </section>
+
+            {/* S50 下一步引导：解析成功后立刻给出主行动入口，不再让用户停在结果页问「然后呢」；
+                原有导出/迁移等工具按钮全部保留，此处只新增导航 CTA */}
+            {onNavigate && (
+              <section className="resume-next-step" aria-label="解析完成后的下一步">
+                <div className="resume-next-copy">
+                  <h3>解析完成，下一步</h3>
+                  <p>
+                    岗位池按档案的方向、城市与技能做硬门槛筛选；决策集群用同一份档案跑五角色评估。
+                    若刚在下方「我的档案」做了校正，先点保存再出发，评分链路才会用最新事实。
+                  </p>
+                </div>
+                <div className="resume-next-actions">
+                  <button
+                    type="button"
+                    className="resume-next-primary"
+                    onClick={() => onNavigate('jobs')}
+                  >
+                    去岗位池匹配岗位
+                  </button>
+                  <button
+                    type="button"
+                    className="resume-next-secondary"
+                    onClick={() => onNavigate('cluster')}
+                  >
+                    去决策集群评估
+                  </button>
+                </div>
+              </section>
+            )}
 
             <section className="drawer-section">
               <h3>基本信息</h3>

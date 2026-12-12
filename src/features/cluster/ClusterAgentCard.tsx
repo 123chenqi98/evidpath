@@ -15,6 +15,8 @@ interface ClusterAgentCardProps {
   stage: ClusterBlueprintStage;
   node: StageNode;
   evidenceOpen: boolean;
+  /** S50 快速模式开关：开启时在阶段卡上明示「自动签批」，避免用户误以为门禁被绕过 */
+  autoApprove?: boolean;
   onToggleEvidence: () => void;
 }
 
@@ -95,7 +97,13 @@ function EvidenceRefList({ refs }: { refs: ClusterEvidenceRef[] }) {
   );
 }
 
-export function ClusterAgentCard({ stage, node, evidenceOpen, onToggleEvidence }: ClusterAgentCardProps) {
+export function ClusterAgentCard({
+  stage,
+  node,
+  evidenceOpen,
+  autoApprove = false,
+  onToggleEvidence,
+}: ClusterAgentCardProps) {
   const hasEvidence = (node.result?.evidenceRefs.length ?? 0) > 0;
   const degraded = node.result?.degraded === true;
 
@@ -106,9 +114,12 @@ export function ClusterAgentCard({ stage, node, evidenceOpen, onToggleEvidence }
           <span className="cluster-agent-order">第 {stage.order} 阶段</span>
           <h3 className="cluster-agent-role">{stage.role}</h3>
         </div>
-        <span className={`cluster-status-pill cluster-status-${node.status}`}>
-          {STAGE_STATUS_LABEL[node.status]}
-        </span>
+        <div className="cluster-agent-flags">
+          {autoApprove && <span className="cluster-auto-badge">自动签批</span>}
+          <span className={`cluster-status-pill cluster-status-${node.status}`}>
+            {STAGE_STATUS_LABEL[node.status]}
+          </span>
+        </div>
       </header>
 
       <p className="cluster-agent-duty">{stage.responsibility}</p>

@@ -86,6 +86,45 @@ export function nextStageKey(stageKey: ClusterStageKey): ClusterStageKey | null 
   return CLUSTER_STAGE_KEYS[index + 1];
 }
 
+/** S50 快速模式的目标阶段：第一个未签批（status !== 'done'）的阶段；五阶段全 done 时返回 null */
+export function firstOpenStageKey(state: ClusterState): ClusterStageKey | null {
+  return CLUSTER_STAGE_KEYS.find((key) => state.stages[key].status !== 'done') ?? null;
+}
+
+/** S50 快速模式必须交回人工的停止原因：完成、在途、失败、驳回 */
+export type ClusterAutoStopReason =
+  | 'finished'
+  | 'stage_running'
+  | 'stage_failed'
+  | 'stage_rejected';
+
+/**
+ * S50 快速模式（自动签批）的单步决策：组件层按此结论下发动作。
+ * kind='run'     → 阶段尚未执行，必须先真实下发一次阶段请求；
+ * kind='approve' → 阶段已停在 blocked（已产出真实结果），自动签批并继续；
+ * kind='stop'    → 完成或需人工介入，立即退出快速模式。
+ * 铁律：approve 只在 blocked 出现，pending 一律先 run，因此快速模式不可能跳过真实执行。
+ */
+export type ClusterAutoStep =
+  | { kind: 'run'; stageKey: ClusterStageKey }
+  | { kind: 'approve'; stageKey: ClusterStageKey }
+  | { kind: 'stop'; reason: ClusterAutoStopReason; stageKey: ClusterStageKey | null };
+
+export function nextAutoApproveStep(state: ClusterState): ClusterAutoStep {
+  if (state.finished) return { kind: 'stop', reason: 'finished', stageKey: null };
+  const stageKey = firstOpenStageKey(state);
+  // 防御：finished 未置位但五阶段全 done 时同样视为完成，绝不重复签批
+  if (!stageKey) return { kind: 'stop', reason: 'finished', stageKey: null };
+
+  const status = state.stages[stageKey].status;
+  if (status === 'pending') return { kind: 'run', stageKey };
+  if (status === 'blocked') return { kind: 'approve', stageKey };
+  if (status === 'running') return { kind: 'stop', reason: 'stage_running', stageKey };
+  if (status === 'failed') return { kind: 'stop', reason: 'stage_failed', stageKey };
+  // rejected：驳回语义只属于人工，快速模式不得自动重跑或跳过
+  return { kind: 'stop', reason: 'stage_rejected', stageKey };
+}
+
 /** S17 审阅时间格式化：纯函数、本地时区、零环境依赖，固定时间戳断言可重放 */
 export function formatReviewTime(at: number): string {
   const date = new Date(at);
@@ -256,6 +295,11 @@ export function countFinishedStages(state: ClusterState): number {
       status === 'rejected'
     );
   }).length;
+}
+
+/** S50 待签批阶段数（status !== 'done'）：快速模式按钮「剩余 N 阶段」的唯一口径 */
+export function countRemainingStages(state: ClusterState): number {
+  return CLUSTER_STAGE_KEYS.filter((key) => state.stages[key].status !== 'done').length;
 }
 
 /** 任一已完成阶段处于降级态时，整体展示离线快照徽标 */

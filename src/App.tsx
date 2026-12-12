@@ -232,7 +232,8 @@ function App() {
                 {tab === 'jobs' && (
                   <JobPool onGuestEnter={handleGuestEnter} onLaunchCluster={handleLaunchCluster} />
                 )}
-                {tab === 'resume' && <ResumeParser />}
+                {/* S50 解析完成后的「去岗位池 / 去决策集群」CTA 复用同一个 navigate，不自建路由 */}
+                {tab === 'resume' && <ResumeParser onNavigate={navigate} />}
                 {tab === 'applications' && <ApplicationBoard scrollSignal={boardScrollSignal} />}
                 {tab === 'cluster' && (
                   <Suspense
