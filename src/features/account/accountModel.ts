@@ -194,7 +194,7 @@ export function buildInventory(
       unit: '条',
       scope: 'server',
       detail: applications.available
-        ? '演示服务中的数据快照；不占用本机存储，可在投递页一键重置为初始样例'
+        ? '演示服务内存快照；不属于本机可清除数据，仅在演示服务重启时回到初始样例'
         : '演示服务暂不可用，本次未能读取投递记录（不影响本机数据导出）',
     },
     {

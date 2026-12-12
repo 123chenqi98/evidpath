@@ -141,7 +141,7 @@ export function ApplicationBoard({ scrollSignal }: ApplicationBoardProps) {
       <div className="board-head">
         <div>
           <h2>投递追踪</h2>
-          <p>KPI、行内待办、七态表格与时间线一站式追踪；当前为演示环境，记录保存在服务端，可随时一键重置为初始样例</p>
+          <p>KPI、行内待办、七态表格与时间线一站式追踪；当前为演示环境，记录存于服务端内存，仅在演示服务重启时回到初始样例</p>
         </div>
         <div className="board-head-right">
           <span className="board-count">共 {items.length} 条</span>
