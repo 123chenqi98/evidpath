@@ -9398,3 +9398,15 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+/* S52 折叠动作词：与描述文案分离，明确切换的是「紧凑目录 ↔ 完整信息」，纯既有 token */
+.compare-remote-fold-action {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-primary-strong);
+  white-space: nowrap;
+}

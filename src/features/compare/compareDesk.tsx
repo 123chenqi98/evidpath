@@ -186,12 +186,9 @@ export function CompareDesk() {
                   aria-expanded={remoteOpen}
                   onClick={() => setRemoteOpen((open) => !open)}
                 >
-                  <span className="compare-remote-fold-text">远程校招源 <b>{remoteJobs.length}</b> 个岗位 · 仅外链，不参与引擎对比，{remoteOpen ? '点击收起' : '点击展开'}</span>
-                  <span
-                    className={remoteOpen ? 'evidence-caret evidence-caret-open' : 'evidence-caret'}
-                    aria-hidden="true"
-                  >
-                    ▾
+                  <span className="compare-remote-fold-text">远程校招源 <b>{remoteJobs.length}</b> 个岗位 · 仅外链，不参与引擎对比</span>
+                  <span className="compare-remote-fold-action">
+                    {remoteOpen ? '收起完整信息 ▴' : '展开完整信息 ▾'}
                   </span>
                 </button>
 
