@@ -112,7 +112,7 @@ export function BattlePackPanel({ jobId }: BattlePackPanelProps) {
         <h3>岗位备战包 · {pack.jobTitle}</h3>
         <p>
           引擎 {pack.engineVersion} · 决策 {pack.decision ?? '暂无'} · 总分 {pack.totalScore ?? '暂无'}
-          {pack.overallDegraded ? ' · 离线分析快照' : ''}
+          {pack.overallDegraded ? ' · 离线快照（规则生成）' : ''}
         </p>
       </header>
 

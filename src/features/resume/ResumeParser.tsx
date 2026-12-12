@@ -481,14 +481,14 @@ export function ResumeParser() {
                 ))}
               </div>
 
-              {/* S25 联系方式行：手机/邮箱，null 显示未识别 */}
+              {/* S25 联系方式行：手机/邮箱，null 显示「简历原文未包含」 */}
               <div className="resume-insight-contact">
                 <span className="resume-insight-field-label">联系方式</span>
                 <span className="gate-chip">
-                  手机<b>{result.contacts?.phone ?? '未识别'}</b>
+                  手机<b>{result.contacts?.phone ?? '简历原文未包含'}</b>
                 </span>
                 <span className="gate-chip">
-                  邮箱<b>{result.contacts?.email ?? '未识别'}</b>
+                  邮箱<b>{result.contacts?.email ?? '简历原文未包含'}</b>
                 </span>
                 <span
                   className={`resume-insight-badge${

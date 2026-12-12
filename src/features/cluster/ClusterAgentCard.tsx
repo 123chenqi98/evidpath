@@ -113,8 +113,12 @@ export function ClusterAgentCard({ stage, node, evidenceOpen, onToggleEvidence }
 
       <p className="cluster-agent-duty">{stage.responsibility}</p>
       {degraded && (
-        <p className="cluster-agent-degraded" role="status">
-          离线分析快照{node.result?.degradeReason ? `（${node.result.degradeReason}）` : ''}
+        <p
+          className="cluster-agent-degraded"
+          role="status"
+          data-degrade-code={node.result?.degradeReason ?? undefined}
+        >
+          当前为离线快照：未接入外部模型，本阶段结论由确定性规则生成
         </p>
       )}
       <p className="cluster-agent-conclusion">{buildConclusion(node.result)}</p>

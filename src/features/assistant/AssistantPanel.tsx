@@ -79,7 +79,7 @@ function ErrorCardView({
 function DegradedBadge() {
   return (
     <span className="assistant-badge" role="status">
-      离线分析快照
+      离线快照 · 规则生成
     </span>
   );
 }

@@ -93,8 +93,8 @@ export function InterviewPrepPanel({ jobId }: InterviewPrepPanelProps) {
   return (
     <section className="interview-prep">
       {degraded && (
-        <div className="degraded-banner" role="status">
-          当前为离线题单快照{degradeReason ? `（${degradeReason}）` : ''}：题目与要点由确定性规则生成，题干未经语义层润色
+        <div className="degraded-banner" role="status" data-degrade-code={degradeReason ?? undefined}>
+          当前为离线题单快照：未接入外部模型，题目与要点由确定性规则生成，题干未经模型润色
         </div>
       )}
 

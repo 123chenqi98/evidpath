@@ -122,9 +122,12 @@ export function GapAnalysisPanel() {
       {!catalogLoading && !catalogError && catalog && (
         <>
           {catalog.degraded && (
-            <div className="degraded-banner" role="status">
-              岗位目录当前为降级快照{catalog.degradeReason ? `（${catalog.degradeReason}）` : ''}
-              ，仅展示已聚合岗位
+            <div
+              className="degraded-banner"
+              role="status"
+              data-degrade-code={catalog.degradeReason ?? undefined}
+            >
+              岗位目录当前为离线快照：未接入外部模型，仅展示已聚合岗位
             </div>
           )}
 
@@ -166,10 +169,12 @@ export function GapAnalysisPanel() {
           {jobId && !matchLoading && !matchError && matchData && report && (
             <div className="gap-report">
               {matchData.degraded && (
-                <div className="degraded-banner" role="status">
-                  当前为离线分析快照
-                  {matchData.degradeReason ? `（${matchData.degradeReason}）` : ''}
-                  ：结论由确定性规则与预置证据生成
+                <div
+                  className="degraded-banner"
+                  role="status"
+                  data-degrade-code={matchData.degradeReason ?? undefined}
+                >
+                  当前为离线快照：未接入外部模型，结论由确定性规则与预置证据生成
                 </div>
               )}
 

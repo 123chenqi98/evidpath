@@ -141,7 +141,7 @@ export function ApplicationBoard({ scrollSignal }: ApplicationBoardProps) {
       <div className="board-head">
         <div>
           <h2>投递追踪</h2>
-          <p>KPI、行内待办、七态表格与时间线一站式追踪；服务端内存态、重启即回演示种子</p>
+          <p>KPI、行内待办、七态表格与时间线一站式追踪；当前为演示环境，记录保存在服务端，可随时一键重置为初始样例</p>
         </div>
         <div className="board-head-right">
           <span className="board-count">共 {items.length} 条</span>
@@ -189,7 +189,7 @@ export function ApplicationBoard({ scrollSignal }: ApplicationBoardProps) {
             <>
               {overview.overallDegraded && (
                 <div className="degraded-banner" role="status">
-                  离线分析快照：语义层未连通，当前指标由确定性规则与预置证据聚合生成，数字口径仍可完整追溯。
+                  当前为离线快照：未接入外部模型，指标由确定性规则与预置证据聚合生成，数字口径仍可完整追溯。
                 </div>
               )}
               <div className="track-kpi-grid">

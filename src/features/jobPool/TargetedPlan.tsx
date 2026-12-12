@@ -91,8 +91,8 @@ export function TargetedPlan({ jobId }: TargetedPlanProps) {
   return (
     <section className="targeted-plan">
       {degraded && (
-        <div className="degraded-banner" role="status">
-          当前为离线方案快照{degradeReason ? `（${degradeReason}）` : ''}：动作与证据由确定性规则生成，措辞未经语义层润色
+        <div className="degraded-banner" role="status" data-degrade-code={degradeReason ?? undefined}>
+          当前为离线方案快照：未接入外部模型，动作与证据由确定性规则生成，措辞未经模型润色
         </div>
       )}
 

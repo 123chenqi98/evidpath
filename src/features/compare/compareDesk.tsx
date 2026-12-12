@@ -245,9 +245,12 @@ export function CompareDesk() {
         {!loading && comparison && !comparison.allFailed && (
           <>
             {comparison.overallDegraded && (
-              <div className="degraded-banner" role="status">
-                当前为离线分析快照（{comparison.degradeReasons.join('、') || '语义层未连通'}
-                ）：对比与排序由确定性规则与预置证据聚合生成
+              <div
+                className="degraded-banner"
+                role="status"
+                data-degrade-code={comparison.degradeReasons.join('、') || undefined}
+              >
+                当前为离线快照：未接入外部模型，对比与排序由确定性规则与预置证据聚合生成
               </div>
             )}
             {comparison.deduped && (

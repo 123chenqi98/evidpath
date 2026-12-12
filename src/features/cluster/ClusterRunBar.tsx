@@ -36,7 +36,7 @@ export function ClusterRunBar({ blueprint, state }: ClusterRunBarProps) {
         </span>
         {degraded && (
           <span className="cluster-degraded-badge" role="status">
-            离线分析快照
+            离线快照 · 规则生成
           </span>
         )}
         <span className="cluster-runbar-duration">本阶段耗时：{durationText}</span>

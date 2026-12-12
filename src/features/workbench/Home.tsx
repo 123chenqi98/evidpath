@@ -84,7 +84,7 @@ export function Home({ onNavigate }: HomeProps) {
         <div className="workbench-body">
           {model.degraded && (
             <div className="degraded-banner" role="status">
-              离线分析快照：语义层未连通，当前首页指标由确定性规则与预置证据聚合生成，数字口径仍可完整追溯。
+              当前为离线快照：未接入外部模型，首页指标由确定性规则与预置证据聚合生成，数字口径仍可完整追溯。
             </div>
           )}
 
