@@ -9263,3 +9263,138 @@ body {
 .assistant-quick-commands {
   flex-wrap: wrap;
 }
+
+/* ---- S52 对比页远程岗位区默认收起：折叠入口复用 track-review-head 视觉语言，收起态只留公司 + 岗位首项 + 外链 ---- */
+.compare-remote-fold {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 14px;
+  min-width: 0;
+  /* 折叠只在区块内部改变高度，关闭滚动锚定，避免展开/收起触发页面自动位移 */
+  overflow-anchor: none;
+}
+
+/* 折叠入口：整行可点，min-height 固定，展开/收起时入口自身不位移 */
+.compare-remote-fold-head {
+  width: 100%;
+  min-height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--canvas);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.compare-remote-fold-head:hover {
+  border-color: var(--color-primary);
+}
+
+.compare-remote-fold-head:focus-visible {
+  outline: 2px solid var(--color-primary-soft);
+  outline-offset: 1px;
+}
+
+.compare-remote-fold-text {
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.compare-remote-fold-text b {
+  color: var(--color-primary-strong);
+  font-size: 13px;
+}
+
+/* 收起态摘要：每岗一行单行省略，远程岗位不再平铺 100+ 字岗位串 */
+.compare-remote-digest {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 6px;
+  min-width: 0;
+}
+
+.compare-remote-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--color-warning);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+
+.compare-remote-row-main {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.compare-remote-row-company {
+  flex: none;
+  max-width: 46%;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-strong);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.compare-remote-row-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.compare-remote-row-apply,
+.compare-remote-row-miss {
+  flex: none;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.compare-remote-row-apply {
+  font-weight: 600;
+  color: var(--color-primary-strong);
+  text-decoration: none;
+}
+
+/* 悬停只加下划线，不改盒尺寸，杜绝行内位移 */
+.compare-remote-row-apply:hover {
+  text-decoration: underline;
+}
+
+.compare-remote-row-apply:focus-visible {
+  outline: 2px solid var(--color-primary-strong);
+  outline-offset: 2px;
+}
+
+.compare-remote-row-miss {
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+@media (max-width: 640px) {
+  .compare-remote-digest {
+    grid-template-columns: 1fr;
+  }
+}

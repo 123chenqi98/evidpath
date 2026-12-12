@@ -15,8 +15,19 @@ import {
 const COMPARE_MIN = 2;
 const COMPARE_MAX = 5;
 
+// S52：远程岗位 title 是飞书看板原样的多岗串（常见 100+ 字），收起态只取首个岗位名，杜绝整串平铺
+function firstPosition(title: string): string {
+  const parts = title
+    .split(/[、，,；;/／|｜·\n\r]+/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  return parts[0] ?? title;
+}
+
 export function CompareDesk() {
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  // S52：远程岗位区默认收起（纯内存状态，不落 localStorage，刷新后回到收起）
+  const [remoteOpen, setRemoteOpen] = useState(false);
   const [comparison, setComparison] = useState<Comparison | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -168,46 +179,95 @@ export function CompareDesk() {
             </div>
 
             {remoteJobs.length > 0 && (
-              <>
-                <p className="compare-pick-group-label">
-                  远程校招源 · 仅展示与官方外链投递，不进入对比引擎
-                </p>
-                <div className="compare-pick-grid" role="group" aria-label="远程校招岗（不可选）">
-                  {remoteJobs.map((job) => (
-                    <div
-                      key={job.id}
-                      className="compare-pick-card compare-pick-card-remote"
-                      aria-disabled="true"
-                    >
-                      <span className="compare-pick-body">
-                        <span className="compare-pick-origin-badge">
-                          {job.origin?.sourceLabel ?? '远程校招源'}
+              <div className="compare-remote-fold">
+                <button
+                  type="button"
+                  className="compare-remote-fold-head"
+                  aria-expanded={remoteOpen}
+                  onClick={() => setRemoteOpen((open) => !open)}
+                >
+                  <span className="compare-remote-fold-text">远程校招源 <b>{remoteJobs.length}</b> 个岗位 · 仅外链，不参与引擎对比，{remoteOpen ? '点击收起' : '点击展开'}</span>
+                  <span
+                    className={remoteOpen ? 'evidence-caret evidence-caret-open' : 'evidence-caret'}
+                    aria-hidden="true"
+                  >
+                    ▾
+                  </span>
+                </button>
+
+                {/* 收起态：每岗一行，只保留公司 + 岗位首项 + 外链；不删除任何远程岗位入口 */}
+                {!remoteOpen && (
+                  <div
+                    className="compare-remote-digest"
+                    role="group"
+                    aria-label="远程校招岗（收起态：公司、岗位首项与官方外链）"
+                  >
+                    {remoteJobs.map((job) => (
+                      <div key={job.id} className="compare-remote-row">
+                        <span className="compare-remote-row-main">
+                          <span className="compare-remote-row-company">{job.company}</span>
+                          <span className="compare-remote-row-title">{firstPosition(job.title)}</span>
                         </span>
-                        <span className="compare-pick-title">{job.title}</span>
-                        <span className="compare-pick-meta">
-                          {job.company} · {job.city}
-                        </span>
-                        <span className="compare-pick-meta">
-                          {job.educationRequired} · {job.cohortRequired} · {job.recruitType}
-                        </span>
-                        <span className="compare-pick-isolate-note">
-                          远程校招源 · 暂不支持引擎对比
-                        </span>
-                        {job.origin?.applyUrl && (
+                        {job.origin?.applyUrl ? (
                           <a
-                            className="compare-pick-apply"
+                            className="compare-remote-row-apply"
                             href={job.origin.applyUrl}
                             target="_blank"
                             rel="noopener noreferrer"
                           >
                             官方外链投递
                           </a>
+                        ) : (
+                          <span className="compare-remote-row-miss">暂无外链</span>
                         )}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* 展开态：沿用既有远程卡片布局（隔离徽标 / 完整岗位串 / 官方外链），行为零回退 */}
+                {remoteOpen && (
+                  <div
+                    className="compare-pick-grid"
+                    role="group"
+                    aria-label="远程校招岗（不可选）"
+                  >
+                    {remoteJobs.map((job) => (
+                      <div
+                        key={job.id}
+                        className="compare-pick-card compare-pick-card-remote"
+                        aria-disabled="true"
+                      >
+                        <span className="compare-pick-body">
+                          <span className="compare-pick-origin-badge">
+                            {job.origin?.sourceLabel ?? '远程校招源'}
+                          </span>
+                          <span className="compare-pick-title">{job.title}</span>
+                          <span className="compare-pick-meta">
+                            {job.company} · {job.city}
+                          </span>
+                          <span className="compare-pick-meta">
+                            {job.educationRequired} · {job.cohortRequired} · {job.recruitType}
+                          </span>
+                          <span className="compare-pick-isolate-note">
+                            远程校招源 · 暂不支持引擎对比
+                          </span>
+                          {job.origin?.applyUrl && (
+                            <a
+                              className="compare-pick-apply"
+                              href={job.origin.applyUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              官方外链投递
+                            </a>
+                          )}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             )}
 
             <div className="compare-action-row">
