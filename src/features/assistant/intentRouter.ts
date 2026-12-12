@@ -277,12 +277,15 @@ function route(
 
 /**
  * 确定性意图路由：不触网、不抛错。
- * 判定顺序：help → find_jobs → compare（含 match/compare 例外）→ match → progress → resume → unknown。
+ * 判定顺序：help → find_jobs → compare（含 match/compare 例外）→ match → progress → resume
+ * → find_jobs 实体兜底 → unknown。
+ * 兜底只发生在「常规指令词全部未命中」之后，不改变任何既有意图的优先级。
  */
 export function routeIntent(rawText: string): IntentRoute {
   const safeRaw = typeof rawText === 'string' ? rawText : '';
   const normalized = normalizeText(safeRaw);
   const entities = buildEntities(safeRaw);
+  const searchKeyword = extractSearchEntities(safeRaw).keyword;
 
   // 空字符串 / 纯标点 / 纯空白：无任何有效词元
   if (normalized.length === 0) {
@@ -296,11 +299,7 @@ export function routeIntent(rawText: string): IntentRoute {
   if (includesAny(normalized, INTENT_KEYWORDS.find_jobs)) {
     // S51：找岗位只带实体词（城市/方向/技能），绝不把整句残句当关键词；
     // 抽不到实体时 keyword 为空串，由编排层回落澄清卡。
-    return route(
-      'find_jobs',
-      { ...entities, keyword: extractSearchEntities(safeRaw).keyword },
-      'ok',
-    );
+    return route('find_jobs', { ...entities, keyword: searchKeyword }, 'ok');
   }
 
   // compare 优先于 match 的唯一例外：对比词出现即进入 compare 分支，再按合法 id 数量分流
@@ -333,6 +332,13 @@ export function routeIntent(rawText: string): IntentRoute {
 
   if (includesAny(normalized, INTENT_KEYWORDS.resume)) {
     return route('resume', entities, 'ok');
+  }
+
+  // S51 实体兜底：常规指令词全部未命中、但整句抽到了实体（城市/方向/技能）时按找岗位处理，
+  // 例如「杭州有什么岗位」「我想去杭州」。keyword 仍是实体词，绝不回吐整句。
+  // 抽不到实体则保持 unknown，开放式问题继续走模型能力说明卡。
+  if (searchKeyword.length > 0) {
+    return route('find_jobs', { ...entities, keyword: searchKeyword }, 'ok');
   }
 
   return route('unknown', entities, 'unrecognized');

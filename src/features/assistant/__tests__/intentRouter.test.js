@@ -198,3 +198,59 @@ describe('S51 自然语言实体抽取（不再把整句当关键词）', () => 
     expect(hasUnparsedResidual('我想去杭州做数据分析')).toBe(true);
   });
 });
+
+describe('S51 无指令词时按实体兜底路由到找岗位', () => {
+  it('「杭州有什么岗位」：无指令词但有城市实体，改判 find_jobs', () => {
+    const route = routeIntent('杭州有什么岗位');
+    expect(route.intent).toBe('find_jobs');
+    expect(route.reason).toBe('ok');
+    expect(route.entities.keyword).toContain('杭州');
+  });
+
+  it('「有数据分析的岗位吗」：只有方向实体也改判 find_jobs', () => {
+    const route = routeIntent('有数据分析的岗位吗');
+    expect(route.intent).toBe('find_jobs');
+    expect(route.entities.keyword).toBe('数据分析');
+  });
+
+  it('「我想去杭州」：句子里只有城市实体，改判 find_jobs', () => {
+    const route = routeIntent('我想去杭州');
+    expect(route.intent).toBe('find_jobs');
+    expect(route.entities.keyword).toBe('杭州');
+  });
+
+  it('「帮我找杭州的岗位」：口语动词 + 城市，改判 find_jobs', () => {
+    const route = routeIntent('帮我找杭州的岗位');
+    expect(route.intent).toBe('find_jobs');
+    expect(route.entities.keyword).toBe('杭州');
+  });
+
+  it('「给我推荐几个数据分析岗」：含推荐词，走原 find_jobs 且关键词为实体词', () => {
+    const route = routeIntent('给我推荐几个数据分析岗');
+    expect(route.intent).toBe('find_jobs');
+    expect(route.entities.keyword).toBe('数据分析');
+    expect(route.entities.keyword).not.toContain('给我推荐');
+  });
+
+  it('技能实体同样兜底：「会 SQL 能投什么」改判 find_jobs', () => {
+    const route = routeIntent('会 SQL 能投什么');
+    expect(route.intent).toBe('find_jobs');
+    expect(route.entities.keyword).toBe('SQL');
+  });
+
+  it('不回归：带指令词的原意图优先级不变（简历/进度/匹配/对比/帮助）', () => {
+    expect(routeIntent('帮我看看简历有什么问题').intent).toBe('resume');
+    expect(routeIntent('我的投递进度').intent).toBe('progress');
+    expect(routeIntent('JOB-001 匹配评分').intent).toBe('match');
+    expect(routeIntent('对比 JOB-001 JOB-002').intent).toBe('compare');
+    expect(routeIntent('帮助').intent).toBe('help');
+  });
+
+  it('无指令词又无实体：仍是 unknown，不被兜底吞掉', () => {
+    expect(routeIntent('你好').intent).toBe('unknown');
+    expect(routeIntent('今天天气不错').intent).toBe('unknown');
+    expect(extractSearchEntities('你好').keyword).toBe('');
+    // unknown 分支的 entities.keyword 仍是 S42 依赖的残句口径，不参与检索
+    expect(routeIntent('你好').entities.keyword).toBe('你好');
+  });
+});
