@@ -9410,3 +9410,49 @@ body {
   color: var(--color-primary-strong);
   white-space: nowrap;
 }
+
+/* ---- S53 备战包操作分层：主（实心下载）> 次（描边建单）> 轻（文字款复制），纯既有 token 零新色值 ---- */
+.battle-pack-copy-btn {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--color-primary-strong);
+  padding: 0 10px;
+}
+
+.battle-pack-copy-btn:hover:not(:disabled) {
+  background: var(--color-primary-soft);
+}
+
+/* 备用下载行：主入口失效时才需要，弱化为说明文案，不与主按钮平级抢视线 */
+.battle-pack-fallback {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.battle-pack-fallback a {
+  color: var(--text-muted);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.battle-pack-fallback a:hover {
+  color: var(--color-primary-strong);
+}
+
+.battle-pack-fallback a:focus-visible {
+  outline: 2px solid var(--color-primary-soft);
+  outline-offset: 1px;
+  border-radius: var(--radius-tag);
+}
+
+/* 窄屏与按钮同口径折行，避免文字款按钮被压扁 */
+@media (max-width: 640px) {
+  .battle-pack-copy-btn {
+    padding: 8px 14px;
+  }
+}

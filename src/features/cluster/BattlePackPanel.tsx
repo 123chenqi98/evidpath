@@ -19,17 +19,25 @@ type JoinState =
   | { kind: 'joined'; message: string }
   | { kind: 'error'; message: string };
 
+type CopyState =
+  | { kind: 'idle' }
+  | { kind: 'copying' }
+  | { kind: 'copied'; message: string }
+  | { kind: 'error'; message: string };
+
 export function BattlePackPanel({ jobId }: BattlePackPanelProps) {
   const [pack, setPack] = useState<BattlePack | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [downloadError, setDownloadError] = useState<string | null>(null);
   const [joinState, setJoinState] = useState<JoinState>({ kind: 'idle' });
+  const [copyState, setCopyState] = useState<CopyState>({ kind: 'idle' });
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
     setError(null);
+    setCopyState({ kind: 'idle' });
     fetchBattlePack(jobId)
       .then((res) => {
         if (!cancelled) setPack(res.item);
@@ -60,6 +68,23 @@ export function BattlePackPanel({ jobId }: BattlePackPanelProps) {
       URL.revokeObjectURL(url);
     } catch (err: unknown) {
       setDownloadError(err instanceof Error ? err.message : 'Markdown 下载失败');
+    }
+  }
+
+  /** S53 复制全文：与主入口下载同一份 Markdown 原文，只做剪贴板投递，不落盘不建第二套下载逻辑 */
+  async function handleCopyAll() {
+    setCopyState({ kind: 'copying' });
+    const clipboard = typeof navigator === 'undefined' ? undefined : navigator.clipboard;
+    if (!clipboard || typeof clipboard.writeText !== 'function') {
+      setCopyState({ kind: 'error', message: '当前浏览器不支持自动复制，请改用「下载 Markdown」' });
+      return;
+    }
+    try {
+      const markdown = await fetchBattlePackMarkdown(jobId);
+      await clipboard.writeText(markdown);
+      setCopyState({ kind: 'copied', message: '已复制全部 Markdown' });
+    } catch {
+      setCopyState({ kind: 'error', message: '复制失败，请改用「下载 Markdown」' });
     }
   }
 
@@ -128,15 +153,16 @@ export function BattlePackPanel({ jobId }: BattlePackPanelProps) {
 
       <div className="battle-pack-actions">
         <button type="button" className="cluster-btn cluster-btn-primary" onClick={handleBlobDownload}>
-          下载 Markdown（前端 Blob）
+          下载 Markdown
         </button>
-        <a
-          className="cluster-btn cluster-btn-secondary"
-          href={battlePackMarkdownUrl(jobId)}
-          download={`battle-pack-${jobId}.md`}
+        <button
+          type="button"
+          className="cluster-btn battle-pack-copy-btn"
+          onClick={handleCopyAll}
+          disabled={copyState.kind === 'copying'}
         >
-          从服务器下载
-        </a>
+          {copyState.kind === 'copying' ? '正在复制…' : '复制全文'}
+        </button>
         <button
           type="button"
           className="cluster-btn cluster-btn-secondary"
@@ -146,6 +172,24 @@ export function BattlePackPanel({ jobId }: BattlePackPanelProps) {
           {joinState.kind === 'joining' ? '正在建单…' : '加入投递看板'}
         </button>
       </div>
+
+      <p className="battle-pack-fallback">
+        <span>下载没有反应？</span>
+        <a href={battlePackMarkdownUrl(jobId)} download={`battle-pack-${jobId}.md`}>
+          改用备用链接重试
+        </a>
+      </p>
+
+      {copyState.kind === 'copied' && (
+        <p className="battle-pack-hint battle-pack-hint-ok" role="status">
+          {copyState.message}
+        </p>
+      )}
+      {copyState.kind === 'error' && (
+        <p className="battle-pack-hint cluster-agent-error" role="alert">
+          {copyState.message}
+        </p>
+      )}
 
       {downloadError && (
         <p className="cluster-agent-error" role="alert">
