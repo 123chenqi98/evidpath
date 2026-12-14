@@ -6,3 +6,8 @@ dist/
 .DS_Store
 npm-debug.log*
 *.tsbuildinfo
+data/feishu-jobs.local.json
+# 账号数据库必须放在仓库外；此规则只作为防误提交的最后一道保险
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm

@@ -60,7 +60,8 @@ export function createJobCatalog(opts = {}) {
       hasMore: remoteState ? remoteState.hasMore : false,
       pageToken: remoteState ? remoteState.pageToken : null,
       count: items.length,
-      sources: buildSources(seedItems.length, remoteItems, remoteLabel),
+      sources: buildSources(seedItems.length, remoteItems, remoteState?.sourceLabel ?? remoteLabel),
+      ...(remoteState?.catalogMode ? { catalogMode: remoteState.catalogMode } : {}),
       items,
     };
   }
@@ -81,6 +82,7 @@ export function createJobCatalog(opts = {}) {
       hasMore: result.hasMore ?? false,
       pageToken: result.pageToken ?? null,
       sourceLabel: result.sourceLabel ?? remoteLabel,
+      catalogMode: result.catalogMode ?? null,
     };
   }
 

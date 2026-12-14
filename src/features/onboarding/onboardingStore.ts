@@ -59,7 +59,7 @@ export interface OnboardingStepCopy {
 export const ONBOARDING_STEP_COPY: Record<OnboardingStepKey, OnboardingStepCopy> = {
   s1_resume: {
     mission: '解析一次简历',
-    action: '在「准备 · 简历解析」点击「使用样例李明档案」，或上传一份文本型 PDF。',
+    action: '在「准备 · 简历解析」上传文本型 PDF，按板块核对简历内容。',
     outcome: '产出结构化档案，后续所有评分与证据都以这份档案为事实基线。',
   },
   s2_evidence: {

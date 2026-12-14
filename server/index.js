@@ -5,6 +5,7 @@ import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
 import { parseJobProfile } from './parsers/jobParser.js';
 import { parseResumeFromJson, parseResumeFromText } from './parsers/resumeParser.js';
 import { extractTextFromPdf, PdfExtractError } from './parsers/pdfExtract.js';
@@ -40,21 +41,23 @@ import { COMPARE_ENGINE_VERSION } from './compare/compareConstants.js';
 import { buildOverview } from './dashboard/dashboardEngine.js';
 import { DASHBOARD_ENGINE_VERSION } from './dashboard/dashboardConstants.js';
 import { createJobCatalog } from './jobs/jobCatalog.js';
+import { fetchCatalogJobs } from './jobs/feishuSnapshot.js';
 import { parseAssistantChatRequest } from './assistant/assistantRequest.js';
 import { requestAssistantReply } from './assistant/assistantClient.js';
 import { ASSISTANT_DEGRADE_REASONS, ASSISTANT_ERROR_MESSAGES } from './assistant/assistantConstants.js';
+import { createAuthRuntime } from './auth/runtime.js';
+import { createAccountRouter } from './auth/router.js';
+import { createAdminRouter } from './auth/adminRouter.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = path.resolve(__dirname, '../dist');
 const DATA_DIR = path.resolve(__dirname, '../data');
 const app = express();
 const PORT = Number(process.env.PORT) || 3001;
+// 生产可设 HOST=127.0.0.1 只监听本机、由同机 nginx 反代；默认保持 0.0.0.0 兼容平台
+const HOST = process.env.HOST?.trim() || '0.0.0.0';
 
 app.disable('x-powered-by');
-
-// 简历解析双入口：application/json 走档案规则，application/pdf 走本地 pdfjs 提取
-app.use(express.json({ limit: '2mb' }));
-app.use(express.raw({ type: 'application/pdf', limit: '5mb' }));
 
 // 只读 JSON 种子：启动时一次性加载，运行期不写不换
 function readSeed(file) {
@@ -78,9 +81,37 @@ const candidateStore = createCandidateStore({ seedCandidate: candidateSeed });
 // 出站失败显式 degraded 回退种子、HTTP 恒 200。时钟在装配层注入，catalog 模块自身不引用 Date。
 const jobCatalog = createJobCatalog({
   seedJobs: jobsSeed,
+  fetchRemote: fetchCatalogJobs,
   now: () => Date.now(),
   isoNow: () => new Date().toISOString(),
 });
+
+// S54 账号持久化：EVIDPATH_AUTH_ENABLED=1 时才动态加载 node:sqlite 并挂载账号路由；
+// 未开启时本段完全跳过，旧 Node 20 部署的共享内存模式行为不变。
+const auth = await createAuthRuntime({ env: process.env });
+if (auth.enabled) {
+  // 顺序：先同源校验（状态修改），再解析会话，最后交给账号路由处理认证/私有接口
+  app.use('/api', auth.csrfGuard);
+  app.use('/api', auth.attachSession);
+  app.use('/api/admin', await createAdminRouter({ auth, adminIds: process.env.EVIDPATH_ADMIN_USER_IDS }));
+  app.use(
+    '/api',
+    createAccountRouter({
+      auth,
+      jobsSeed,
+      jobCatalog,
+      getMatch,
+      parseJobProfile,
+      parseResumeFromJson,
+      buildOverview,
+    }),
+  );
+  console.log('[evidpath] account mode enabled (sqlite)');
+}
+
+// 简历解析双入口：application/json 走档案规则，application/pdf 走本地 pdfjs 提取
+app.use(express.json({ limit: '2mb' }));
+app.use(express.raw({ type: 'application/pdf', limit: '5mb' }));
 
 // 只读联表拼装：岗位标题/城市放进 job 嵌套对象，不改 Application 本体；
 // decision 角标仅对本进程内已生成过 MatchResult 的岗位出现
@@ -158,6 +189,20 @@ function resolveCandidate(req) {
     return validateCandidate(bodyCandidate);
   }
 
+  // S54 账号模式：已登录用户的评分一律以服务端认证档案为事实源，
+  // 未填写姓名时明确要求先完成档案，绝不回落到演示候选人李明。
+  if (auth.enabled && req.auth?.user) {
+    const stored = auth.stores.users.readProfile(req.auth.user.id).candidate;
+    if (stored && typeof stored.name === 'string' && stored.name.trim().length > 0) {
+      return validateCandidate(stored);
+    }
+    throw new CandidateStoreError(
+      'profile_incomplete',
+      '请先在「简历解析」中保存求职档案，再生成评分',
+    );
+  }
+
+  // 游客/未开启账号模式：保持既有演示候选人回落行为
   return candidateStore.getCandidate();
 }
 
@@ -168,12 +213,24 @@ app.get('/api/health', (_req, res) => {
     service: 'evidpath',
     runtime: process.version,
     platformPort: Number(process.env.PORT) || null,
+    // S54：只暴露开关与存储类型，绝不返回数据目录、密码或 session
+    authEnabled: auth.enabled,
+    storageType: auth.storageType,
   });
 });
 
-// S16 聚合目录：远程校招岗（≤40）在前、种子岗在后；远程故障由 catalog 收敛为 degraded 且 HTTP 仍 200
-app.get('/api/jobs', async (_req, res) => {
+// 真实校招目录在前、样例在后；刷新故障由 catalog 降级。
+let compressedSnapshot;
+app.get('/api/jobs', async (req, res) => {
   const catalog = await jobCatalog.getCatalog();
+  res.vary('Accept-Encoding');
+  if (catalog.catalogMode === 'feishu_snapshot' && req.acceptsEncodings('gzip')) {
+    const key = `${catalog.snapshotAt}|${catalog.count}|${catalog.degradeReason}`;
+    if (compressedSnapshot?.key !== key) {
+      compressedSnapshot = { key, body: gzipSync(JSON.stringify(catalog)) };
+    }
+    return res.type('json').set('Content-Encoding', 'gzip').send(compressedSnapshot.body);
+  }
   res.json(catalog);
 });
 
@@ -223,7 +280,12 @@ app.put('/api/candidate', (req, res) => {
 // 解析结果 → Candidate 草稿：只映射不落库，parsed 结构缺失/类型错误返回 400
 app.post('/api/candidate/draft', (req, res) => {
   try {
-    const item = buildCandidateFromParsed(candidateSeed, req.body?.parsed);
+    const resumeText = req.body?.resumeText;
+    if (resumeText !== undefined && (typeof resumeText !== 'string' || !resumeText.trim() || resumeText.length > 100_000)) {
+      throw new CandidateStoreError('invalid_request_body', '简历正文为空或超过可保存长度');
+    }
+    const parsed = resumeText === undefined ? req.body?.parsed : parseResumeFromText(resumeText);
+    const item = buildCandidateFromParsed(candidateSeed, parsed);
     return res.json({ source: 'memory_store', item });
   } catch (err) {
     return sendCandidateError(res, err);
@@ -743,6 +805,6 @@ if (fs.existsSync(DIST_DIR)) {
   });
 }
 
-app.listen(PORT, '0.0.0.0', () => {
-  console.log(`[evidpath] listening on 0.0.0.0:${PORT} (node ${process.version})`);
+app.listen(PORT, HOST, () => {
+  console.log(`[evidpath] listening on ${HOST}:${PORT} (node ${process.version})`);
 });

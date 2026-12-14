@@ -1,4 +1,4 @@
-// 表 1 · jobs：校招岗位（虚构 JD 种子 + S16 远程真实校招岗聚合）
+// 表 1 · jobs：虚构 JD 样例和真实招聘记录（含校招与实习）
 import type {
   CampusRecruitType,
   EducationLevel,
@@ -33,13 +33,13 @@ export interface Job {
   /** 工作城市 */
   city: string;
   /** 学历门槛 */
-  educationRequired: EducationLevel;
+  educationRequired: EducationLevel | '未注明';
   /** 毕业届别要求，如「2027 届」 */
   cohortRequired: GraduationCohort;
   /** 岗位方向 */
-  direction: JobDirection;
-  /** 校招类型 */
-  recruitType: CampusRecruitType;
+  direction: JobDirection | '其他';
+  /** 校招批次或飞书原表的实习类别 */
+  recruitType: CampusRecruitType | '实习' | '日常实习' | '暑期实习' | '寒假实习' | '转正实习';
   /** JD 原文（每段不少于 150 字，供证据链回溯引用） */
   jdRawText: string;
   /** 职责摘要 */

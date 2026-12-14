@@ -26,7 +26,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
     tab: 'resume',
     anchor: 'resume',
     title: '简历解析',
-    desc: '上传文本型 PDF 或使用样例档案，解析出结构化简历。后续岗位评分与证据引用都以这份档案为事实基线。',
+    desc: '上传文本型 PDF，解析后可以按板块核对、编辑并导出简历。',
   },
   {
     tab: 'jobs',

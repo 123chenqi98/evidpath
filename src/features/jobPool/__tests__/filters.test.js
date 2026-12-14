@@ -153,6 +153,17 @@ describe('filterJobs 城市匹配（整词相等，不做模糊包含）', () =>
 });
 
 describe('S51 关键词按空白拆分为多条件 AND 匹配', () => {
+  it('实习总筛选覆盖各类实习，具体招聘类型可继续单独选择', () => {
+    const jobs = [
+      makeJob({ id: 'A', recruitType: '秋招' }),
+      makeJob({ id: 'B', recruitType: '实习' }),
+      makeJob({ id: 'C', recruitType: '日常实习' }),
+      makeJob({ id: 'D', recruitType: '暑期实习' }),
+    ];
+    expect(filterJobs(jobs, { ...EMPTY_FILTER, recruitType: '实习' }).map((job) => job.id)).toEqual(['B', 'C', 'D']);
+    expect(filterJobs(jobs, { ...EMPTY_FILTER, recruitType: '暑期实习' }).map((job) => job.id)).toEqual(['D']);
+    expect(filterJobs(jobs, { ...EMPTY_FILTER, recruitType: '秋招' }).map((job) => job.id)).toEqual(['A']);
+  });
   it('tokenizeKeyword：按空白（含全角空格）拆分、小写、去空、去重且保持顺序', () => {
     expect(tokenizeKeyword('  杭州   数据分析 ')).toEqual(['杭州', '数据分析']);
     expect(tokenizeKeyword('SQL sql')).toEqual(['sql']);
@@ -190,7 +201,7 @@ describe('S51 关键词按空白拆分为多条件 AND 匹配', () => {
   it('AND 语义：只命中其中一个关键词不算命中', () => {
     const jobs = [
       makeJob({ id: 'JOB-A', company: '杭州云帆零售科技（虚构）', requiredSkills: ['SQL'] }),
-      makeJob({ id: 'JOB-B', company: '上海星槎智能科技（虚构）', requiredSkills: ['SQL'] }),
+      makeJob({ id: 'JOB-B', company: '上海星槎智能科技（虚构）', city: '上海', requiredSkills: ['SQL'] }),
       makeJob({
         id: 'JOB-C',
         company: '北京麦穗金融科技（虚构）',
@@ -202,6 +213,14 @@ describe('S51 关键词按空白拆分为多条件 AND 匹配', () => {
       ['JOB-A'],
     );
     expect(filterJobs(jobs, { ...EMPTY_FILTER, keyword: 'SQL Python' })).toHaveLength(0);
+  });
+
+  it('城市不用写在公司名里，也能与岗位名组合搜索真实多城记录', () => {
+    const jobs = [
+      makeJob({ id: 'JOB-MULTI', company: '甲公司', title: '数据分析师', direction: '数据分析', city: '上海、杭州' }),
+      makeJob({ id: 'JOB-SH', company: '乙公司', title: '数据分析师', direction: '数据分析', city: '上海' }),
+    ];
+    expect(filterJobs(jobs, { ...EMPTY_FILTER, keyword: '杭州 数据分析' }).map((job) => job.id)).toEqual(['JOB-MULTI']);
   });
 
   it('单关键词行为不变：仍按子串包含、大小写不敏感', () => {

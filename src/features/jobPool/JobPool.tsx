@@ -240,7 +240,14 @@ export function JobPool({ onGuestEnter, onLaunchCluster }: JobPoolProps) {
     <section className="job-pool" ref={poolRef}>
       <div className="job-pool-head">
         <h2>岗位池</h2>
-        <p>五维本地筛选：关键词 / 城市 / 学历 / 方向 / 校招类型</p>
+        <p>按关键词、城市、学历、方向和招聘类型筛选，可单独查看校招或实习。</p>
+        {catalog?.catalogMode === 'feishu_snapshot' && (
+          <p>
+            来源：27届网申汇总表 · {catalog.sources.find((source) => source.kind === 'remote')?.count ?? 0} 条真实招聘记录（校招与实习）
+            {catalog.snapshotAt && ` · 同步于 ${new Date(catalog.snapshotAt).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false })}（北京时间）`}
+            。一条招聘公告可能包含多个职位；投递状态以招聘方页面为准。
+          </p>
+        )}
       </div>
 
       {/* 游客模式零门槛入口：纯前端会话标记，不涉及任何鉴权 */}
@@ -306,8 +313,10 @@ export function JobPool({ onGuestEnter, onLaunchCluster }: JobPoolProps) {
 
         {!loading && !error && degraded && (
           <div className="catalog-banner catalog-banner-warn" role="status">
-            <strong>远程校招源暂不可用</strong>
-            <span>当前展示本地虚构快照岗位，远程服务恢复后将自动重新聚合。</span>
+            <strong>远程招聘源暂不可用</strong>
+            <span>{jobs.some((job) => job.origin?.kind === 'remote')
+              ? '当前展示上次成功读取的真实岗位与虚构示例。'
+              : '当前只展示虚构示例；真实招聘记录暂未加载。'}</span>
           </div>
         )}
 

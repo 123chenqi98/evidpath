@@ -162,7 +162,7 @@ function buildResumeCard(): AssistantCard {
   return {
     kind: 'resume',
     degraded: null,
-    text: '在「01 准备 · 简历解析」中可使用样例李明档案，或上传文本型 PDF 解析为结构化档案，后续所有评分与证据都以该档案为事实基线。',
+    text: '在「01 准备 · 简历解析」上传文本型 PDF，可按板块查看、编辑和导出简历，也可以把校对后的信息保存为求职档案。',
     nav: { tab: 'resume' },
   };
 }
@@ -178,7 +178,7 @@ async function resolveFindJobs(route: IntentRoute, rawText: string): Promise<Ass
     matched.length > 0
       ? keyword
         ? // S51：实体检索会同时命中虚构种子与远程聚合条目，不再声称「均来自虚构种子」
-          `按「${keyword}」匹配到 ${matched.length} 个岗位（最多展示 3 条），虚构种子与远程校招源混合展示。`
+          `按「${keyword}」展示 ${matched.length} 条岗位结果（最多 3 条），数据来自招聘目录与演示样例。`
         : `为你展示前 ${matched.length} 个虚构校招岗位，可在岗位池继续筛选。`
       : `没有找到包含「${keyword}」的岗位，可换个关键词，或到岗位池浏览全部岗位。`;
   return {

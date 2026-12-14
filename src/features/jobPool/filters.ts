@@ -89,11 +89,14 @@ export function filterJobs(jobs: Job[], filter: JobFilterState): Job[] {
     if (filter.city && !splitCities(job.city).includes(filter.city)) return false;
     if (filter.education && job.educationRequired !== filter.education) return false;
     if (filter.direction && job.direction !== filter.direction) return false;
-    if (filter.recruitType && job.recruitType !== filter.recruitType) return false;
+    if (filter.recruitType === '实习') {
+      if (!job.recruitType.includes('实习')) return false;
+    } else if (filter.recruitType && job.recruitType !== filter.recruitType) return false;
     if (keywordTokens.length > 0) {
       const haystack = [
         job.company,
         job.title,
+        job.city,
         job.direction,
         ...job.requiredSkills,
         ...job.preferredSkills,
@@ -112,6 +115,7 @@ export function buildFilterOptions(jobs: Job[]) {
   const cities = collectCityOptions(jobs.map((job) => job.city));
   const directions = [...new Set(jobs.map((j) => j.direction))];
   const recruitTypes = [...new Set(jobs.map((j) => j.recruitType))];
+  if (recruitTypes.some((type) => type.includes('实习')) && !recruitTypes.includes('实习')) recruitTypes.push('实习');
   const educations = EDUCATION_ORDER.filter((level) =>
     jobs.some((j) => j.educationRequired === level),
   );

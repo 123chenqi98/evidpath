@@ -14,6 +14,7 @@ import {
 
 const COMPARE_MIN = 2;
 const COMPARE_MAX = 5;
+const REMOTE_PREVIEW_LIMIT = 18;
 
 // S52：远程岗位 title 是飞书看板原样的多岗串（常见 100+ 字），收起态只取首个岗位名，杜绝整串平铺
 function firstPosition(title: string): string {
@@ -73,6 +74,7 @@ export function CompareDesk() {
     () => partitionJobs(jobs, eligibleIds),
     [jobs, eligibleIds],
   );
+  const remotePreview = useMemo(() => remoteJobs.slice(0, REMOTE_PREVIEW_LIMIT), [remoteJobs]);
 
   const count = selected.size;
   const submittable = canSubmit(selected, eligibleIds, COMPARE_MIN, COMPARE_MAX);
@@ -107,7 +109,7 @@ export function CompareDesk() {
         <h2>多岗位横向对比决策台</h2>
         <p>
           勾选 {COMPARE_MIN}–{COMPARE_MAX} 个虚构校招岗并排比较：高信息密度对比矩阵 + 带原文证据的确定性推荐排序，
-          可一键导出 CSV。虚构校招岗可运行引擎对比；远程校招岗仅展示并走官方外链，不进入对比引擎。
+          可一键导出 CSV。虚构校招岗可运行引擎对比；真实校招和实习记录仅供浏览及外链投递。
         </p>
       </div>
 
@@ -141,7 +143,7 @@ export function CompareDesk() {
 
         {catalogReady && catalog?.degraded === true && (
           <div className="catalog-banner catalog-banner-warn" role="status">
-            <strong>远程校招源暂不可用</strong>
+            <strong>远程招聘源暂不可用</strong>
             <span>当前展示本地虚构快照岗位，远程服务恢复后将自动重新聚合。</span>
           </div>
         )}
@@ -186,20 +188,23 @@ export function CompareDesk() {
                   aria-expanded={remoteOpen}
                   onClick={() => setRemoteOpen((open) => !open)}
                 >
-                  <span className="compare-remote-fold-text">远程校招源 <b>{remoteJobs.length}</b> 个岗位 · 仅外链，不参与引擎对比</span>
+                  <span className="compare-remote-fold-text">真实招聘记录 <b>{remoteJobs.length}</b> 条 · 仅外链，不参与引擎对比</span>
                   <span className="compare-remote-fold-action">
                     {remoteOpen ? '收起完整信息 ▴' : '展开完整信息 ▾'}
                   </span>
                 </button>
 
-                {/* 收起态：每岗一行，只保留公司 + 岗位首项 + 外链；不删除任何远程岗位入口 */}
+                {remoteJobs.length > REMOTE_PREVIEW_LIMIT && (
+                  <p>此处预览 {REMOTE_PREVIEW_LIMIT} 条，<a href="#/jobs">到岗位池筛选全部校招和实习记录</a>。</p>
+                )}
+                {/* 收起态：每岗一行，只保留公司 + 岗位首项 + 外链 */}
                 {!remoteOpen && (
                   <div
                     className="compare-remote-digest"
                     role="group"
                     aria-label="远程校招岗（收起态：公司、岗位首项与官方外链）"
                   >
-                    {remoteJobs.map((job) => (
+                    {remotePreview.map((job) => (
                       <div key={job.id} className="compare-remote-row">
                         <span className="compare-remote-row-main">
                           <span className="compare-remote-row-company">{job.company}</span>
@@ -229,7 +234,7 @@ export function CompareDesk() {
                     role="group"
                     aria-label="远程校招岗（不可选）"
                   >
-                    {remoteJobs.map((job) => (
+                    {remotePreview.map((job) => (
                       <div
                         key={job.id}
                         className="compare-pick-card compare-pick-card-remote"
@@ -237,7 +242,7 @@ export function CompareDesk() {
                       >
                         <span className="compare-pick-body">
                           <span className="compare-pick-origin-badge">
-                            {job.origin?.sourceLabel ?? '远程校招源'}
+                            {job.origin?.sourceLabel ?? '远程招聘源'}
                           </span>
                           <span className="compare-pick-title">{job.title}</span>
                           <span className="compare-pick-meta">
@@ -247,7 +252,7 @@ export function CompareDesk() {
                             {job.educationRequired} · {job.cohortRequired} · {job.recruitType}
                           </span>
                           <span className="compare-pick-isolate-note">
-                            远程校招源 · 暂不支持引擎对比
+                            外部招聘记录 · 暂不支持引擎对比
                           </span>
                           {job.origin?.applyUrl && (
                             <a

@@ -1,7 +1,6 @@
 // S43 账号与数据自主权：顶栏「我的数据」入口 + 本机数据清单 / 导出 / 迁移码 / 清除面板。
 // 纪律：
-// 1. 不做注册登录（当前没有任何认证服务，假登录只会误导用户）：面板首行明确声明
-//    「当前为本地模式，数据仅存本机，不上传服务器」，绝不出现「已同步到云端」之类说法。
+// 1. 不做注册登录；面板分别说明浏览器存储和服务端处理的范围。
 // 2. 不新增存储 key、不新增后端路由：清单与导出全部读既有 evidpath: 键；投递记录走 src/lib/api.ts 既有接口。
 // 3. 清除只删 evidpath: 前缀键，且要过两道确认（展开确认区 + 系统对话框）才真正执行。
 // 4. 导出与迁移码不含任何密钥：助手模型 Key 与未识别键的内容一律不导出。
@@ -9,13 +8,13 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createApplication, fetchApplications } from '@/lib/api';
 import { browserProfileStore } from '@/features/profile/profileStore';
 import {
+  ACCOUNT_MODE_STATEMENT,
   LOCAL_MODE_STATEMENT,
   buildExportPayload,
   buildInventory,
   buildRestoreWrites,
   exportFileName,
   hasLocalData,
-  planApplicationRestore,
   readLocalData,
   serializeExport,
   toExportApplication,
@@ -24,6 +23,22 @@ import {
 } from './accountModel';
 import { applyKeyWrites, clearEvidpathKeys, createBrowserAccountStorage } from './accountStorage';
 import { buildMigrationPayload, decodeMigrationCode, encodeMigrationCode } from './migrationCode';
+import { fetchResumeVersions } from '@/features/auth/authClient';
+import {
+  getAuthSnapshot,
+  importGuestProfileToAccount,
+  openAuthOverlay,
+  pullAccountProfile,
+  saveAccountProfile,
+  useAuthSnapshot,
+} from '@/features/auth/authStore';
+import { buildProfilePatch } from '@/features/auth/authModel';
+import {
+  ImportContextChangedError,
+  captureImportContext,
+  isImportContextCurrent,
+  restoreApplicationsGuarded,
+} from './importGuard';
 
 /** 组件层时钟：profileStore 与本目录模型层都不引用 Date，时间戳统一从这里注入 */
 const defaultClock = () => new Date().toISOString();
@@ -54,13 +69,23 @@ export function MyDataPanel() {
   const [confirmingClear, setConfirmingClear] = useState(false);
   const [busy, setBusy] = useState(false);
   const [needsReload, setNeedsReload] = useState(false);
+  const [resumeCount, setResumeCount] = useState<number | null>(null);
+  // S54：账号模式下档案键按用户隔离，投递/简历备份走账号接口
+  const auth = useAuthSnapshot();
+  const signedIn = auth.enabled && auth.user !== null;
 
   const refreshSnapshot = useCallback(() => {
-    setSnapshot(readLocalData(storage));
+    const store = browserProfileStore.init(defaultClock);
+    setSnapshot(readLocalData(storage, store.getStorageKey()));
   }, [storage]);
 
-  // 投递记录只在本机演示服务内存：读取失败时明确标注 unavailable，不留空数据冒充
+  // 投递记录：账号模式走当前账号；未登录不请求私有接口，明确标注需要登录
   const loadApplications = useCallback(async () => {
+    if (auth.enabled && !auth.user) {
+      setApplications({ source: 'unavailable', count: 0, items: [] });
+      setLoadingApplications(false);
+      return;
+    }
     setLoadingApplications(true);
     try {
       const body = await fetchApplications();
@@ -71,13 +96,26 @@ export function MyDataPanel() {
     } finally {
       setLoadingApplications(false);
     }
-  }, []);
+  }, [auth.enabled, auth.user]);
+
+  const loadResumeCount = useCallback(async () => {
+    if (!signedIn) {
+      setResumeCount(null);
+      return;
+    }
+    try {
+      setResumeCount((await fetchResumeVersions()).length);
+    } catch {
+      setResumeCount(null);
+    }
+  }, [signedIn]);
 
   useEffect(() => {
     if (!open) return;
     refreshSnapshot();
     void loadApplications();
-  }, [open, refreshSnapshot, loadApplications]);
+    void loadResumeCount();
+  }, [open, auth.epoch, refreshSnapshot, loadApplications, loadResumeCount]);
 
   useEffect(() => {
     if (!open) return;
@@ -97,12 +135,23 @@ export function MyDataPanel() {
   const inventory = useMemo(
     () =>
       snapshot
-        ? buildInventory(snapshot, {
-            count: applicationSnapshot.count,
-            available: applicationSnapshot.source === 'server_memory',
-          })
+        ? buildInventory(
+            snapshot,
+            {
+              count: applicationSnapshot.count,
+              available: applicationSnapshot.source === 'server_memory',
+            },
+            auth.enabled
+              ? {
+                  applicationScopeLabel: '账号数据库',
+                  applicationDetail: signedIn
+                    ? '投递记录保存在你的账号中，换设备登录同一账号可见。'
+                    : '登录后可查看账号内的投递记录。',
+                }
+              : {},
+          )
         : [],
-    [snapshot, applicationSnapshot.count, applicationSnapshot.source],
+    [snapshot, applicationSnapshot.count, applicationSnapshot.source, auth.enabled, signedIn],
   );
 
   const localHasData = snapshot ? hasLocalData(snapshot) : false;
@@ -110,7 +159,12 @@ export function MyDataPanel() {
   function handleExport() {
     if (!snapshot) return;
     const exportedAt = defaultClock();
-    const payload = buildExportPayload({ snapshot, applications: applicationSnapshot, exportedAt });
+    const payload = buildExportPayload({
+      snapshot,
+      applications: applicationSnapshot,
+      exportedAt,
+      statement: auth.enabled ? ACCOUNT_MODE_STATEMENT : LOCAL_MODE_STATEMENT,
+    });
     const fileName = exportFileName(exportedAt);
     try {
       const blob = new Blob([serializeExport(payload)], { type: 'application/json' });
@@ -181,37 +235,54 @@ export function MyDataPanel() {
       return;
     }
 
+    // 关键：在第一个 await 之前捕获账号身份与 epoch。React 重建组件不会取消已启动的异步函数，
+    // 后续 fetch/create 会使用“当前” Cookie；若期间退出/换号，必须立即停止而不是写入新账号。
+    const startSnapshot = getAuthSnapshot();
+    const importContext = captureImportContext(startSnapshot);
+    const startedSignedIn = startSnapshot.user !== null;
+    const assertSameAccount = () => {
+      if (!isImportContextCurrent(getAuthSnapshot(), importContext)) {
+        throw new ImportContextChangedError();
+      }
+    };
+
+    // 账号模式：服务端档案是跨设备事实源，迁移码必须带档案才能写入账号
+    if (startedSignedIn && !payload.profile) {
+      setNotice({
+        kind: 'error',
+        text: '账号模式导入需要包含求职档案：当前迁移码没有档案内容，请先在原设备生成含档案的迁移码',
+      });
+      return;
+    }
+
     setBusy(true);
     try {
-      // 档案走 profileStore 写入：既落盘又通知既有订阅者（简历解析 / 网申助手）立即刷新
-      if (payload.profile) {
+      assertSameAccount();
+      if (startedSignedIn && payload.profile) {
+        // 服务端归一化后回写当前账号的浏览器缓存，保证本机与服务端一致
+        await saveAccountProfile(buildProfilePatch(payload.profile));
+        assertSameAccount();
+      } else if (payload.profile) {
+        // 游客模式：档案走 profileStore 写入，通知既有订阅者立即刷新
+        assertSameAccount();
         browserProfileStore.init(defaultClock).saveProfile(payload.profile);
       } else {
         // 迁移码里没有档案时本机档案一并清空：导入以迁移码为准，不做半覆盖
+        assertSameAccount();
         browserProfileStore.init(defaultClock).clearProfile();
       }
+      // 本机键写入也是导入的一部分：账号已切换时不再落盘
+      assertSameAccount();
       applyKeyWrites(storage, buildRestoreWrites(payload));
 
-      let restored = 0;
-      let skipped = 0;
-      let failed = 0;
-      if (payload.applications.length > 0) {
-        try {
-          const current = await fetchApplications();
-          const plan = planApplicationRestore(payload.applications, current.items);
-          skipped = payload.applications.length - plan.length;
-          for (const item of plan) {
-            try {
-              await createApplication(item.jobId, item.note.length > 0 ? item.note : undefined);
-              restored += 1;
-            } catch {
-              failed += 1;
-            }
-          }
-        } catch {
-          failed = payload.applications.length;
-        }
-      }
+      // 投递恢复逐条带门禁：fetch 后、每次 create 前后都校验，失配立即抛错停止
+      const result = await restoreApplicationsGuarded({
+        applications: payload.applications,
+        fetchCurrent: async () => fetchApplications(),
+        create: (jobId, note) => createApplication(jobId, note),
+        isCurrent: () => isImportContextCurrent(getAuthSnapshot(), importContext),
+      });
+      assertSameAccount();
 
       refreshSnapshot();
       setMigrationCode('');
@@ -220,15 +291,64 @@ export function MyDataPanel() {
       setNotice({
         kind: 'ok',
         text:
-          `导入完成：档案${payload.profile ? '已恢复' : '为空'}，投递恢复 ${restored} 条` +
-          (skipped > 0 ? `，同岗位已存在跳过 ${skipped} 条` : '') +
-          (failed > 0 ? `，服务端拒绝 ${failed} 条` : '') +
+          `导入完成：档案${payload.profile ? '已恢复' : '为空'}，投递恢复 ${result.restored} 条` +
+          (result.skipped > 0 ? `，同岗位已存在跳过 ${result.skipped} 条` : '') +
+          (result.failed > 0 ? `，服务端拒绝 ${result.failed} 条` : '') +
           '。投递状态由服务端状态机从「待投递」重新开始。',
       });
-    } catch {
+    } catch (err: unknown) {
+      const contextChanged =
+        err instanceof ImportContextChangedError ||
+        (err instanceof Error && err.name === 'AuthStaleOperationError');
+      if (contextChanged) {
+        setNotice({
+          kind: 'error',
+          text: '导入已停止：账号已切换或退出，后续投递未再写入。已写入的服务端数据不会自动回滚，请确认当前账号后重新导入。',
+        });
+      } else {
+        setNotice({
+          kind: 'error',
+          text: '导入失败：本机存储可能不可写，请检查浏览器隐私模式后重试',
+        });
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handlePullServerProfile() {
+    setBusy(true);
+    try {
+      await pullAccountProfile();
+      refreshSnapshot();
+      setNotice({ kind: 'ok', text: '已从账号刷新求职档案，跨设备修改同步到当前浏览器缓存' });
+    } catch (err: unknown) {
       setNotice({
         kind: 'error',
-        text: '导入失败：本机存储可能不可写，请检查浏览器隐私模式后重试',
+        text: err instanceof Error ? err.message : '从账号刷新档案失败，请稍后重试',
+      });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleImportGuestProfile() {
+    if (
+      !window.confirm(
+        '将本机游客档案写入当前账号？这会覆盖账号内已有的求职档案；建议先确认账号档案不需要保留。',
+      )
+    ) {
+      return;
+    }
+    setBusy(true);
+    try {
+      await importGuestProfileToAccount();
+      refreshSnapshot();
+      setNotice({ kind: 'ok', text: '已将本机游客档案显式导入当前账号，投递记录不会自动导入' });
+    } catch (err: unknown) {
+      setNotice({
+        kind: 'error',
+        text: err instanceof Error ? err.message : '导入本机档案失败，请稍后重试',
       });
     } finally {
       setBusy(false);
@@ -318,9 +438,63 @@ export function MyDataPanel() {
 
         <div className="account-body">
           <div className="account-mode">
-            <p className="account-mode-title">本地模式 · 无账号 · 无云端</p>
-            <p className="account-mode-text">{LOCAL_MODE_STATEMENT}</p>
+            <p className="account-mode-title">数据如何保存与处理</p>
+            <p className="account-mode-text">
+              {auth.enabled ? ACCOUNT_MODE_STATEMENT : LOCAL_MODE_STATEMENT}
+            </p>
           </div>
+
+          {auth.enabled && (
+            <section className="account-section" aria-labelledby="account-auth-title">
+              <h3 className="account-section-title" id="account-auth-title">
+                账号与在线备份
+              </h3>
+              {signedIn ? (
+                <>
+                  <p className="account-section-hint">
+                    已登录 <strong>{auth.user?.nickname || auth.user?.username}</strong>（@{auth.user?.username}）。
+                    简历版本 {resumeCount === null ? '暂不可读' : `${resumeCount} 个`}
+                    {resumeCount !== null && resumeCount > 0 ? '，默认版本会在创建投递时快照关联。' : '。'}
+                  </p>
+                  <div className="account-actions">
+                    <button
+                      type="button"
+                      className="account-btn account-btn-secondary"
+                      disabled={busy}
+                      onClick={() => void handlePullServerProfile()}
+                    >
+                      从账号刷新档案
+                    </button>
+                    {browserProfileStore.readGuestProfile() !== null && (
+                      <button
+                        type="button"
+                        className="account-btn account-btn-secondary"
+                        disabled={busy}
+                        onClick={() => void handleImportGuestProfile()}
+                      >
+                        导入本机游客档案到账号
+                      </button>
+                    )}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p className="account-section-hint">
+                    当前未登录：个人投递与简历备份保存在账号中，需登录后使用；本机游客档案仍可导出或生成迁移码。
+                  </p>
+                  <div className="account-actions">
+                    <button
+                      type="button"
+                      className="account-btn"
+                      onClick={() => openAuthOverlay('login')}
+                    >
+                      登录 / 注册
+                    </button>
+                  </div>
+                </>
+              )}
+            </section>
+          )}
 
           {notice && (
             <div
@@ -345,7 +519,9 @@ export function MyDataPanel() {
               数据清单
             </h3>
             <p className="account-section-hint">
-              条数都是本机真实命中数；投递记录存于本机演示服务内存，不属于本机可导出/可清除数据。
+              {auth.enabled
+                ? '档案缓存、偏好和通知来自当前浏览器；投递记录来自你的账号，可随 JSON 导出，但清除本机数据不会删除服务端数据。'
+                : '档案、偏好和通知来自当前浏览器；投递记录来自演示服务，可随 JSON 导出，但清除本机数据不会删除它们。'}
             </p>
             {!snapshot ? (
               <p className="account-empty">正在读取本机数据…</p>
@@ -356,9 +532,7 @@ export function MyDataPanel() {
                     <div className="account-inventory-main">
                       <p className="account-inventory-label">
                         {row.label}
-                        <span className="account-inventory-scope">
-                          {row.scope === 'local' ? '本机' : '服务端内存'}
-                        </span>
+                        <span className="account-inventory-scope">{row.scopeLabel}</span>
                       </p>
                       <p className="account-inventory-detail">{row.detail}</p>
                     </div>
@@ -378,10 +552,10 @@ export function MyDataPanel() {
 
           <section className="account-section" aria-labelledby="account-export-title">
             <h3 className="account-section-title" id="account-export-title">
-              导出全部本机数据
+              导出数据备份
             </h3>
             <p className="account-section-hint">
-              JSON 文件名含导出日期，内容与本机一致；包含档案、通知、偏好与本机投递快照，不含任何 Key。
+              JSON 包含当前浏览器的档案、通知、偏好，以及可读到的演示投递快照；不包含 API 密钥。
             </p>
             <div className="account-actions">
               <button type="button" className="account-btn" disabled={!snapshot} onClick={handleExport}>

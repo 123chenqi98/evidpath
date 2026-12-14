@@ -13,6 +13,15 @@ import { createBrowserStorage, type OnboardingStorage } from '@/features/onboard
 /** 本地档案固定存储 key（v1 命名空间，后续信封升级按版本号隔离） */
 export const PROFILE_STORAGE_KEY = 'evidpath:profile:v1:current';
 
+/** S54 账号档案命名空间：登录后按 userId 隔离，游客仍使用上面的固定 key */
+export const PROFILE_ACCOUNT_KEY_PREFIX = 'evidpath:profile:v1:user:';
+
+/** 给定账号 scope 的计算 key；null/undefined 代表游客本机档案 */
+export function profileStorageKeyForScope(scope: string | null | undefined): string {
+  if (!scope) return PROFILE_STORAGE_KEY;
+  return `${PROFILE_ACCOUNT_KEY_PREFIX}${encodeURIComponent(scope)}`;
+}
+
 /** 信封结构版本号；version 不符的历史/脏数据 parse 时安全丢弃 */
 export const PROFILE_ENVELOPE_VERSION = 1;
 
@@ -29,6 +38,8 @@ export type ProfileClock = () => string;
 export interface ProfileStoreDeps {
   storage: OnboardingStorage;
   clock: ProfileClock;
+  /** 当前账号 scope 对应的存储 key；缺省为游客固定 key */
+  storageKey?: () => string;
 }
 
 export interface ProfileStore {
@@ -37,6 +48,10 @@ export interface ProfileStore {
   clearProfile(): void;
   hasLocalProfile(): boolean;
   subscribe(listener: () => void): () => void;
+  /** 当前生效的存储 key（账号隔离后为 evidpath:profile:v1:user:<id>） */
+  getStorageKey(): string;
+  /** 切换底层存储 key 并通知订阅者重读（登录/退出时由认证 store 调用） */
+  useStorageKey(key: string): void;
 }
 
 /* ------------------------------ 纯函数（无 DOM、无 Date） ------------------------------ */
@@ -101,8 +116,13 @@ export function parseProfile(raw: string | null): Candidate | null {
 
 /* ------------------------------ store 工厂与订阅 ------------------------------ */
 
-export function createProfileStore({ storage, clock }: ProfileStoreDeps): ProfileStore {
+export function createProfileStore({ storage, clock, storageKey }: ProfileStoreDeps): ProfileStore {
   const listeners = new Set<() => void>();
+  let overrideKey: string | null = null;
+
+  function currentKey(): string {
+    return overrideKey ?? (storageKey ? storageKey() : PROFILE_STORAGE_KEY);
+  }
 
   function emitChange() {
     listeners.forEach((listener) => listener());
@@ -110,7 +130,7 @@ export function createProfileStore({ storage, clock }: ProfileStoreDeps): Profil
 
   function safeRead(): string | null {
     try {
-      return storage.getItem(PROFILE_STORAGE_KEY);
+      return storage.getItem(currentKey());
     } catch {
       return null;
     }
@@ -131,7 +151,7 @@ export function createProfileStore({ storage, clock }: ProfileStoreDeps): Profil
         savedAt: clock(),
         candidate,
       };
-      storage.setItem(PROFILE_STORAGE_KEY, serializeProfile(envelope));
+      storage.setItem(currentKey(), serializeProfile(envelope));
     } catch {
       // 隐私模式/配额失败：静默降级，当次会话由组件内存 state 接管，不抛错
     }
@@ -140,10 +160,20 @@ export function createProfileStore({ storage, clock }: ProfileStoreDeps): Profil
 
   function clearProfile(): void {
     try {
-      storage.removeItem(PROFILE_STORAGE_KEY);
+      storage.removeItem(currentKey());
     } catch {
       // 存储异常不阻塞订阅通知
     }
+    emitChange();
+  }
+
+  function getStorageKey(): string {
+    return currentKey();
+  }
+
+  function useStorageKey(key: string): void {
+    if (overrideKey === key) return;
+    overrideKey = key;
     emitChange();
   }
 
@@ -154,7 +184,15 @@ export function createProfileStore({ storage, clock }: ProfileStoreDeps): Profil
     };
   }
 
-  return { getProfile, saveProfile, clearProfile, hasLocalProfile, subscribe };
+  return {
+    getProfile,
+    saveProfile,
+    clearProfile,
+    hasLocalProfile,
+    subscribe,
+    getStorageKey,
+    useStorageKey,
+  };
 }
 
 /* ------------------------------ 浏览器懒构造单例 ------------------------------ */
@@ -165,9 +203,23 @@ export interface BrowserProfileStore extends ProfileStore {
    * 模块加载期与门面构造期均不触碰 localStorage。
    */
   init(clock: ProfileClock): ProfileStore;
+  /** S54 账号切换：scope=null 回游客 key，否则切到该用户独立 key，并通知订阅者重读 */
+  setScope(scope: string | null): void;
+  /** 清除指定 scope 的浏览器档案缓存（退出登录/换号时调用，不影响游客档案） */
+  clearScope(scope: string | null): void;
+  /** 读取游客 key 的档案：仅用于登录后「显式导入本机档案」入口，绝不自动上传 */
+  readGuestProfile(): Candidate | null;
 }
 
 let browserStore: ProfileStore | null = null;
+let browserScope: string | null = null;
+// 共用同一个 storage 实例：隐私模式降级到内存 Map 时，读写与清除仍指向同一份数据
+let browserStorage: OnboardingStorage | null = null;
+
+function resolveBrowserStorage(): OnboardingStorage {
+  if (!browserStorage) browserStorage = createBrowserStorage();
+  return browserStorage;
+}
 
 function resolveBrowserStore(): ProfileStore {
   if (!browserStore) {
@@ -183,9 +235,39 @@ function resolveBrowserStore(): ProfileStore {
 export const browserProfileStore: BrowserProfileStore = {
   init(clock) {
     if (!browserStore) {
-      browserStore = createProfileStore({ storage: createBrowserStorage(), clock });
+      browserStore = createProfileStore({
+        storage: resolveBrowserStorage(),
+        clock,
+        storageKey: () => profileStorageKeyForScope(browserScope),
+      });
     }
     return browserStore;
+  },
+  setScope(scope) {
+    const next = scope ?? null;
+    if (browserScope === next) return;
+    browserScope = next;
+    if (browserStore) browserStore.useStorageKey(profileStorageKeyForScope(next));
+  },
+  clearScope(scope) {
+    const key = profileStorageKeyForScope(scope);
+    if (browserStore && browserStore.getStorageKey() === key) {
+      // 当前生效的就是这个 scope：走 clearProfile 一并通知订阅者立即回到空态
+      browserStore.clearProfile();
+      return;
+    }
+    try {
+      resolveBrowserStorage().removeItem(key);
+    } catch {
+      // 隐私模式/配额失败静默降级
+    }
+  },
+  readGuestProfile() {
+    try {
+      return parseProfile(resolveBrowserStorage().getItem(PROFILE_STORAGE_KEY));
+    } catch {
+      return null;
+    }
   },
   getProfile() {
     return resolveBrowserStore().getProfile();
@@ -201,5 +283,11 @@ export const browserProfileStore: BrowserProfileStore = {
   },
   subscribe(listener) {
     return resolveBrowserStore().subscribe(listener);
+  },
+  getStorageKey() {
+    return profileStorageKeyForScope(browserScope);
+  },
+  useStorageKey(key) {
+    resolveBrowserStore().useStorageKey(key);
   },
 };

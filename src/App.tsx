@@ -21,6 +21,10 @@ import { parseTabFromHash, tabToHash } from './app/tabLocation';
 import { NotificationCenter } from './features/notifications/NotificationCenter';
 import { MyDataPanel } from './features/account/MyDataPanel';
 import { QuotaPanel } from './features/quota/QuotaPanel';
+import { AuthEntry } from './features/auth/AuthEntry';
+import { AuthOverlay } from './features/auth/AuthOverlay';
+import { AdminEntry } from './features/admin/AdminEntry';
+import { initAuth, openAuthOverlay, useAuthSnapshot } from './features/auth/authStore';
 
 // S7 决策集群工作台按需懒加载，不增加首屏包体
 const ClusterWorkbench = lazy(() =>
@@ -52,6 +56,11 @@ function App() {
   // window 仅在初始化函数内访问，模块顶层保持纯净。无 hash/非法 hash 经解析落首页。
   const [tab, setTab] = useState<TabKey>(() => parseTabFromHash(window.location.hash));
   const guestMode = useGuestMode();
+  // S54 账号模式：health/me 只探测一次；epoch 变化（登录/退出/换号）重建下方页面状态
+  const auth = useAuthSnapshot();
+  useEffect(() => {
+    void initAuth();
+  }, []);
   // 游客入口触发的滚动信号：变化后看板平滑滚动到自身入口
   const [boardScrollSignal, setBoardScrollSignal] = useState<number | undefined>(undefined);
   // 岗位抽屉「启动决策集群」信号：带 jobId 切到集群 Tab
@@ -150,6 +159,12 @@ function App() {
   }
 
   async function handleGuestEnter() {
+    // 账号模式下游客入口不再展示共享演示投递：直接引导登录，个人数据只属于账号
+    if (auth.enabled) {
+      openAuthOverlay('login');
+      navigate('applications');
+      return;
+    }
     enterGuestMode();
     try {
       // 确保看板存在 seed 演示记录：仅当 store 已被清空时才走 reset 接口
@@ -183,11 +198,15 @@ function App() {
               <p className="tagline">拒绝黑盒打分，每分都有出处</p>
             </div>
           </div>
-          {/* S44 免费额度 + S43 我的数据 + S41 站内消息中心：三者同排，均无账号体系 */}
+          {/* S44 免费额度 + S43 我的数据 + S41 站内消息中心 + S54 账号入口：同排 */}
           <div className="app-header-actions">
+            {/* S54 账号：未开启账号模式时不渲染，旧部署页眉布局零变化 */}
+            <AuthEntry />
+            {/* 只读管理后台：服务端确认管理员身份后才出现 */}
+            <AdminEntry />
             {/* S43 我的数据：本机数据清单 / 导出 / 迁移码 / 清除，与消息中心同排；
                 S45 起按当前模块 key 重建，跨模块切换时面板自动收起，不遮挡新页面 */}
-            <MyDataPanel key={tab} />
+            <MyDataPanel key={`${tab}-${auth.epoch}`} />
             {/* S46 免费额度降权：页眉只留图标入口，额度数字与用尽提示点击后才可见 */}
             <QuotaPanel />
             <NotificationCenter onNavigate={navigate} activeTab={tab} />
@@ -216,8 +235,9 @@ function App() {
                 </div>
               )}
 
-              {/* 面板定高占位：切换视图时页面高度稳定，不发生滚动跳动 */}
-              <div className="tab-panel">
+              {/* 面板定高占位：切换视图时页面高度稳定，不发生滚动跳动；
+                  S54 账号切换时按 epoch 重建，确保上一账号的简历/投递/分析状态被清空 */}
+              <div className="tab-panel" key={`${tab}-${auth.epoch}`}>
                 {tab === 'home' && (
                   <Suspense
                     fallback={
@@ -282,6 +302,7 @@ function App() {
         onDismissHint={handleDismissAssistantHint}
       />
       <AssistantPanel
+        key={auth.epoch}
         open={assistantOpen}
         onClose={() => setAssistantOpen(false)}
         onNavigate={handleAssistantNavigate}
@@ -290,6 +311,9 @@ function App() {
 
       {/* S22 交互式产品漫游：fixed 浮层不占文档流，漫游激活时每步经 handleTourNavigate 切到真实页面，z-index 盖住助手浮层 */}
       {!skipInitialTour && <ProductTour onNavigate={handleTourNavigate} />}
+
+      {/* S54 登录/注册覆盖层：只在账号模式下由入口或 401 引导打开 */}
+      <AuthOverlay />
     </div>
   );
 }

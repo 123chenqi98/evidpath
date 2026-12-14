@@ -27,7 +27,7 @@ const NEXT_STEP_TAB: Record<OnboardingStepKey, TabKey> = {
 
 /** 首屏「现在做这一步」的一句话动作：说清在本模块里具体点哪里，不重复任何投递待办 */
 const NEXT_STEP_ACTION: Record<OnboardingStepKey, string> = {
-  s1_resume: '上传一份简历，或直接用样例档案跑通解析。',
+  s1_resume: '上传一份文本型 PDF，按板块核对和编辑简历。',
   s2_evidence: '打开任意岗位，生成一次匹配分析看证据。',
   s3_cluster: '选一个岗位跑任一阶段，到门禁处签批。',
   s4_track: '把看中的岗位加入投递看板，开始跟踪。',

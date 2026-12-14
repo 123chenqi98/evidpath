@@ -1,8 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { BattlePack, ClusterTrackOutput } from '@/types';
 import {
   ApiError,
-  battlePackMarkdownUrl,
   createApplication,
   fetchBattlePack,
   fetchBattlePackMarkdown,
@@ -30,6 +29,10 @@ export function BattlePackPanel({ jobId }: BattlePackPanelProps) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [downloadError, setDownloadError] = useState<string | null>(null);
+  const [downloading, setDownloading] = useState(false);
+  const [preparedDownload, setPreparedDownload] = useState<{ jobId: string; url: string } | null>(null);
+  const downloadUrlRef = useRef<string | null>(null);
+  const downloadRequestRef = useRef<AbortController | null>(null);
   const [joinState, setJoinState] = useState<JoinState>({ kind: 'idle' });
   const [copyState, setCopyState] = useState<CopyState>({ kind: 'idle' });
 
@@ -37,6 +40,9 @@ export function BattlePackPanel({ jobId }: BattlePackPanelProps) {
     let cancelled = false;
     setLoading(true);
     setError(null);
+    setDownloadError(null);
+    setDownloading(false);
+    setPreparedDownload(null);
     setCopyState({ kind: 'idle' });
     fetchBattlePack(jobId)
       .then((res) => {
@@ -50,24 +56,44 @@ export function BattlePackPanel({ jobId }: BattlePackPanelProps) {
       });
     return () => {
       cancelled = true;
+      downloadRequestRef.current?.abort();
+      downloadRequestRef.current = null;
+      if (downloadUrlRef.current) URL.revokeObjectURL(downloadUrlRef.current);
+      downloadUrlRef.current = null;
     };
   }, [jobId]);
 
   async function handleBlobDownload() {
+    if (downloadRequestRef.current) return;
+    const request = new AbortController();
+    downloadRequestRef.current = request;
+    setDownloading(true);
     setDownloadError(null);
+    setPreparedDownload(null);
+    if (downloadUrlRef.current) URL.revokeObjectURL(downloadUrlRef.current);
+    downloadUrlRef.current = null;
     try {
-      const markdown = await fetchBattlePackMarkdown(jobId);
+      const markdown = await fetchBattlePackMarkdown(jobId, request.signal);
+      if (request.signal.aborted) return;
       const blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' });
       const url = URL.createObjectURL(blob);
+      downloadUrlRef.current = url;
+      setPreparedDownload({ jobId, url });
       const anchor = document.createElement('a');
       anchor.href = url;
       anchor.download = `battle-pack-${jobId}.md`;
       document.body.appendChild(anchor);
       anchor.click();
       anchor.remove();
-      URL.revokeObjectURL(url);
     } catch (err: unknown) {
-      setDownloadError(err instanceof Error ? err.message : 'Markdown 下载失败');
+      if (!request.signal.aborted) {
+        setDownloadError(err instanceof Error ? err.message : 'Markdown 下载失败');
+      }
+    } finally {
+      if (downloadRequestRef.current === request) {
+        downloadRequestRef.current = null;
+        setDownloading(false);
+      }
     }
   }
 
@@ -152,8 +178,8 @@ export function BattlePackPanel({ jobId }: BattlePackPanelProps) {
       </ol>
 
       <div className="battle-pack-actions">
-        <button type="button" className="cluster-btn cluster-btn-primary" onClick={handleBlobDownload}>
-          下载 Markdown
+        <button type="button" className="cluster-btn cluster-btn-primary" onClick={handleBlobDownload} disabled={downloading}>
+          {downloading ? '正在准备下载…' : '下载 Markdown'}
         </button>
         <button
           type="button"
@@ -173,12 +199,14 @@ export function BattlePackPanel({ jobId }: BattlePackPanelProps) {
         </button>
       </div>
 
-      <p className="battle-pack-fallback">
-        <span>下载没有反应？</span>
-        <a href={battlePackMarkdownUrl(jobId)} download={`battle-pack-${jobId}.md`}>
-          改用备用链接重试
-        </a>
-      </p>
+      {preparedDownload?.jobId === jobId && !downloading && (
+        <p className="battle-pack-fallback">
+          <span>下载没有反应？</span>
+          <a href={preparedDownload.url} download={`battle-pack-${jobId}.md`}>
+            手动保存同一份备战包
+          </a>
+        </p>
+      )}
 
       {copyState.kind === 'copied' && (
         <p className="battle-pack-hint battle-pack-hint-ok" role="status">

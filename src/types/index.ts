@@ -41,12 +41,25 @@ export type {
 export type { ApplicationStatus, Application } from './applications';
 export type {
   ApplicationJobRef,
+  ApplicationResumeRef,
   ApplicationView,
   ApplicationsListResponse,
   ApplicationMutationResponse,
   DemoResetResponse,
   ApplicationErrorCode,
 } from './applicationsView';
+export type {
+  AuthUser,
+  AuthStatusResponse,
+  HealthResponse,
+  ResumeVersionMeta,
+  ResumeEditedPayload,
+  ResumeVersionDetail,
+  ResumeVersionListResponse,
+  ResumeVersionResponse,
+  ResumeVersionDetailResponse,
+  SaveResumeVersionRequest,
+} from './account';
 export type {
   ParsedRiskClue,
   ParsedHardGates,
@@ -118,8 +131,9 @@ export type {
 
 /** GET /api/candidate 与 PUT /api/candidate 成功信封 */
 export interface CandidateProfileResponse {
-  source: 'memory_store';
-  /** 当前档案与种子是否不同 */
+  /** memory_store = 共享内存演示模式；user_store = 账号 SQLite 模式 */
+  source: 'memory_store' | 'user_store';
+  /** 当前档案与种子/空白档案是否不同 */
   edited: boolean;
   item: Candidate;
 }
@@ -174,12 +188,14 @@ export type JobCatalogDegradeReason =
   | 'aijob_timeout'
   | 'aijob_http_error'
   | 'aijob_bad_payload'
-  | 'aijob_unreachable';
+  | 'aijob_unreachable'
+  | 'feishu_snapshot_invalid';
 
 /** GET /api/jobs 聚合目录信封：远程校招岗在前、种子岗在后；故障时 degraded=true 且 HTTP 仍 200 */
 export interface JobCatalogResponse {
   source: 'aggregated_catalog';
   snapshotAt: string | null;
+  catalogMode?: 'feishu_snapshot';
   degraded: boolean;
   degradeReason: JobCatalogDegradeReason | null;
   /** 预留翻页字段，本任务不做加载更多，远程第一页拉完通常为 true */

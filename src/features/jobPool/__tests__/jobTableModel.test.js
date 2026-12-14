@@ -385,7 +385,7 @@ describe('S40 buildActiveFilterChips 已选条件回显', () => {
       '城市',
       '学历',
       '方向',
-      '校招类型',
+      '招聘类型',
     ]);
     expect(chips[0].value).toBe('python');
   });
@@ -526,7 +526,7 @@ describe('S40 buildCompareMatrix 已选岗位并排对照', () => {
       '地点',
       '届别',
       '学历',
-      '校招类型',
+      '招聘类型',
       '网申截止',
       '必备技能',
     ]);

@@ -86,12 +86,12 @@ export function JobFilterBar({
           className="filter-select"
           value={filter.recruitType}
           onChange={(e) => patch('recruitType', e.target.value)}
-          aria-label="校招类型筛选"
+          aria-label="招聘类型筛选"
         >
-          <option value="">校招：全部</option>
+          <option value="">招聘类型：全部</option>
           {options.recruitTypes.map((type) => (
             <option key={type} value={type}>
-              校招：{type}
+              {type === '实习' ? '实习（全部）' : type}
             </option>
           ))}
         </select>

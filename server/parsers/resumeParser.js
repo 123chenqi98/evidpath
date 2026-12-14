@@ -130,7 +130,7 @@ export function parseResumeFromText(text) {
   const legacyBlocks = normalized
     .split(/(?=【)/)
     .map((block) => block.trim())
-    .filter((block) => block.startsWith('【'));
+    .filter((block) => /^【(?:实习|项目|竞赛|校园)】[^\n]+[｜|]/.test(block));
   const experiences =
     legacyBlocks.length > 0
       ? legacyBlocks.map(parseExperienceBlock)
@@ -163,6 +163,11 @@ export function parseResumeFromText(text) {
     skills,
     experiences,
     contacts,
+    documentSections: sections.filter((section) => section.title || section.body).map((section) => ({
+      kind: section.sectionKey,
+      title: section.title ?? (section.sectionKey === 'preamble' ? '个人信息' : '待归类原文'),
+      body: section.body,
+    })),
     meta: {
       rawText: normalized,
       fields: {

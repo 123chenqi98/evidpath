@@ -30,9 +30,16 @@ import {
   type KeyWrite,
 } from './accountStorage';
 
-/** 面板与导出文件统一口径的本地模式声明：没有账号体系，也没有云端 */
+export const DEMO_APPLICATION_RETENTION =
+  '投递记录暂存在演示服务，服务重启或手动重置演示数据后都会恢复为初始样例。';
+
+/** 面板与导出文件统一说明浏览器存储、服务端处理和演示记录的边界。 */
 export const LOCAL_MODE_STATEMENT =
-  '当前为本地模式，数据仅存本机，不上传服务器。本产品没有账号体系与云端同步，换电脑、换浏览器或清空浏览器缓存后本机数据不会自动恢复，请用导出文件或迁移码自行备份。';
+  `没有账号或跨设备同步。保存的档案、通知设置和使用偏好保存在当前浏览器，换设备、换浏览器或清除站点数据前请先备份。上传的 PDF 会发送到服务端解析，评分和备战包等功能也会把所需档案数据发送到服务端处理。${DEMO_APPLICATION_RETENTION}`;
+
+/** S54 账号模式说明：服务端认证档案是跨设备事实源，本机只缓存当前账号档案 */
+export const ACCOUNT_MODE_STATEMENT =
+  '已开启账号模式：求职档案、简历原件与编辑稿、投递记录保存在你的账号中，同一账号换设备登录即可继续。当前浏览器只缓存本账号的档案副本；退出登录会清空该账号的本机缓存，不会删除服务端数据。助手 API Key 等本机配置不会上传。';
 
 /** localStorage 中需要导出内容的既有业务键（键名全部来自各自模块导出，不在此硬编码） */
 export const LOCAL_DATA_KEYS = {
@@ -86,8 +93,9 @@ export interface InventoryRow {
   label: string;
   count: number;
   unit: string;
-  /** 该行数据实际存在哪里：本机 localStorage / 本机演示服务内存 */
+  /** 该行数据实际存在哪里：本机 localStorage / 服务端（演示内存或账号数据库） */
   scope: 'local' | 'server';
+  scopeLabel: string;
   detail: string;
 }
 
@@ -130,7 +138,10 @@ export interface LocalExportPayload {
 }
 
 /** 读取本机全部业务数据：坏 JSON / 残缺结构一律安全降级为空，绝不抛错 */
-export function readLocalData(storage: AccountStorage): LocalDataSnapshot {
+export function readLocalData(
+  storage: AccountStorage,
+  profileKey: string = PROFILE_STORAGE_KEY,
+): LocalDataSnapshot {
   const presentKeys = listEvidpathKeys(storage);
   const known = new Set<string>(Object.values(LOCAL_DATA_KEYS));
   const sensitive = new Set<string>(SENSITIVE_STORAGE_KEYS);
@@ -138,7 +149,7 @@ export function readLocalData(storage: AccountStorage): LocalDataSnapshot {
   const assistant = readPrefs(storage);
 
   return {
-    profile: parseProfile(readKey(storage, LOCAL_DATA_KEYS.profile)),
+    profile: parseProfile(readKey(storage, profileKey)),
     notifications: {
       readIds: parseReadIds(readKey(storage, LOCAL_DATA_KEYS.notificationsRead)),
       subscriptions: parseSubscriptions(readKey(storage, LOCAL_DATA_KEYS.notificationsSubscriptions)),
@@ -169,6 +180,7 @@ function countCompletedSteps(steps: Record<OnboardingStepKey, boolean>): number 
 export function buildInventory(
   snapshot: LocalDataSnapshot,
   applications: ApplicationSummary,
+  options: { applicationScopeLabel?: string; applicationDetail?: string } = {},
 ): InventoryRow[] {
   const profile = snapshot.profile;
   const completed = countCompletedSteps(snapshot.preferences.onboardingSteps);
@@ -183,6 +195,7 @@ export function buildInventory(
       count: profile ? 1 : 0,
       unit: '份',
       scope: 'local',
+      scopeLabel: '本机',
       detail: profile
         ? `${profile.name} · 经历 ${profile.experiences.length} 段 · 技能 ${profile.skills.length} 项`
         : '本机暂无档案，简历解析并保存后才会写入本机',
@@ -193,9 +206,10 @@ export function buildInventory(
       count: applications.available ? applications.count : 0,
       unit: '条',
       scope: 'server',
+      scopeLabel: options.applicationScopeLabel ?? '服务端内存',
       detail: applications.available
-        ? '演示服务内存快照；不属于本机可清除数据，仅在演示服务重启时回到初始样例'
-        : '演示服务暂不可用，本次未能读取投递记录（不影响本机数据导出）',
+        ? (options.applicationDetail ?? DEMO_APPLICATION_RETENTION)
+        : '投递服务暂不可用，本次未能读取投递记录（不影响本机数据导出）',
     },
     {
       key: 'preferences',
@@ -203,6 +217,7 @@ export function buildInventory(
       count: (snapshot.preferences.onboardingSeen ? 1 : 0) + completed + assistantFlags,
       unit: '项',
       scope: 'local',
+      scopeLabel: '本机',
       detail: `引导进度 ${completed}/${ONBOARDING_STEP_KEYS.length} 步 · 助手偏好 ${assistantFlags}/2 项`,
     },
     {
@@ -211,6 +226,7 @@ export function buildInventory(
       count: readIds.length + subscriptions.length + Object.keys(statuses).length,
       unit: '条',
       scope: 'local',
+      scopeLabel: '本机',
       detail: `已读 ${readIds.length} · 订阅 ${subscriptions.length} · 状态基线 ${Object.keys(statuses).length}`,
     },
   ];
@@ -234,6 +250,7 @@ export function buildExportPayload(input: {
   snapshot: LocalDataSnapshot;
   applications: ExportApplications;
   exportedAt: string;
+  statement?: string;
 }): LocalExportPayload {
   const { snapshot, applications, exportedAt } = input;
   return {
@@ -241,7 +258,7 @@ export function buildExportPayload(input: {
     version: 1,
     mode: 'local-only',
     exportedAt,
-    statement: LOCAL_MODE_STATEMENT,
+    statement: input.statement ?? LOCAL_MODE_STATEMENT,
     local: {
       profile: snapshot.profile,
       notifications: snapshot.notifications,

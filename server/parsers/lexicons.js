@@ -123,14 +123,17 @@ export const SKILL_SECTION_TITLES = ['专业技能', '技能特长', '技能清�
 // 同一 key 内长标题在前；章节切分按「最长标题优先」匹配，允许中英文冒号与空格差异。
 export const RESUME_SECTION_RULES = [
   // S25 追加「求职意向」「个人简介」标题：只增标题、不改 key，供目标方向章节兜底通道识别
-  { key: 'profile', titles: ['个人信息', '基本信息', '个人概况', '基本情况', '求职意向', '个人简介'] },
-  { key: 'education', titles: ['教育背景', '教育经历', '教育情况', '学历背景'] },
-  { key: 'internship', titles: ['实习经历', '实习经验', '工作经历', '工作经验', '实践经历'] },
-  { key: 'project', titles: ['项目经历', '项目经验', '项目介绍', '项目实战'] },
-  { key: 'skill', titles: ['专业技能', '技能特长', '技能清单', '技能'] },
-  { key: 'campus', titles: ['校园经历', '社团经历', '在校经历'] },
-  { key: 'honor', titles: ['荣誉奖项', '荣誉证书', '获奖情况', '获得荣誉', '证书'] },
-  { key: 'evaluation', titles: ['自我评价', '个人评价', '自我总结'] },
+  { key: 'profile', titles: ['个人信息', '基本信息', '个人概况', '基本情况', '求职意向', '个人简介', '联系方式', 'Contact', 'Personal Information', 'Profile', 'Summary'] },
+  { key: 'education', titles: ['教育背景', '教育经历', '教育情况', '学历背景', '教育', 'Education', 'Academic Background'] },
+  { key: 'internship', titles: ['实习经历', '实习经验', '工作经历', '工作经验', '实践经历', 'Internships', 'Internship Experience', 'Work Experience', 'Professional Experience', 'Experience'] },
+  { key: 'project', titles: ['项目经历', '项目经验', '项目介绍', '项目实战', 'Projects', 'Project Experience'] },
+  { key: 'personal', titles: ['个人经历', '社会经历', '志愿经历', '志愿服务', '个人活动', 'Activities', 'Volunteer Experience', 'Personal Experience'] },
+  { key: 'skill', titles: ['专业技能', '技能特长', '技能清单', '技能', 'Skills', 'Technical Skills'] },
+  { key: 'campus', titles: ['校园经历', '社团经历', '在校经历', '校园活动', 'Leadership', 'Campus Experience', 'Extracurricular Activities'] },
+  { key: 'honor', titles: ['荣誉奖项', '荣誉证书', '获奖情况', '获得荣誉', '证书', '获得奖项', 'Awards', 'Honors', 'Certifications'] },
+  { key: 'evaluation', titles: ['自我评价', '个人评价', '自我总结', 'Self Assessment'] },
+  { key: 'research', titles: ['科研经历', '研究经历', '论文发表', '学术成果', 'Research Experience', 'Publications'] },
+  { key: 'portfolio', titles: ['作品集', '作品展示', 'Portfolio'] },
 ];
 
 // 章节类型 → 经历 kind 的映射（ParsedExperience.kind 沿用既有字符串口径）

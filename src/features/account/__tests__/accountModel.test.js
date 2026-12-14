@@ -314,9 +314,9 @@ describe('buildExportPayload 导出载荷', () => {
     expect(payload.mode).toBe('local-only');
     expect(payload.exportedAt).toBe(exportedAt);
     expect(payload.statement).toBe(LOCAL_MODE_STATEMENT);
-    expect(payload.statement).toContain('当前为本地模式');
-    expect(payload.statement).toContain('数据仅存本机');
-    expect(payload.statement).toContain('不上传服务器');
+    expect(payload.statement).toContain('保存在当前浏览器');
+    expect(payload.statement).toContain('PDF 会发送到服务端解析');
+    expect(payload.statement).toContain('服务重启或手动重置');
   });
 
   it('localKeys 与本机真实命中的键一致，不含其它站点键', () => {

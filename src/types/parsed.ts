@@ -99,6 +99,7 @@ export interface ParsedResume {
   experiences: ParsedExperience[];
   /** S14 新增可选字段：联系方式（PDF 真实版式入口填充，JSON 入口可不填） */
   contacts?: ParsedResumeContacts;
+  documentSections?: Array<{ kind: string; title: string; body: string }>;
   /** S14 新增可选字段：原文与字段证据/置信度（PDF 真实版式入口填充） */
   meta?: ParsedResumeMeta;
 }

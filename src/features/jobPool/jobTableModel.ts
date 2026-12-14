@@ -84,7 +84,7 @@ export function buildJobTableStats(jobs: Job[]): JobTableStats {
     if (isCohort2027(job?.cohortRequired)) {
       cohort2027 += 1;
     }
-    const educationIndex = EDUCATION_ORDER.indexOf(job?.educationRequired);
+    const educationIndex = EDUCATION_ORDER.findIndex((level) => level === job?.educationRequired);
     // 序位合法且 ≤ 本科：大专(0)/本科(1) 计入，硕士(2)/博士(3) 不计入；未知学历(-1) 不臆断计入
     if (educationIndex >= 0 && educationIndex <= BACHELOR_INDEX) {
       bachelorReachable += 1;
@@ -225,7 +225,7 @@ const FILTER_CHIP_META: ReadonlyArray<{ key: keyof JobFilterState; label: string
   { key: 'city', label: '城市' },
   { key: 'education', label: '学历' },
   { key: 'direction', label: '方向' },
-  { key: 'recruitType', label: '校招类型' },
+  { key: 'recruitType', label: '招聘类型' },
 ];
 
 /** 汇总已生效条件：空串/纯空格视为未选择，不产出标签；同输入同输出 */
@@ -341,7 +341,7 @@ export function buildCompareMatrix(rows: JobTableRow[]): CompareField[] {
     { label: '地点', values: list.map((row) => cell(row.city)) },
     { label: '届别', values: list.map((row) => cell(row.cohort)) },
     { label: '学历', values: list.map((row) => cell(row.education)) },
-    { label: '校招类型', values: list.map((row) => cell(row.recruitType)) },
+    { label: '招聘类型', values: list.map((row) => cell(row.recruitType)) },
     {
       label: '网申截止',
       // 已截止与 S31 同一事实来源（deadlineStatus），只做文案标注，不改判定

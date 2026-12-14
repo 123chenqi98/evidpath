@@ -39,12 +39,15 @@ async function readError(res: Response): Promise<never> {
 
 /**
  * 读取当前浏览器档案。
- * browserProfileStore 懒构造（未 init 直接 getProfile 会抛错），隐私模式/存储异常同样可能失败，
- * 一律静默降级为 null：请求不带 candidate，服务端回落单例，页面不报错、不卡死。
+ * 请求可能在直接打开集群等页面时先于档案编辑器发出，在这里按需初始化档案库。
+ * 浏览器存储不可用时仍返回 null，由服务端回落到样例。
  */
 function readProfileForRequest(): Candidate | null {
   try {
-    return browserProfileStore.getProfile();
+    const profile = browserProfileStore.init(() => new Date().toISOString()).getProfile();
+    // 新账号的空白档案（姓名为空）不作为请求档案发送：服务端会明确要求先完成求职档案，
+    // 避免把空档案当作可评分档案，也避免误用演示候选人。
+    return profile && profile.name.trim().length > 0 ? profile : null;
   } catch {
     return null;
   }
@@ -138,8 +141,8 @@ export class ApiError extends Error {
   }
 }
 
-/** 解析 {error:{code,message}} 信封，兼容旧接口的扁平 error 字段 */
-async function readEnvelopeError(res: Response): Promise<never> {
+/** 解析 {error:{code,message}} 信封，兼容旧接口的扁平 error 字段；账号接口复用同一错误口径 */
+export async function readEnvelopeError(res: Response): Promise<never> {
   let message = `请求失败（${res.status}）`;
   let code = `http_${res.status}`;
   try {
@@ -251,18 +254,14 @@ export async function fetchBattlePack(jobId: string): Promise<BattlePackResponse
   return (await res.json()) as BattlePackResponse;
 }
 
-/** 拉取备战包 Markdown 原文（前端 Blob 下载优先走这里，离线同样可用） */
-export async function fetchBattlePackMarkdown(jobId: string): Promise<string> {
+/** 拉取当前档案的备战包 Markdown 原文，供下载和复制共用。 */
+export async function fetchBattlePackMarkdown(jobId: string, signal?: AbortSignal): Promise<string> {
   const res = await fetch(`/api/cluster/${encodeURIComponent(jobId)}/battle-pack.md`, {
     headers: profileHeaderInit(),
+    signal,
   });
   if (!res.ok) return readEnvelopeError(res);
   return res.text();
-}
-
-/** 服务器附件下载地址（Content-Disposition 由后端下发） */
-export function battlePackMarkdownUrl(jobId: string): string {
-  return `/api/cluster/${encodeURIComponent(jobId)}/battle-pack.md`;
 }
 
 // ---- S8 多岗位横向对比决策台：纯规则聚合 getMatch 产物，不新增 LLM 调用 ----
@@ -319,11 +318,11 @@ export async function saveCandidate(patch: SaveCandidateRequest): Promise<Candid
 }
 
 /** 把 S14 解析结果映射为 Candidate 草稿：只返回草稿，不写 store */
-export async function buildCandidateDraft(parsed: ParsedResume): Promise<CandidateDraftResponse> {
+export async function buildCandidateDraft(parsed: ParsedResume, resumeText?: string): Promise<CandidateDraftResponse> {
   const res = await fetch('/api/candidate/draft', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ parsed }),
+    body: JSON.stringify(resumeText === undefined ? { parsed } : { resumeText }),
   });
   if (!res.ok) return readEnvelopeError(res);
   return (await res.json()) as CandidateDraftResponse;

@@ -6,6 +6,7 @@
 // 3. 保留 reset/scrollSignal/actionError 既有范式；游客滚动信号、409 错误横幅、window.confirm 删除口径不变。
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ApplicationStatus, ApplicationView, DashboardOverview } from '@/types';
+import { DEMO_APPLICATION_RETENTION } from '@/features/account/accountModel';
 import {
   ApiError,
   deleteApplicationRecord,
@@ -17,6 +18,7 @@ import {
 import { ApplicationRow, TodoActionCell } from './ApplicationCard';
 import { nextPrimaryStatus } from './transitions';
 import { buildTrackingKpi } from './trackingModel';
+import { openAuthOverlay, useAuthSnapshot } from '@/features/auth/authStore';
 
 // 折叠复盘区按需懒加载：三个只读面板随独立分包载入，不增加首屏包体
 const ReviewFold = lazy(() =>
@@ -43,6 +45,9 @@ export function ApplicationBoard({ scrollSignal }: ApplicationBoardProps) {
   const [busy, setBusy] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
   const boardRef = useRef<HTMLElement>(null);
+  // S54：账号模式下个人投递需要登录；游客不再回落共享演示投递数据
+  const auth = useAuthSnapshot();
+  const needsLogin = auth.ready && auth.enabled && !auth.user;
 
   const load = useCallback(async () => {
     try {
@@ -72,9 +77,16 @@ export function ApplicationBoard({ scrollSignal }: ApplicationBoardProps) {
   }, []);
 
   useEffect(() => {
+    // 认证状态未探测完成前不发私有请求；未登录时展示登录引导而不是 401 错误
+    if (!auth.ready) return;
+    if (needsLogin) {
+      setLoading(false);
+      setOverviewLoading(false);
+      return;
+    }
     void load();
     void loadOverview(true);
-  }, [load, loadOverview]);
+  }, [auth.ready, needsLogin, load, loadOverview]);
 
   // 游客入口滚动：同页平滑滚动，无路由跳转、无全屏刷新
   useEffect(() => {
@@ -120,6 +132,8 @@ export function ApplicationBoard({ scrollSignal }: ApplicationBoardProps) {
   }
 
   async function handleReset() {
+    // 账号模式服务端固定 403，这里直接隐藏按钮；保留防御避免误触
+    if (auth.enabled) return;
     if (!window.confirm('一键重置将把全部投递记录恢复为虚构演示种子数据，确认继续？')) return;
     setBusy(true);
     setActionError(null);
@@ -136,18 +150,46 @@ export function ApplicationBoard({ scrollSignal }: ApplicationBoardProps) {
 
   const kpis = overview ? buildTrackingKpi(overview) : [];
 
+  if (needsLogin) {
+    return (
+      <section className="application-board track-page" ref={boardRef}>
+        <div className="board-head">
+          <div>
+            <h2>投递追踪</h2>
+            <p>投递记录保存在你的账号中，登录同一账号可在其它设备继续推进。</p>
+          </div>
+        </div>
+        <div className="dashboard-empty auth-required-card" role="status">
+          <p className="auth-required-title">登录后查看个人投递</p>
+          <p className="auth-required-text">
+            账号模式下不展示共享演示投递；游客仍可浏览公共岗位、在本机解析简历。
+          </p>
+          <button
+            type="button"
+            className="cluster-btn cluster-btn-secondary"
+            onClick={() => openAuthOverlay('login')}
+          >
+            登录 / 注册
+          </button>
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section className="application-board track-page" ref={boardRef}>
       <div className="board-head">
         <div>
           <h2>投递追踪</h2>
-          <p>KPI、行内待办、七态表格与时间线一站式追踪；当前为演示环境，记录存于服务端内存，仅在演示服务重启时回到初始样例</p>
+          <p>{auth.enabled ? '投递记录按账号保存，创建时会快照当时的默认简历版本。' : DEMO_APPLICATION_RETENTION}</p>
         </div>
         <div className="board-head-right">
           <span className="board-count">共 {items.length} 条</span>
-          <button type="button" className="board-reset-btn" disabled={busy} onClick={handleReset}>
-            一键重置演示数据
-          </button>
+          {!auth.enabled && (
+            <button type="button" className="board-reset-btn" disabled={busy} onClick={handleReset}>
+              一键重置演示数据
+            </button>
+          )}
         </div>
       </div>
 

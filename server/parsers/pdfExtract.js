@@ -11,6 +11,34 @@ export class PdfExtractError extends Error {
   }
 }
 
+/** PDF 文本项是字形片段；按原有读取顺序合并同一基线，避免日期、邮箱和标题被拆开。 */
+export function joinPdfTextItems(items) {
+  const lines = [];
+  let line = '';
+  let previous;
+  const flush = () => {
+    if (line.trim()) lines.push(line.trim());
+    line = '';
+    previous = undefined;
+  };
+  for (const item of items) {
+    if (typeof item.str !== 'string' || !item.transform) continue;
+    if (!item.str) {
+      if (item.hasEOL) flush();
+      continue;
+    }
+    const [,,,, x, y] = item.transform;
+    if (previous && (Math.abs(y - previous.y) > 2 || x < previous.x - 3)) flush();
+    if (previous && !/\s$/.test(line) && !/^\s/.test(item.str) &&
+        x - previous.end > Math.max(1.2, (item.height || 0) * 0.17)) line += ' ';
+    line += item.str.replace(/ {3,}/g, '  ');
+    previous = { x, y, end: x + (item.width || 0) };
+    if (item.hasEOL) flush();
+  }
+  flush();
+  return lines.join('\n');
+}
+
 export async function extractTextFromPdf(buffer) {
   let doc;
   try {
@@ -28,10 +56,16 @@ export async function extractTextFromPdf(buffer) {
   }
 
   const pageTexts = [];
-  for (let pageNumber = 1; pageNumber <= doc.numPages; pageNumber += 1) {
-    const page = await doc.getPage(pageNumber);
-    const content = await page.getTextContent();
-    pageTexts.push(content.items.map((item) => item.str).join('\n'));
+  try {
+    for (let pageNumber = 1; pageNumber <= doc.numPages; pageNumber += 1) {
+      const page = await doc.getPage(pageNumber);
+      const content = await page.getTextContent();
+      pageTexts.push(joinPdfTextItems(content.items));
+    }
+  } catch (cause) {
+    throw new PdfExtractError('resume_pdf_extract_failed', '无法读取 PDF 页面，请重新导出一份文本型 PDF', cause);
+  } finally {
+    await doc.destroy();
   }
 
   const text = pageTexts

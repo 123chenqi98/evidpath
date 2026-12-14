@@ -14,6 +14,7 @@ import type { TabKey } from '@/app/navConfig';
 import type { DashboardOverview } from '@/types';
 import { fetchDashboardOverview } from '@/lib/api';
 import { startTour, useOnboardingSnapshot } from '@/features/onboarding/onboardingStore';
+import { openAuthOverlay, useAuthSnapshot } from '@/features/auth/authStore';
 import { buildWorkbenchModel } from './workbenchModel';
 
 interface HomeProps {
@@ -27,6 +28,9 @@ export function Home({ onNavigate }: HomeProps) {
   const [error, setError] = useState<string | null>(null);
   // onboarding 只读复用同一单例 store，不修改其状态、不新增存储 key
   const snapshot = useOnboardingSnapshot();
+  // S54 账号模式：首页聚合的是个人数据，未登录时给登录引导，不展示共享演示指标
+  const auth = useAuthSnapshot();
+  const needsLogin = auth.ready && auth.enabled && !auth.user;
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -43,8 +47,13 @@ export function Home({ onNavigate }: HomeProps) {
   }, []);
 
   useEffect(() => {
+    if (!auth.ready) return;
+    if (needsLogin) {
+      setLoading(false);
+      return;
+    }
     void load();
-  }, [load]);
+  }, [auth.ready, needsLogin, load]);
 
   const model = overview ? buildWorkbenchModel(overview, snapshot.state) : null;
   // 待办空态分流用：投递总数为 0 说明从未建单，应引导去岗位池而不是去投递追踪
@@ -61,13 +70,29 @@ export function Home({ onNavigate }: HomeProps) {
         </div>
       </div>
 
-      {loading && (
+      {needsLogin && (
+        <div className="dashboard-empty auth-required-card" role="status">
+          <p className="auth-required-title">登录后查看个人工作台</p>
+          <p className="auth-required-text">
+            工作台指标来自你账号下的投递与档案；游客仍可浏览公共岗位、在本机解析简历。
+          </p>
+          <button
+            type="button"
+            className="cluster-btn cluster-btn-secondary"
+            onClick={() => openAuthOverlay('login')}
+          >
+            登录 / 注册
+          </button>
+        </div>
+      )}
+
+      {!needsLogin && loading && (
         <div className="cluster-panel-placeholder drawer-status" role="status">
           正在载入工作台首页…
         </div>
       )}
 
-      {!loading && error && (
+      {!needsLogin && !loading && error && (
         <div className="dashboard-error-block" role="alert">
           <div className="drawer-status drawer-status-error">{error}</div>
           <button
@@ -80,7 +105,7 @@ export function Home({ onNavigate }: HomeProps) {
         </div>
       )}
 
-      {!loading && !error && model && (
+      {!needsLogin && !loading && !error && model && (
         <div className="workbench-body">
           {model.degraded && (
             <div className="degraded-banner" role="status">
@@ -258,7 +283,7 @@ export function Home({ onNavigate }: HomeProps) {
       {!loading && !error && !model && (
         <div className="dashboard-empty" role="status">
           <p className="dashboard-empty-text">
-            首页指标尚未生成。先到简历解析用样例档案跑通一次解析，指标与待办会自动填充。
+            首页指标尚未生成。你可以先到简历解析上传自己的 PDF。
           </p>
           <button
             type="button"

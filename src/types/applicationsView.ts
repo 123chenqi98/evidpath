@@ -2,21 +2,32 @@
 // Application 本体字段保持不动，联表信息放在 job 嵌套对象里。
 import type { Application, MatchDecision } from '@/types';
 
-/** 只读联表信息：岗位标题/城市来自 jobs.json，decision 仅在生成过匹配时出现 */
+/** 只读联表信息：岗位标题/城市来自 jobs.json 或创建时快照，decision 仅在生成过匹配时出现 */
 export interface ApplicationJobRef {
   jobId: string;
   title: string | null;
   city: string | null;
   decision?: MatchDecision;
+  /** S54 岗位快照：真实目录岗位下架后仍可读 */
+  company?: string | null;
+  applyUrl?: string | null;
+  source?: string | null;
+}
+
+/** 投递时冻结的简历版本引用：之后换默认版本不改历史 */
+export interface ApplicationResumeRef {
+  id: string;
+  name: string;
 }
 
 /** GET /api/applications 列表元素：Application 外壳 + job 联表对象 */
 export interface ApplicationView extends Application {
   job: ApplicationJobRef;
+  resumeVersion?: ApplicationResumeRef | null;
 }
 
 export interface ApplicationsListResponse {
-  source: 'fictional_seed';
+  source: 'fictional_seed' | 'user_store';
   count: number;
   items: ApplicationView[];
 }

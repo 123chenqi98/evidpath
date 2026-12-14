@@ -51,17 +51,21 @@ function stripHeading(line) {
 
 // 识别单行是否为章节标题；仅接受「整行等于标题」或「标题后紧跟冒号带出内联正文」
 function matchHeading(line) {
-  const stripped = stripHeading(line);
+  const stripped = stripHeading(line).replace(/^\d{1,2}[.、．)]\s*/, '');
   if (!stripped) return null;
+  // 浏览器导出的 PDF 有时把「人」「目」映射为康熙部首；匹配时归一，正文仍保留原文。
+  const normalizedHeading = stripped.normalize('NFKC').toLowerCase();
   for (const { key, title } of FLAT_SECTION_TITLES) {
-    if (stripped === title) return { key, title, rest: '' };
-    if (stripped.startsWith(title)) {
+    if (normalizedHeading === title.toLowerCase()) return { key, title: stripped, rest: '' };
+    if (normalizedHeading.startsWith(title.toLowerCase())) {
       const boundary = stripped.slice(title.length);
       const colonMatch = boundary.match(/^[：:]\s*(.+)$/);
       if (colonMatch) return { key, title, rest: colonMatch[1].trim() };
     }
   }
-  return null;
+  // 明确包裹的自定义小标题；老版「【类型】组织名」不是仅有标题的一行。
+  const custom = line.match(/^\s*[【[]([^】\]\n：:]{2,24})[】\]]\s*$/);
+  return custom ? { key: 'custom', title: custom[1].trim(), rest: '' } : null;
 }
 
 /**

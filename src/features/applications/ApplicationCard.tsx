@@ -211,8 +211,12 @@ export function ApplicationRow({ item, busy, onAdvance, onTransition, onDelete }
           <div className="track-cell-job">
             <span className="dashboard-todo-title">{item.job.title ?? item.jobId}</span>
             <span className="compare-table-sub dashboard-cell-token">{item.jobId}</span>
+            {item.job.company && <span className="compare-table-sub">{item.job.company}</span>}
             {item.job.decision && (
               <span className={`decision-badge decision-${item.job.decision}`}>{item.job.decision}</span>
+            )}
+            {item.resumeVersion?.name && (
+              <span className="track-resume-tag">简历版本：{item.resumeVersion.name}</span>
             )}
           </div>
         </td>

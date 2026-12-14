@@ -3,6 +3,7 @@ import type { ApplicationView } from '@/types';
 import { ApiError, createApplication, fetchApplications } from '@/lib/api';
 import { isTerminal } from './transitions';
 import { markOnboardingStep } from '@/features/onboarding/onboardingStore';
+import { openAuthOverlay, useAuthSnapshot } from '@/features/auth/authStore';
 
 interface JoinApplicationButtonProps {
   jobId: string;
@@ -18,8 +19,16 @@ type JoinState =
 /** 岗位抽屉内的投递入口：已存在非终态记录时置灰并提示当前态，不允许手工填 jobId */
 export function JoinApplicationButton({ jobId }: JoinApplicationButtonProps) {
   const [state, setState] = useState<JoinState>({ kind: 'loading' });
+  // S54：账号模式下未登录不发私有请求，按钮直接引导登录
+  const auth = useAuthSnapshot();
+  const needsLogin = auth.enabled && auth.ready && !auth.user;
 
   useEffect(() => {
+    if (!auth.ready) return;
+    if (needsLogin) {
+      setState({ kind: 'absent' });
+      return;
+    }
     let cancelled = false;
     setState({ kind: 'loading' });
     fetchApplications()
@@ -36,7 +45,7 @@ export function JoinApplicationButton({ jobId }: JoinApplicationButtonProps) {
     return () => {
       cancelled = true;
     };
-  }, [jobId]);
+  }, [jobId, auth.ready, needsLogin]);
 
   async function handleJoin() {
     setState({ kind: 'loading' });
@@ -55,6 +64,21 @@ export function JoinApplicationButton({ jobId }: JoinApplicationButtonProps) {
         setState({ kind: 'error', message: err instanceof Error ? err.message : '加入投递看板失败' });
       }
     }
+  }
+
+  if (needsLogin) {
+    return (
+      <div className="join-app-box">
+        <button
+          type="button"
+          className="join-app-btn"
+          onClick={() => openAuthOverlay('login')}
+        >
+          登录后加入投递看板
+        </button>
+        <p className="join-app-hint">投递记录按账号隔离保存；游客仍可浏览岗位详情。</p>
+      </div>
+    );
   }
 
   if (state.kind === 'active' || state.kind === 'joined') {
