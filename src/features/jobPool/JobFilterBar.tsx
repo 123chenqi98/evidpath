@@ -1,120 +1,179 @@
-import type { JobFilterState } from './filters';
-import { buildActiveFilterChips, removeFilterChip } from './jobTableModel';
+import { SearchableMultiSelect } from '@/components/SearchableMultiSelect';
+import { HOT_CITY_OPTIONS } from './cityPickerModel';
+import { SORT_OPTIONS } from './jobSort';
+import {
+  buildPoolFilterChips,
+  removePoolCondition,
+  type PoolFilterOptions,
+  type PoolFilterState,
+} from './jobPoolFilter';
 
 interface JobFilterBarProps {
-  filter: JobFilterState;
-  options: {
-    cities: string[];
-    directions: string[];
-    recruitTypes: string[];
-    educations: string[];
-  };
+  filter: PoolFilterState;
+  options: PoolFilterOptions;
   resultCount: number;
-  totalCount: number;
-  onChange: (next: JobFilterState) => void;
+  onChange: (next: PoolFilterState) => void;
   onReset: () => void;
 }
 
-export function JobFilterBar({
-  filter,
-  options,
-  resultCount,
-  totalCount,
+interface SelectOption {
+  value: string;
+  label: string;
+}
+
+function SelectField({
+  value,
   onChange,
-  onReset,
-}: JobFilterBarProps) {
-  const patch = (key: keyof JobFilterState, value: string) =>
+  ariaLabel,
+  allLabel,
+  options,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  ariaLabel: string;
+  allLabel: string;
+  options: SelectOption[] | string[];
+}) {
+  const normalized: SelectOption[] = options.map((option) =>
+    typeof option === 'string' ? { value: option, label: option } : option,
+  );
+  return (
+    <select
+      className="filter-select s57-filter-select"
+      value={value}
+      aria-label={ariaLabel}
+      onChange={(event) => onChange(event.target.value)}
+    >
+      <option value="">{allLabel}</option>
+      {normalized.map((option) => (
+        <option key={option.value} value={option.value}>
+          {option.label}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+const COHORT_OPTIONS: SelectOption[] = [
+  { value: '2027', label: '27 届' },
+  { value: 'unlimited', label: '不限' },
+  { value: 'other', label: '其他届别' },
+];
+
+export function JobFilterBar({ filter, options, resultCount, onChange, onReset }: JobFilterBarProps) {
+  const chips = buildPoolFilterChips(filter);
+  const update = <K extends keyof PoolFilterState>(key: K, value: PoolFilterState[K]) => {
     onChange({ ...filter, [key]: value });
-  // S40：已生效条件回显成标签，单个 × 只移除该条件（其余条件原样保留）
-  const chips = buildActiveFilterChips(filter);
+  };
 
   return (
-    <section className="filter-bar" aria-label="岗位筛选">
-      <div className="filter-controls">
+    <div className="filter-bar s57-filter-bar">
+      <div className="filter-controls s57-filter-grid">
         <input
-          className="filter-input filter-keyword"
           type="search"
-          placeholder="搜索公司 / 岗位 / 技能关键词"
+          className="filter-input filter-keyword"
+          placeholder="关键词：公司 / 岗位 / 技能"
+          aria-label="关键词（公司、岗位、技能）"
           value={filter.keyword}
-          onChange={(e) => patch('keyword', e.target.value)}
-          aria-label="关键词筛选"
+          onChange={(event) => update('keyword', event.target.value)}
         />
 
-        <select
-          className="filter-select"
-          value={filter.city}
-          onChange={(e) => patch('city', e.target.value)}
-          aria-label="城市筛选"
-        >
-          <option value="">城市：全部</option>
-          {options.cities.map((city) => (
-            <option key={city} value={city}>
-              城市：{city}
-            </option>
-          ))}
-        </select>
+        <SearchableMultiSelect
+          options={options.cities}
+          selected={filter.cities}
+          onChange={(cities) => update('cities', cities)}
+          hotOptions={HOT_CITY_OPTIONS}
+          ariaLabel="城市（可多选，最多 5 个）"
+          searchPlaceholder="搜索城市，如 杭州"
+          emptyText="未找到城市"
+        />
 
-        <select
-          className="filter-select"
+        <SelectField
           value={filter.education}
-          onChange={(e) => patch('education', e.target.value)}
-          aria-label="学历筛选"
-        >
-          <option value="">学历：全部</option>
-          {options.educations.map((level) => (
-            <option key={level} value={level}>
-              学历：{level}
-            </option>
-          ))}
-        </select>
+          onChange={(value) => update('education', value as PoolFilterState['education'])}
+          ariaLabel="学历要求"
+          allLabel="学历：全部"
+          options={[...options.educations, '未注明']}
+        />
 
-        <select
-          className="filter-select"
-          value={filter.direction}
-          onChange={(e) => patch('direction', e.target.value)}
-          aria-label="岗位方向筛选"
-        >
-          <option value="">方向：全部</option>
-          {options.directions.map((direction) => (
-            <option key={direction} value={direction}>
-              方向：{direction}
-            </option>
-          ))}
-        </select>
-
-        <select
-          className="filter-select"
+        <SelectField
           value={filter.recruitType}
-          onChange={(e) => patch('recruitType', e.target.value)}
-          aria-label="招聘类型筛选"
-        >
-          <option value="">招聘类型：全部</option>
-          {options.recruitTypes.map((type) => (
-            <option key={type} value={type}>
-              {type === '实习' ? '实习（全部）' : type}
-            </option>
-          ))}
-        </select>
+          onChange={(value) => update('recruitType', value)}
+          ariaLabel="招聘类型"
+          allLabel="招聘类型：全部"
+          options={options.recruitTypes}
+        />
+
+        <SelectField
+          value={filter.direction}
+          onChange={(value) => update('direction', value)}
+          ariaLabel="岗位方向"
+          allLabel="方向：全部"
+          options={options.directions}
+        />
+
+        {/* 行业原子选项达数百个，改用可搜索选择器（单选桥接 industry 字符串模型），
+            避免出现 100 项以上的原生 select；筛选/芯片/迁移口径不变。 */}
+        <SearchableMultiSelect
+          options={options.industries}
+          selected={filter.industry ? [filter.industry] : []}
+          onChange={(next) => update('industry', next[0] ?? '')}
+          max={1}
+          ariaLabel="行业（可搜索）"
+          searchPlaceholder="搜索行业，如 互联网 / 制造"
+          emptyText="未找到匹配行业"
+        />
+
+        <SelectField
+          value={filter.companyNature}
+          onChange={(value) => update('companyNature', value)}
+          ariaLabel="企业性质"
+          allLabel="企业性质：全部"
+          options={options.companyNatures}
+        />
+
+        <SelectField
+          value={filter.cohort}
+          onChange={(value) => update('cohort', value as PoolFilterState['cohort'])}
+          ariaLabel="届别"
+          allLabel="届别：全部"
+          options={COHORT_OPTIONS}
+        />
+
+        <SelectField
+          value={filter.sort}
+          onChange={(value) => update('sort', value as PoolFilterState['sort'])}
+          ariaLabel="排序方式"
+          allLabel="排序：最新更新"
+          options={SORT_OPTIONS.map((option) => ({ value: option.value, label: option.label }))}
+        />
+
+        <label className="s57-check-field">
+          <input
+            type="checkbox"
+            checked={filter.hasApplyUrl}
+            onChange={(event) => update('hasApplyUrl', event.target.checked)}
+          />
+          <span>仅有投递外链</span>
+        </label>
 
         <button type="button" className="filter-reset" onClick={onReset}>
           清除筛选
         </button>
       </div>
 
-      {/* S40 已选条件回显：标签可单个移除，解决「筛完不知道选了哪些条件」 */}
       {chips.length > 0 && (
-        <div className="filter-chip-row" role="group" aria-label="已选筛选条件">
-          <span className="filter-chip-row-label">已选条件</span>
+        <div className="filter-chips" role="group" aria-label="已生效筛选条件">
           {chips.map((chip) => (
-            <span key={chip.key} className="filter-chip">
-              <span className="filter-chip-text">
-                {chip.label}：{chip.value}
+            <span className="filter-chip" key={chip.id}>
+              <span className="filter-chip-label">
+                {chip.dimension}：{chip.label}
               </span>
               <button
                 type="button"
                 className="filter-chip-remove"
-                onClick={() => onChange(removeFilterChip(filter, chip.key))}
-                aria-label={`移除筛选条件 ${chip.label}：${chip.value}`}
+                aria-label={`移除${chip.dimension}条件 ${chip.label}`}
+                onClick={() => onChange(removePoolCondition(filter, chip.id))}
               >
                 ×
               </button>
@@ -124,8 +183,8 @@ export function JobFilterBar({
       )}
 
       <p className="filter-result-count" aria-live="polite">
-        共 {totalCount} 个岗位，当前命中 <strong>{resultCount}</strong> 个
+        当前命中 <strong>{resultCount.toLocaleString('zh-CN')}</strong> 条真实招聘记录
       </p>
-    </section>
+    </div>
   );
 }

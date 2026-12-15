@@ -38,7 +38,7 @@ function makeJob(overrides = {}) {
     requiredSkills: ['SQL'],
     preferredSkills: [],
     riskClues: [],
-    source: { isFictional: true, label: '虚构校招 JD 种子' },
+    source: { isFictional: true, label: '示例校招 JD 种子' },
     ...overrides,
   };
 }
@@ -100,11 +100,11 @@ describe('buildJobRow 行视图映射', () => {
     expect(bare.sourceLabel).toBe('');
 
     const seeded = buildJobRow(
-      makeJob({ id: 'SEED-2', origin: { kind: 'seed', sourceLabel: '虚构校招 JD 种子' } }),
+      makeJob({ id: 'SEED-2', origin: { kind: 'seed', sourceLabel: '示例校招 JD 种子' } }),
     );
     expect(seeded.deadline).toBe('—');
     expect(seeded.isRemote).toBe(false);
-    expect(seeded.sourceLabel).toBe('虚构校招 JD 种子');
+    expect(seeded.sourceLabel).toBe('示例校招 JD 种子');
   });
 
   it('远程岗：有值时 deadline/applyUrl/announcementUrl 原样透传；为 null 时外链保留 null、deadline 回落「—」', () => {

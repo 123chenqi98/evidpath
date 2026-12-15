@@ -3,23 +3,33 @@ import type { Job, JobCatalogResponse, JobStatsResponse } from '@/types';
 import { fetchJobStats, fetchJobs } from '@/lib/api';
 import { JobDrawer } from './JobDrawer';
 import { JobFilterBar } from './JobFilterBar';
+import { JobStatsPanel } from './JobStatsPanel';
+import { JobRecommendRails } from './JobRecommendRails';
 import { JobTable } from './JobTable';
 import {
   buildCompareMatrix,
   buildJobRow,
-  buildJobStatsCards,
   canCompare,
   COMPARE_MAX,
   COMPARE_MIN,
-  normalizeFilterState,
   paginateRows,
+  parsePageJump,
   shouldShowBackToTop,
   toggleCompareSelection,
   toggleFavoriteId,
   PAGE_SIZE,
 } from './jobTableModel';
 import type { JobTableRow } from './jobTableModel';
-import { buildFilterOptions, EMPTY_FILTER, filterJobs, type JobFilterState } from './filters';
+import {
+  buildPoolEmptyMessage,
+  buildPoolFilterOptions,
+  DEFAULT_POOL_FILTER,
+  filterPoolJobs,
+  migratePoolFilter,
+  type PoolFilterState,
+} from './jobPoolFilter';
+import { sortJobs } from './jobSort';
+import { buildGeneralRecommendations } from './jobRecommend';
 
 interface JobPoolProps {
   onLaunchCluster: (jobId: string) => void;
@@ -34,19 +44,20 @@ let sessionFavoriteIds: string[] = [];
 /**
  * S40 筛选条件会话保持：任务书允许的唯一存储例外——仅筛选条件使用 sessionStorage，
  * 单键 + try/catch；隐私模式或配额受限时静默降级为「仅当前视图生效」。
+ * S57：结构升级为八维模型，读取时经 migratePoolFilter 容错迁移旧五维键。
  */
 const FILTER_STORAGE_KEY = 'evidpath.jobPool.filter';
 
-function readSessionFilter(): JobFilterState {
+function readSessionFilter(): PoolFilterState {
   try {
     const raw = window.sessionStorage.getItem(FILTER_STORAGE_KEY);
-    return raw ? normalizeFilterState(JSON.parse(raw)) : EMPTY_FILTER;
+    return raw ? migratePoolFilter(JSON.parse(raw)) : { ...DEFAULT_POOL_FILTER };
   } catch {
-    return EMPTY_FILTER;
+    return { ...DEFAULT_POOL_FILTER };
   }
 }
 
-function writeSessionFilter(next: JobFilterState): void {
+function writeSessionFilter(next: PoolFilterState): void {
   try {
     window.sessionStorage.setItem(FILTER_STORAGE_KEY, JSON.stringify(next));
   } catch {
@@ -143,13 +154,64 @@ function CompareStrip({ rows, onClose, onSelect, onRemove }: CompareStripProps) 
   );
 }
 
+/** S57 页码跳转：只接受 1..总页数，非法输入回退显示当前页，不产生越界切片。 */
+function PageJumpInput({
+  totalPages,
+  currentPage,
+  onJump,
+}: {
+  totalPages: number;
+  currentPage: number;
+  onJump: (page: number) => void;
+}) {
+  const [value, setValue] = useState('');
+  const commit = () => {
+    const target = parsePageJump(value, totalPages);
+    if (target !== null) {
+      onJump(target);
+      setValue('');
+    } else {
+      setValue(String(currentPage));
+    }
+  };
+  return (
+    <form
+      className="s57-page-jump"
+      onSubmit={(event) => {
+        event.preventDefault();
+        commit();
+      }}
+    >
+      <label htmlFor="s57-page-jump-input">跳转</label>
+      <input
+        id="s57-page-jump-input"
+        className="s57-page-jump-input"
+        type="text"
+        inputMode="numeric"
+        pattern="[0-9]*"
+        value={value}
+        placeholder={String(currentPage)}
+        aria-label={`跳转到指定页码，1 到 ${totalPages}`}
+        onChange={(event) => setValue(event.target.value.replace(/[^\d]/g, ''))}
+      />
+      <span className="s57-page-jump-total">/ {totalPages} 页</span>
+      <button type="submit" className="job-pager-btn">
+        前往
+      </button>
+    </form>
+  );
+}
+
 export function JobPool({ onLaunchCluster }: JobPoolProps) {
-  const [filter, setFilter] = useState<JobFilterState>(readSessionFilter);
+  const [filter, setFilter] = useState<PoolFilterState>(readSessionFilter);
   const [selectedJob, setSelectedJob] = useState<Job | null>(null);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [catalog, setCatalog] = useState<JobCatalogResponse | null>(null);
   // S56 统计口径独立取数：官方统计失败不影响岗位列表，统计卡回落为「—」
   const [jobStats, setJobStats] = useState<JobStatsResponse | null>(null);
+  // S57：统计接口失败显式标记，四卡显「—」并提供重试，不用 0 冒充
+  const [statsFailed, setStatsFailed] = useState(false);
+  const [statsReloadTick, setStatsReloadTick] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
@@ -184,27 +246,35 @@ export function JobPool({ onLaunchCluster }: JobPoolProps) {
     };
   }, [reloadTick]);
 
-  // 统计口径与目录并列取数：统计失败只让三卡回落为「—」，不影响岗位浏览
+  // 统计口径与目录并列取数：统计失败只让四卡回落为「—」并展示重试，不影响岗位浏览
   useEffect(() => {
     let cancelled = false;
     fetchJobStats()
       .then((response) => {
-        if (!cancelled) setJobStats(response);
+        if (cancelled) return;
+        setJobStats(response);
+        setStatsFailed(false);
       })
       .catch(() => {
-        if (!cancelled) setJobStats(null);
+        if (!cancelled) {
+          setJobStats(null);
+          setStatsFailed(true);
+        }
       });
     return () => {
       cancelled = true;
     };
-  }, [reloadTick]);
+  }, [reloadTick, statsReloadTick]);
 
-  const options = useMemo(() => buildFilterOptions(jobs), [jobs]);
-  const visibleJobs = useMemo(() => filterJobs(jobs, filter), [jobs, filter]);
-  // 统计卡只吃 /api/jobs/stats：官方口径与当前可浏览记录数分列，不用前端计数冒充官方数
-  const statCards = useMemo(() => buildJobStatsCards(jobStats), [jobStats]);
-  const rows = useMemo(() => visibleJobs.map(buildJobRow), [visibleJobs]);
+  const options = useMemo(() => buildPoolFilterOptions(jobs), [jobs]);
+  const filteredJobs = useMemo(() => filterPoolJobs(jobs, filter), [jobs, filter]);
+  // 排序在筛选之后、分页之前；sortJobs 返回新数组，不污染筛选结果
+  const sortedJobs = useMemo(() => sortJobs(filteredJobs, filter.sort), [filteredJobs, filter.sort]);
+  // S57 通用推荐：只吃全量 jobs，与档案方向无关
+  const recommendations = useMemo(() => buildGeneralRecommendations(jobs), [jobs]);
+  const rows = useMemo(() => sortedJobs.map(buildJobRow), [sortedJobs]);
   const pageView = useMemo(() => paginateRows(rows, page, PAGE_SIZE), [rows, page]);
+  const emptyMessage = useMemo(() => buildPoolEmptyMessage(filter), [filter]);
   const degraded = catalog?.degraded === true;
 
   // S40：对照只取当前筛选结果里仍可见的已选岗位，列顺序跟随列表顺序
@@ -215,16 +285,28 @@ export function JobPool({ onLaunchCluster }: JobPoolProps) {
   const compareReady = canCompare(selectedRows.map((row) => row.id));
   const compareFull = selectedIds.length >= COMPARE_MAX;
 
-  // 筛选契约不变；任何筛选/重置变化都把分页拨回第 1 页（纯内存，不触网、不改变页面 scrollY）
-  const handleFilterChange = (next: JobFilterState) => {
+  // 筛选契约不变；任何筛选/排序变化都把分页拨回第 1 页（纯内存，不触网、不调用 scrollTo，
+  // 配合选择器绝对定位浮层与舞台 min-height，页面 scrollY 保持不变）
+  const handleFilterChange = (next: PoolFilterState) => {
     setFilter(next);
     setPage(1);
     writeSessionFilter(next);
   };
   const handleReset = () => {
-    setFilter(EMPTY_FILTER);
+    const next = { ...DEFAULT_POOL_FILTER };
+    setFilter(next);
     setPage(1);
-    writeSessionFilter(EMPTY_FILTER);
+    writeSessionFilter(next);
+  };
+  // 空态出口：清空全部条件，仅保留「大专/本科可投」口径，排序沿用当前选择
+  const handleBachelorOnly = () => {
+    const next: PoolFilterState = { ...DEFAULT_POOL_FILTER, sort: filter.sort, bachelorOnly: true };
+    setFilter(next);
+    setPage(1);
+    writeSessionFilter(next);
+  };
+  const handleJumpPage = (target: number) => {
+    setPage(target);
   };
   const handleSelect = (jobId: string) => {
     const target = jobs.find((job) => job.id === jobId);
@@ -256,7 +338,7 @@ export function JobPool({ onLaunchCluster }: JobPoolProps) {
     <section className="job-pool" ref={poolRef}>
       <div className="job-pool-head">
         <h2>岗位池</h2>
-        <p>按关键词、城市、学历、方向和招聘类型筛选，可单独查看校招或实习。</p>
+        <p>按关键词、城市（可多选）、学历、招聘类型、方向、行业、企业性质、届别与外链多维筛选，并支持四种排序。</p>
         {catalog?.catalogMode === 'feishu_snapshot' && (
           <p>
             来源：27届网申汇总表 · {catalog.sources.find((source) => source.kind === 'remote')?.count ?? 0} 条真实招聘记录（校招与实习）
@@ -266,25 +348,25 @@ export function JobPool({ onLaunchCluster }: JobPoolProps) {
         )}
       </div>
 
-      {/* S56 统计条：官方统计口径（收录公司/收录岗位）与当前可浏览记录数分列，禁止混用 */}
-      <div className="job-stat-strip">
-        {statCards.map((card) => (
-          <div className="job-stat-card" key={card.key}>
-            <span className="job-stat-value">{card.value}</span>
-            <span className="job-stat-label">{card.label}</span>
-            <span className="job-stat-hint">{card.hint}</span>
-          </div>
-        ))}
-      </div>
+      {/* S57 统计四卡：官方公司/岗位 + 实测 27 届/本科可投，口径可展开、失败可重试 */}
+      <JobStatsPanel
+        stats={jobStats}
+        failed={statsFailed}
+        onRetry={() => setStatsReloadTick((tick) => tick + 1)}
+      />
 
       <JobFilterBar
         filter={filter}
         options={options}
-        resultCount={visibleJobs.length}
-        totalCount={jobs.length}
+        resultCount={rows.length}
         onChange={handleFilterChange}
         onReset={handleReset}
       />
+
+      {/* S57 通用推荐：筛选条下方、列表上方；只依赖全量岗位，与档案方向无关 */}
+      {!loading && !error && jobs.length > 0 && (
+        <JobRecommendRails model={recommendations} onSelect={handleSelect} />
+      )}
 
       {/* min-height 占位：结果为空/加载/报错时容器高度不塌陷，避免页面滚动跳动 */}
       <div className="job-table-stage">
@@ -359,9 +441,14 @@ export function JobPool({ onLaunchCluster }: JobPoolProps) {
 
             <nav className="job-pager" aria-label="岗位池分页">
               <span className="job-pager-info">
-                第 {pageView.page} / {pageView.totalPages} 页 · 共 {pageView.total} 条
+                第 {pageView.page} / {pageView.totalPages} 页 · 共 {pageView.total.toLocaleString('zh-CN')} 条
               </span>
               <div className="job-pager-controls">
+                <PageJumpInput
+                  totalPages={pageView.totalPages}
+                  currentPage={pageView.page}
+                  onJump={handleJumpPage}
+                />
                 <button
                   type="button"
                   className="job-pager-btn"
@@ -402,12 +489,17 @@ export function JobPool({ onLaunchCluster }: JobPoolProps) {
         )}
 
         {!loading && !error && rows.length === 0 && (
-          <div className="job-empty" role="status">
-            <p className="job-empty-title">没有符合当前筛选条件的岗位</p>
-            <p className="job-empty-desc">试试放宽条件，或清除全部筛选后重新浏览。</p>
-            <button type="button" className="filter-reset" onClick={handleReset}>
-              清除筛选
-            </button>
+          <div className="job-empty s57-empty" role="status">
+            <p className="job-empty-title">{emptyMessage.title}</p>
+            <p className="job-empty-desc">{emptyMessage.description}</p>
+            <div className="s57-empty-actions">
+              <button type="button" className="filter-reset" onClick={handleReset}>
+                清除全部条件
+              </button>
+              <button type="button" className="s57-empty-bachelor" onClick={handleBachelorOnly}>
+                只看本科可投
+              </button>
+            </div>
           </div>
         )}
       </div>

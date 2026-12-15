@@ -26,7 +26,7 @@ function makeJob(overrides = {}) {
     requiredSkills: ['SQL'],
     preferredSkills: [],
     riskClues: [],
-    source: { isFictional: true, label: '虚构校招 JD 种子' },
+    source: { isFictional: true, label: '示例校招 JD 种子' },
     ...overrides,
   };
 }
@@ -177,14 +177,14 @@ describe('S51 关键词按空白拆分为多条件 AND 匹配', () => {
     const jobs = [
       makeJob({
         id: 'JOB-HZ',
-        company: '杭州云帆零售科技（虚构）',
+        company: '杭州云帆零售科技（示例）',
         title: '数据分析校招生',
         city: '杭州',
         direction: '数据分析',
       }),
       makeJob({
         id: 'JOB-SH',
-        company: '上海星槎智能科技（虚构）',
+        company: '上海星槎智能科技（示例）',
         title: 'AI 数据分析师（校招）',
         city: '上海',
         direction: 'AI 数据分析',
@@ -200,11 +200,11 @@ describe('S51 关键词按空白拆分为多条件 AND 匹配', () => {
 
   it('AND 语义：只命中其中一个关键词不算命中', () => {
     const jobs = [
-      makeJob({ id: 'JOB-A', company: '杭州云帆零售科技（虚构）', requiredSkills: ['SQL'] }),
-      makeJob({ id: 'JOB-B', company: '上海星槎智能科技（虚构）', city: '上海', requiredSkills: ['SQL'] }),
+      makeJob({ id: 'JOB-A', company: '杭州云帆零售科技（示例）', requiredSkills: ['SQL'] }),
+      makeJob({ id: 'JOB-B', company: '上海星槎智能科技（示例）', city: '上海', requiredSkills: ['SQL'] }),
       makeJob({
         id: 'JOB-C',
-        company: '北京麦穗金融科技（虚构）',
+        company: '北京麦穗金融科技（示例）',
         requiredSkills: ['Python'],
         preferredSkills: ['Excel'],
       }),
@@ -240,7 +240,7 @@ describe('S51 关键词按空白拆分为多条件 AND 匹配', () => {
 
   it('空白关键词不过滤，且多关键词可与城市等维度叠加', () => {
     const jobs = [
-      makeJob({ id: 'JOB-HZ', company: '杭州云帆零售科技（虚构）', direction: '数据分析' }),
+      makeJob({ id: 'JOB-HZ', company: '杭州云帆零售科技（示例）', direction: '数据分析' }),
     ];
     expect(filterJobs(jobs, { ...EMPTY_FILTER, keyword: '   ' })).toHaveLength(1);
     expect(

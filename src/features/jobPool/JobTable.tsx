@@ -1,4 +1,48 @@
 import type { JobTableRow } from './jobTableModel';
+import { canonicalizeNatureToken, splitOriginMultiValue } from './jobPoolFilter';
+
+/** 缺失值统一文案：接口字段为空/null 时如实显示「未注明」，绝不留空或编造。 */
+const UNKNOWN_TEXT = '未注明';
+
+function displayOrUnknown(value: string | null | undefined): string {
+  const text = typeof value === 'string' ? value.trim() : '';
+  return text ? text : UNKNOWN_TEXT;
+}
+
+/** S57 行业/性质 chip：固定顺序（行业在前、性质在后），最多两枚；缺失显式「未注明」。 */
+function OrgChips({ row }: { row: JobTableRow }) {
+  const industryMissing = !row.industry;
+  const natureRaw = row.companyNature;
+  const natureFirst = natureRaw ? splitOriginMultiValue(natureRaw)[0] ?? natureRaw : '';
+  const natureText = natureFirst ? canonicalizeNatureToken(natureFirst) : '';
+  const chips: Array<{ key: string; text: string; title: string; unknown: boolean }> = [
+    {
+      key: 'industry',
+      text: displayOrUnknown(row.industry),
+      title: row.industry ?? 'origin.industry 缺失',
+      unknown: industryMissing,
+    },
+    {
+      key: 'nature',
+      text: natureText || UNKNOWN_TEXT,
+      title: natureRaw ? natureRaw : 'origin.companyNature 缺失',
+      unknown: !natureRaw,
+    },
+  ];
+  return (
+    <span className="job-table-tag-row s57-org-row">
+      {chips.slice(0, 2).map((chip) => (
+        <span
+          className={`s57-org-chip${chip.unknown ? ' is-unknown' : ''}`}
+          key={chip.key}
+          title={chip.title}
+        >
+          {chip.text}
+        </span>
+      ))}
+    </span>
+  );
+}
 
 interface JobTableProps {
   rows: JobTableRow[];
@@ -96,19 +140,24 @@ export function JobTable({
                     )}
                     <span className="job-table-type-tag">{row.recruitType}</span>
                   </span>
+                  <OrgChips row={row} />
                 </td>
 
                 <td className="job-table-col-title" data-label="岗位">
                   <button
                     type="button"
-                    className="job-table-title-btn"
+                    className="job-table-title-btn s57-title-btn"
+                    title={row.title}
                     onClick={(event) => {
                       event.stopPropagation();
                       onSelect(row.id);
                     }}
                     aria-label={`查看 ${row.title} 解析详情`}
                   >
-                    {row.title}
+                    <span className="s57-title-headline">{row.titleHeadline || row.title}</span>
+                    {row.titleCount > 1 && (
+                      <em className="s57-title-more">等 {row.titleCount} 项</em>
+                    )}
                   </button>
                   {row.skillTags.length > 0 && (
                     <span className="job-table-tag-row job-table-skill-row">
@@ -125,13 +174,21 @@ export function JobTable({
                   <span className="job-table-city-text">{row.city}</span>
                 </td>
                 <td className="job-table-col-cohort" data-label="届别">
-                  {row.cohort}
+                  <span className={row.cohort ? undefined : 's57-cell-unknown'}>
+                    {row.cohort || UNKNOWN_TEXT}
+                  </span>
                 </td>
                 <td className="job-table-col-edu" data-label="学历">
-                  {row.education}
+                  <span
+                    className={!row.education || row.education === UNKNOWN_TEXT ? 's57-cell-unknown' : undefined}
+                  >
+                    {row.education || UNKNOWN_TEXT}
+                  </span>
                 </td>
                 <td className="job-table-col-deadline" data-label="截止">
-                  {row.deadline}
+                  <span className={row.deadline === '—' ? 's57-deadline-unknown' : undefined}>
+                    {row.deadline === '—' ? '未注明' : row.deadline}
+                  </span>
                 </td>
 
                 <td className="job-table-col-actions" data-label="操作">

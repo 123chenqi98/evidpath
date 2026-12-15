@@ -6,6 +6,7 @@
 import type { Job } from '@/types';
 import { EDUCATION_ORDER } from './filters';
 import type { JobFilterState } from './filters';
+import { splitJobTitleItems } from '../cluster/clusterConstants';
 
 /** 对标 ai-job /jobs：每页固定 20 条；分页为前端纯切片，不新增后端接口 */
 export const PAGE_SIZE = 20;
@@ -38,6 +39,12 @@ export interface JobTableRow {
   isRemote: boolean;
   applyUrl: string | null;
   announcementUrl: string | null;
+  /** S57：行业 / 企业性质原文（多值），缺失为 null；渲染层最多展示两个 chip。 */
+  industry: string | null;
+  companyNature: string | null;
+  /** S57：长标题拆分后的首个职位名与职位总数，供首列压缩展示。 */
+  titleHeadline: string;
+  titleCount: number;
 }
 
 /** 顶部统计条三项计数，同输入同输出，空数组三项全 0 */
@@ -194,6 +201,10 @@ export function buildJobRow(job: Job): JobTableRow {
   const rawDeadline = origin?.deadline;
   // deadline 文本透传契约不变：缺省统一回落 '—'；三态由同一文本经纯函数派生
   const deadlineText = rawDeadline ? rawDeadline : MISSING_DEADLINE;
+  const titleItems = splitJobTitleItems(job.title);
+  const titleHeadline = titleItems[0] ?? job.title ?? '';
+  const rawIndustry = typeof origin?.industry === 'string' ? origin.industry.trim() : '';
+  const rawNature = typeof origin?.companyNature === 'string' ? origin.companyNature.trim() : '';
 
   return {
     id: job.id,
@@ -211,7 +222,29 @@ export function buildJobRow(job: Job): JobTableRow {
     isRemote: origin?.kind === 'remote',
     applyUrl: origin?.applyUrl ?? null,
     announcementUrl: origin?.announcementUrl ?? null,
+    industry: rawIndustry || null,
+    companyNature: rawNature || null,
+    titleHeadline,
+    titleCount: titleItems.length,
   };
+}
+
+/**
+ * S57 分页跳转输入解析：只接受 1..totalPages 的正整数（字符串或数字）。
+ * 空串、小数、负数、非数字、超出总页数一律返回 null，由组件保持/回退当前页。
+ */
+export function parsePageJump(raw: unknown, totalPages: unknown): number | null {
+  const total = toPositiveInt(totalPages, 1);
+  let numeric: number;
+  if (typeof raw === 'number') {
+    numeric = raw;
+  } else if (typeof raw === 'string' && /^\d+$/.test(raw.trim())) {
+    numeric = Number(raw.trim());
+  } else {
+    return null;
+  }
+  if (!Number.isInteger(numeric) || numeric < 1 || numeric > total) return null;
+  return numeric;
 }
 
 /** 正整数兜底：非有限数/非正数回退 fallback，杜绝 NaN/0/负页容 */
