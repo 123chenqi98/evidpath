@@ -1,11 +1,18 @@
-// S19 投递追踪纯函数模块：KPI 聚合、终态拆分、记录时间线确定性推导。
+// S59 投递追踪纯函数：七态时间线推导 + 投递条目归一 / 排序 / 筛选 / 首页待办截断。
 // 纪律：
-// 1. 不 import React/DOM/fetch/localStorage，node 环境可直接单测；触网只在 ApplicationBoard 薄编排层。
-// 2. 主链阶段与终态集合复用 ./transitions 的 STATUS_ORDER/TERMINAL_STATUSES，不声明第二份状态序列。
-// 3. 时间线只消费记录现有字段：appliedAt（进入已投递的真实时间）与 updatedAt（当前态最近更新时间），
+// 1. 不 import React/DOM/fetch/localStorage，node 环境可直接单测；触网只在 ApplicationBoard / Home 薄编排层。
+// 2. 状态序列与合法流转只复用 ./transitions 的前端镜像，不声明第二份规则；服务端 statusMachine 仍是唯一强制点。
+// 3. 时间线只消费记录现有字段（appliedAt 进入已投递的真实时间、updatedAt 当前态最近更新时间），
 //    其余节点 timestamp 一律 null，服务端无事件历史表，严禁伪造任何逐段时间戳。
-import type { ApplicationStatus, DashboardOverview } from '@/types';
-import { STATUS_ORDER, TERMINAL_STATUSES } from './transitions';
+// 4. 追踪页列表与首页「今日待办」预览共用同一份 TrackingEntry 结构与同一套排序/截断函数，
+//    禁止两个页面各自再写一份映射或第二套待办列表。
+import type {
+  ApplicationStatus,
+  ApplicationView,
+  DashboardTodo,
+  MatchDecision,
+} from '@/types';
+import { STATUS_ORDER, STATUS_TRANSITIONS, isTerminal, nextPrimaryStatus } from './transitions';
 
 /** 主链五态：直接截取 STATUS_ORDER 前 5 态（待投递→已投递→笔试→面试中→Offer） */
 export const MAIN_CHAIN: ApplicationStatus[] = STATUS_ORDER.slice(0, 5);
@@ -72,76 +79,246 @@ export function deriveTimeline(item: {
   return { nodes, terminalBranch };
 }
 
-/** 按终态拆分，保持入参原顺序（updatedAt 倒序由服务端保证，函数不重排） */
-export function splitByTerminal<T extends { status: ApplicationStatus }>(items: T[]): {
-  active: T[];
-  terminal: T[];
-} {
-  const active: T[] = [];
-  const terminal: T[] = [];
-  for (const item of items) {
-    if (TERMINAL_STATUSES.includes(item.status)) {
-      terminal.push(item);
-    } else {
-      active.push(item);
-    }
+/** 状态色语义：只映射到既有 verdict-* 类名，组件不得再自造色值或第二套状态色 */
+export type StatusTone = 'pass' | 'fail' | 'miss' | 'partial';
+
+export function statusTone(status: ApplicationStatus): StatusTone {
+  switch (status) {
+    case 'Offer':
+      return 'pass';
+    case '已拒绝':
+      return 'fail';
+    case '已关闭':
+      return 'miss';
+    default:
+      return 'partial';
   }
-  return { active, terminal };
-}
-
-export interface TrackingKpi {
-  key: 'total' | 'active' | 'terminal' | 'todo';
-  label: string;
-  value: number;
-  hint: string;
-}
-
-/** 数字兜底：非有限数/缺失一律回退 0，截断为非负整数，杜绝 NaN/undefined */
-function safeCount(value: unknown): number {
-  if (typeof value !== 'number' || !Number.isFinite(value)) return 0;
-  return Math.max(0, Math.trunc(value));
 }
 
 /**
- * 由 overview 真实字段构建四张 KPI；非有限数/缺失一律 0 兜底，禁止 NaN/undefined。
- * 口径：total=funnel.total；terminal=漏斗中 Offer/已拒绝/已关闭计数之和；
- * active=total-terminal（不小于 0）；todo=overview.todos 条数。
+ * 统一投递条目：追踪页列表与首页「今日待办」预览共用这一份结构与同一套映射函数。
+ * 首页数据源 overview.todos 不携带 company / appliedAt / updatedAt，缺失字段一律 null，
+ * 组件据此不渲染对应格子，绝不补造时间或公司名。
  */
-export function buildTrackingKpi(overview: DashboardOverview): TrackingKpi[] {
-  const stages = overview?.funnel?.stages;
-  const terminal = Array.isArray(stages)
-    ? stages
-        .filter((stage) => TERMINAL_STATUSES.includes(stage.status))
-        .reduce((sum, stage) => sum + safeCount(stage?.count), 0)
-    : 0;
-  const total = safeCount(overview?.funnel?.total);
-  const active = Math.max(0, total - terminal);
-  const todo = Array.isArray(overview?.todos) ? overview.todos.length : 0;
+export interface TrackingEntry {
+  id: string;
+  jobId: string;
+  title: string | null;
+  company: string | null;
+  status: ApplicationStatus;
+  note: string;
+  appliedAt: string | null;
+  /** 首页待办数据源没有更新时间时为 null */
+  updatedAt: string | null;
+  nextStatuses: ApplicationStatus[];
+  /** 一键主推进目标；终态为 null */
+  nextStatus: ApplicationStatus | null;
+  resumeVersionName: string | null;
+  decision: MatchDecision | null;
+  /** 已投出（appliedAt 有值）且未进入终态，对应「进行中」筛选 */
+  inProgress: boolean;
+  /** 有合法下一步，对应「待行动」筛选，也是列表默认排序的最高优先级 */
+  actionable: boolean;
+  terminal: boolean;
+}
 
-  return [
-    {
-      key: 'total',
-      label: '投递总量',
-      value: total,
-      hint: '口径：overview.funnel.total 七态记录总量',
-    },
-    {
-      key: 'active',
-      label: '进行中',
-      value: active,
-      hint: '口径：总量减去 Offer/已拒绝/已关闭终态数',
-    },
-    {
-      key: 'terminal',
-      label: '已终态',
-      value: terminal,
-      hint: '口径：Offer/已拒绝/已关闭三态计数之和',
-    },
-    {
-      key: 'todo',
-      label: '待推进待办',
-      value: todo,
-      hint: '口径：overview.todos 非终态待办条数',
-    },
-  ];
+/** 合法下一步：只读复用前端镜像，状态值异常时回退空数组而不是抛错 */
+function legalNextStatuses(status: ApplicationStatus): ApplicationStatus[] {
+  const targets = STATUS_TRANSITIONS[status];
+  return Array.isArray(targets) ? [...targets] : [];
+}
+
+interface TrackingEntryInput {
+  id: string;
+  jobId: string;
+  title: string | null;
+  company: string | null;
+  status: ApplicationStatus;
+  note: string;
+  appliedAt: string | null;
+  updatedAt: string | null;
+  nextStatuses: ApplicationStatus[];
+  resumeVersionName: string | null;
+  decision: MatchDecision | null;
+}
+
+function createEntry(input: TrackingEntryInput): TrackingEntry {
+  const terminal = isTerminal(input.status);
+  return {
+    ...input,
+    nextStatuses: [...input.nextStatuses],
+    nextStatus: nextPrimaryStatus(input.status),
+    inProgress: !terminal && input.appliedAt !== null,
+    actionable: !terminal && input.nextStatuses.length > 0,
+    terminal,
+  };
+}
+
+/** GET /api/applications 记录 → 统一条目 */
+export function entryFromApplication(item: ApplicationView): TrackingEntry {
+  return createEntry({
+    id: item.id,
+    jobId: item.jobId,
+    title: item.job?.title ?? null,
+    company: item.job?.company ?? null,
+    status: item.status,
+    note: item.note ?? '',
+    appliedAt: item.appliedAt ?? null,
+    updatedAt: item.updatedAt ?? null,
+    nextStatuses: legalNextStatuses(item.status),
+    resumeVersionName: item.resumeVersion?.name ?? null,
+    decision: item.job?.decision ?? null,
+  });
+}
+
+/** overview.todos 待办 → 统一条目（同一套字段，缺失字段保持 null） */
+export function entryFromTodo(todo: DashboardTodo): TrackingEntry {
+  return createEntry({
+    id: todo.applicationId,
+    jobId: todo.jobId,
+    title: todo.title ?? null,
+    company: null,
+    status: todo.status,
+    note: todo.note ?? '',
+    appliedAt: null,
+    updatedAt: null,
+    // 服务端 todos 已带合法下一步；字段缺失时回退前端镜像，保证 actionable 判定不丢
+    nextStatuses: Array.isArray(todo.nextStatuses)
+      ? todo.nextStatuses
+      : legalNextStatuses(todo.status),
+    resumeVersionName: null,
+    decision: null,
+  });
+}
+
+export function buildTrackingEntries(items: ApplicationView[]): TrackingEntry[] {
+  return items.map(entryFromApplication);
+}
+
+export function buildTrackingEntriesFromTodos(todos: DashboardTodo[]): TrackingEntry[] {
+  return todos.map(entryFromTodo);
+}
+
+export type TrackingFilterKey = 'active' | 'actionable' | 'terminal' | 'all';
+
+export interface TrackingFilterOption {
+  key: TrackingFilterKey;
+  label: string;
+  /** 悬浮说明：一句话讲清筛选口径，避免「进行中」与「待行动」被读成同一件事 */
+  hint: string;
+}
+
+/**
+ * 状态筛选固定四档（顺序即界面顺序）。
+ * 口径：进行中=已真实投出且未结束；待行动=有合法下一步需要我推进（含尚未投出的待投递）；
+ * 已终态=Offer/已拒绝/已关闭；全部=不做状态过滤。
+ */
+export const TRACKING_FILTERS: TrackingFilterOption[] = [
+  { key: 'active', label: '进行中', hint: '已投出、还没结束的投递' },
+  { key: 'actionable', label: '待行动', hint: '有合法下一步、需要我推进的投递' },
+  { key: 'terminal', label: '已终态', hint: 'Offer / 已拒绝 / 已关闭' },
+  { key: 'all', label: '全部', hint: '全部投递记录' },
+];
+
+/** 首页待办预览上限：超过即提示去追踪页处理，不再堆第二套列表 */
+export const TRACKING_PREVIEW_LIMIT = 3;
+
+export function matchesTrackingFilter(entry: TrackingEntry, key: TrackingFilterKey): boolean {
+  switch (key) {
+    case 'active':
+      return entry.inProgress;
+    case 'actionable':
+      return entry.actionable;
+    case 'terminal':
+      return entry.terminal;
+    default:
+      return true;
+  }
+}
+
+/** 四档筛选的条数：用于筛选按钮上的计数，纯由入参条目决定 */
+export function countTrackingEntries(entries: TrackingEntry[]): Record<TrackingFilterKey, number> {
+  const counts: Record<TrackingFilterKey, number> = {
+    active: 0,
+    actionable: 0,
+    terminal: 0,
+    all: entries.length,
+  };
+  for (const entry of entries) {
+    if (entry.inProgress) counts.active += 1;
+    if (entry.actionable) counts.actionable += 1;
+    if (entry.terminal) counts.terminal += 1;
+  }
+  return counts;
+}
+
+function parseTime(iso: string | null): number | null {
+  if (iso === null) return null;
+  const time = Date.parse(iso);
+  return Number.isNaN(time) ? null : time;
+}
+
+/**
+ * 默认排序：需要我行动（actionable）优先，其次更新时间倒序。
+ * 时间缺失或非法时排在已知时间之后；两者完全相同时返回 0，交由 sort 的稳定性保持入参顺序。
+ */
+export function compareTrackingEntries(a: TrackingEntry, b: TrackingEntry): number {
+  if (a.actionable !== b.actionable) return a.actionable ? -1 : 1;
+  const aTime = parseTime(a.updatedAt);
+  const bTime = parseTime(b.updatedAt);
+  if (aTime === null && bTime === null) return 0;
+  if (aTime === null) return 1;
+  if (bTime === null) return -1;
+  return bTime - aTime;
+}
+
+/** 返回新数组，不修改入参顺序（服务端顺序与调用方状态都不被就地改写） */
+export function sortTrackingEntries(entries: TrackingEntry[]): TrackingEntry[] {
+  return [...entries].sort(compareTrackingEntries);
+}
+
+/** 关键词命中公司 / 岗位名 / 岗位 ID，大小写不敏感；空关键词恒为真 */
+export function matchesTrackingKeyword(entry: TrackingEntry, keyword: string): boolean {
+  const needle = keyword.trim().toLowerCase();
+  if (needle === '') return true;
+  const haystack = [entry.title, entry.company, entry.jobId]
+    .filter((value): value is string => typeof value === 'string' && value.length > 0)
+    .map((value) => value.toLowerCase());
+  return haystack.some((value) => value.includes(needle));
+}
+
+/** 追踪页主列表：状态筛选 + 关键词搜索，纯前端内存态 */
+export function filterTrackingEntries(
+  entries: TrackingEntry[],
+  filter: TrackingFilterKey,
+  keyword = '',
+): TrackingEntry[] {
+  return entries.filter(
+    (entry) => matchesTrackingFilter(entry, filter) && matchesTrackingKeyword(entry, keyword),
+  );
+}
+
+export interface TrackingPreview {
+  /** 截断后的条目（最多 limit 条） */
+  items: TrackingEntry[];
+  /** 未截断的真实总数 */
+  totalCount: number;
+  /** 剩余未渲染条数，用于「还有 N 条，去追踪页处理」 */
+  overflowCount: number;
+  truncated: boolean;
+}
+
+/** 首页待办预览截断：与追踪页共用条目结构，只做条数收口，不做第二套映射 */
+export function previewTrackingEntries(
+  entries: TrackingEntry[],
+  limit: number = TRACKING_PREVIEW_LIMIT,
+): TrackingPreview {
+  const safeLimit = Number.isFinite(limit) && limit > 0 ? Math.trunc(limit) : TRACKING_PREVIEW_LIMIT;
+  const items = entries.slice(0, safeLimit);
+  return {
+    items,
+    totalCount: entries.length,
+    overflowCount: Math.max(0, entries.length - items.length),
+    truncated: entries.length > items.length,
+  };
 }

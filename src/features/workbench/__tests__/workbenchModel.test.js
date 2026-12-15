@@ -106,29 +106,71 @@ describe('buildWorkbenchModel 待办截断', () => {
     const model = buildWorkbenchModel(createOverview({ todos: [] }), createInitialState());
     expect(model.todos.items).toHaveLength(0);
     expect(model.todos.totalCount).toBe(0);
+    expect(model.todos.overflowCount).toBe(0);
     expect(model.todos.truncated).toBe(false);
   });
 
-  it('todos 正好 5 条：全部保留且不截断', () => {
+  it('todos 正好 3 条：全部保留且不截断', () => {
     const todos = Array.from({ length: WORKBENCH_TODO_LIMIT }, (_, index) =>
       createTodo({ applicationId: `APP-${index + 1}` }),
     );
     const model = buildWorkbenchModel(createOverview({ todos }), createInitialState());
-    expect(model.todos.items).toHaveLength(5);
-    expect(model.todos.totalCount).toBe(5);
+    expect(WORKBENCH_TODO_LIMIT).toBe(3);
+    expect(model.todos.items).toHaveLength(3);
+    expect(model.todos.totalCount).toBe(3);
+    expect(model.todos.overflowCount).toBe(0);
     expect(model.todos.truncated).toBe(false);
   });
 
-  it('todos 超过 5 条：只保留前 5 条并返回真实总数与截断标记', () => {
+  it('todos 超过 3 条：只保留前 3 条并返回真实总数、溢出条数与截断标记', () => {
     const todos = Array.from({ length: 7 }, (_, index) =>
       createTodo({ applicationId: `APP-${index + 1}` }),
     );
     const model = buildWorkbenchModel(createOverview({ todos }), createInitialState());
-    expect(model.todos.items).toHaveLength(5);
-    expect(model.todos.items[0].applicationId).toBe('APP-1');
-    expect(model.todos.items[4].applicationId).toBe('APP-5');
+    expect(model.todos.items).toHaveLength(3);
+    expect(model.todos.items[0].id).toBe('APP-1');
+    expect(model.todos.items[2].id).toBe('APP-3');
     expect(model.todos.totalCount).toBe(7);
+    expect(model.todos.overflowCount).toBe(4);
     expect(model.todos.truncated).toBe(true);
+  });
+
+  it('待办条目复用追踪页同一份 TrackingEntry：带 id/nextStatus/actionable，可直接深链同一列表', () => {
+    const model = buildWorkbenchModel(
+      createOverview({ todos: [createTodo()] }),
+      createInitialState(),
+    );
+    const [entry] = model.todos.items;
+
+    expect(entry.id).toBe('APP-001');
+    expect(entry.jobId).toBe('JOB-001');
+    expect(entry.nextStatus).toBe('笔试');
+    expect(entry.nextStatuses).toEqual(['笔试', '面试中']);
+    expect(entry.actionable).toBe(true);
+    expect(entry.terminal).toBe(false);
+  });
+});
+
+describe('buildWorkbenchModel 指标跳转参数', () => {
+  it('投递相关两张卡带状态筛选，分析类两张卡保持只读（filter 为 null）', () => {
+    const model = buildWorkbenchModel(createOverview(), createInitialState());
+    const filterByKey = Object.fromEntries(model.metrics.map((metric) => [metric.key, metric.filter]));
+
+    expect(filterByKey.applicationsTotal).toBe('all');
+    expect(filterByKey.todoCount).toBe('actionable');
+    expect(filterByKey.matchedJobCount).toBeNull();
+    expect(filterByKey.capabilityGapCount).toBeNull();
+  });
+
+  it('四张指标卡文案与追踪页去重：标签不再是追踪页的看板术语', () => {
+    const model = buildWorkbenchModel(createOverview(), createInitialState());
+    const labels = model.metrics.map((metric) => metric.label);
+
+    expect(labels).toEqual(['投递总量', '待推进待办', '匹配岗位', '能力缺口']);
+    for (const metric of model.metrics) {
+      expect(metric.label).not.toContain('七态');
+      expect(metric.hint.length).toBeGreaterThan(0);
+    }
   });
 });
 

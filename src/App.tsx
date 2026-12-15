@@ -16,6 +16,7 @@ import {
 } from './features/assistant/assistantPrefs';
 import { HOME_TAB_KEY, type TabKey } from './app/navConfig';
 import { parseTabFromHash, tabToHash } from './app/tabLocation';
+import type { TrackingFilterKey } from './features/applications/trackingModel';
 import { NotificationCenter } from './features/notifications/NotificationCenter';
 import { MyDataPanel } from './features/account/MyDataPanel';
 import { QuotaPanel } from './features/quota/QuotaPanel';
@@ -65,6 +66,8 @@ function App() {
   const [assistantHintVisible, setAssistantHintVisible] = useState(() =>
     shouldShowHint(readAssistantPrefs()),
   );
+  // S59 首页指标卡 → 追踪页筛选：轻量参数只做一次挂载初值，不引入路由库、不写地址栏
+  const [trackingPreset, setTrackingPreset] = useState<TrackingFilterKey | null>(null);
 
   // tabRef 让 navigate 保持稳定身份（useCallback 空依赖）且总能读到当前 tab；
   // 否则下游 effect（如 ProductTour 的步骤联动 effect 依赖 onNavigate 身份）会在每次
@@ -158,6 +161,20 @@ function App() {
     navigate('cluster');
   }
 
+  // S59：首页指标卡 / 待办溢出带着状态筛选跳到追踪页；参数只作为该次挂载的初值，
+  // 消费后立即清空，之后用户再切回追踪页仍从「全部」开始
+  const openTracking = useCallback(
+    (filter: TrackingFilterKey) => {
+      setTrackingPreset(filter);
+      navigate('applications');
+    },
+    [navigate],
+  );
+
+  useEffect(() => {
+    setTrackingPreset(null);
+  }, [tab]);
+
   return (
     <div className="app-shell">
       <header className="app-header">
@@ -206,13 +223,15 @@ function App() {
                       </div>
                     }
                   >
-                    <Home onNavigate={navigate} />
+                    <Home onNavigate={navigate} onOpenTracking={openTracking} />
                   </Suspense>
                 )}
                 {tab === 'jobs' && <JobPool onLaunchCluster={handleLaunchCluster} />}
                 {/* S50 解析完成后的「去岗位池 / 去决策集群」CTA 复用同一个 navigate，不自建路由 */}
                 {tab === 'resume' && <ResumeParser onNavigate={navigate} />}
-                {tab === 'applications' && <ApplicationBoard />}
+                {tab === 'applications' && (
+                  <ApplicationBoard onNavigate={navigate} initialFilter={trackingPreset} />
+                )}
                 {tab === 'cluster' && (
                   <Suspense
                     fallback={

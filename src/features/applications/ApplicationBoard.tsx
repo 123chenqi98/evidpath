@@ -1,11 +1,13 @@
-// S19 投递追踪整合容器：KPI 条 / 行内可写待办 / 全部投递七态表格 / 行内时间线 / 折叠复盘区。
+// S59 投递追踪：一条投递一个条目 + 状态筛选 + 关键词搜索 + 折叠复盘区。
+// 职责边界：追踪页=做事（该动哪一步、走到哪一步）；四张指标与待办预览留在首页，本页不重复渲染。
 // 纪律：
-// 1. 双取数解耦：applications 可写主链失败仅影响记录表格；overview 失败只让 KPI/待办/复盘区内联降级，
-//    记录表格与全部写操作仍可用。overview 不新增任何存储，失败可独立重试。
-// 2. 所有请求只走 src/lib/api.ts 既有封装，本目录不出现直接 fetch；写后刷新 applications，并静默刷新 overview。
-// 3. S56 去 demo 化：投递初始为空列表，不再有一键重置数据的入口。
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+// 1. 取数只用 src/lib/api.ts 既有封装：applications 主链失败只影响列表；overview 仅在展开复盘区时按需请求。
+// 2. 排序 / 筛选 / 关键词 / 计数全部走 trackingModel 纯函数，本组件只做取数注入、内存态与渲染。
+// 3. 写操作后刷新 applications；复盘区已展开时才静默刷新 overview，未展开不产生任何概览请求。
+// 4. S56 去 demo 化延续：没有任何数据重置入口与文案。
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import type { ApplicationStatus, ApplicationView, DashboardOverview } from '@/types';
+import type { TabKey } from '@/app/navConfig';
 import {
   ApiError,
   deleteApplicationRecord,
@@ -13,9 +15,16 @@ import {
   fetchDashboardOverview,
   patchApplicationStatus,
 } from '@/lib/api';
-import { ApplicationRow, TodoActionCell } from './ApplicationCard';
-import { nextPrimaryStatus } from './transitions';
-import { buildTrackingKpi } from './trackingModel';
+import { TrackingEntryCard } from './ApplicationCard';
+import {
+  TRACKING_FILTERS,
+  buildTrackingEntries,
+  countTrackingEntries,
+  filterTrackingEntries,
+  sortTrackingEntries,
+  type TrackingEntry,
+  type TrackingFilterKey,
+} from './trackingModel';
 import { openAuthOverlay, useAuthSnapshot } from '@/features/auth/authStore';
 
 // 折叠复盘区按需懒加载：三个只读面板随独立分包载入，不增加首屏包体
@@ -27,17 +36,27 @@ function errorMessage(err: unknown, fallback: string): string {
   return err instanceof ApiError ? err.message : err instanceof Error ? err.message : fallback;
 }
 
-export function ApplicationBoard() {
+interface ApplicationBoardProps {
+  /** 外壳透传的既有导航：新建投递与空态主按钮都落到岗位池，不自建路由 */
+  onNavigate: (tab: TabKey) => void;
+  /** 首页指标卡/待办溢出带来的初始筛选；仅作为挂载初值，之后由本页内存态接管 */
+  initialFilter?: TrackingFilterKey | null;
+}
+
+export function ApplicationBoard({ onNavigate, initialFilter = null }: ApplicationBoardProps) {
   const [items, setItems] = useState<ApplicationView[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [overview, setOverview] = useState<DashboardOverview | null>(null);
-  const [overviewLoading, setOverviewLoading] = useState(true);
-  const [overviewError, setOverviewError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [filter, setFilter] = useState<TrackingFilterKey>(initialFilter ?? 'all');
+  const [keyword, setKeyword] = useState('');
+  // 复盘区四态独立：未展开时不请求 overview，展开后才进入加载/错误/内容
   const [reviewOpen, setReviewOpen] = useState(false);
-  const boardRef = useRef<HTMLElement>(null);
+  const [overviewRequested, setOverviewRequested] = useState(false);
+  const [overview, setOverview] = useState<DashboardOverview | null>(null);
+  const [overviewLoading, setOverviewLoading] = useState(false);
+  const [overviewError, setOverviewError] = useState<string | null>(null);
   // S54：账号模式下个人投递需要登录；未登录时不再回落共享内存投递数据
   const auth = useAuthSnapshot();
   const needsLogin = auth.ready && auth.enabled && !auth.user;
@@ -54,7 +73,7 @@ export function ApplicationBoard() {
     }
   }, []);
 
-  // initial=true 用于首屏与手动重试（展示占位）；写后静默刷新传 false，避免占位闪烁与盒高跳动
+  // initial=true 用于首次展开复盘与手动重试（展示占位）；写后静默刷新传 false，避免占位闪烁
   const loadOverview = useCallback(async (initial: boolean) => {
     if (initial) setOverviewLoading(true);
     setOverviewError(null);
@@ -63,7 +82,7 @@ export function ApplicationBoard() {
       setOverview(body.item);
     } catch (err: unknown) {
       setOverview(null);
-      setOverviewError(errorMessage(err, '求职概览数据加载失败'));
+      setOverviewError(errorMessage(err, '复盘分析数据加载失败'));
     } finally {
       if (initial) setOverviewLoading(false);
     }
@@ -74,19 +93,18 @@ export function ApplicationBoard() {
     if (!auth.ready) return;
     if (needsLogin) {
       setLoading(false);
-      setOverviewLoading(false);
       return;
     }
+    // 首屏只取投递记录；复盘区 overview 延迟到用户展开时再请求
     void load();
-    void loadOverview(true);
-  }, [auth.ready, needsLogin, load, loadOverview]);
+  }, [auth.ready, needsLogin, load]);
 
-  // 待办行用 applicationId 关联完整记录后再调 patch；overview 未到达或记录缺失时不渲染伪按钮
-  const itemById = useMemo(() => {
-    const map = new Map<string, ApplicationView>();
-    for (const item of items) map.set(item.id, item);
-    return map;
-  }, [items]);
+  const entries = useMemo(() => sortTrackingEntries(buildTrackingEntries(items)), [items]);
+  const counts = useMemo(() => countTrackingEntries(entries), [entries]);
+  const visible = useMemo(
+    () => filterTrackingEntries(entries, filter, keyword),
+    [entries, filter, keyword],
+  );
 
   async function runAction(action: () => Promise<unknown>) {
     setBusy(true);
@@ -94,8 +112,8 @@ export function ApplicationBoard() {
     try {
       await action();
       await load();
-      // 概览静默刷新：失败只让概览区块内联降级，不影响写操作主链
-      void loadOverview(false);
+      // 复盘区已展开才静默刷新概览；未展开时保持零概览请求
+      if (overviewRequested) void loadOverview(false);
     } catch (err: unknown) {
       setActionError(errorMessage(err, '操作失败'));
     } finally {
@@ -103,26 +121,38 @@ export function ApplicationBoard() {
     }
   }
 
-  function handleAdvance(item: ApplicationView) {
-    const target = nextPrimaryStatus(item.status);
-    if (!target) return;
-    void runAction(() => patchApplicationStatus(item.id, target));
+  function handleAdvance(entry: TrackingEntry) {
+    if (!entry.nextStatus) return;
+    const target = entry.nextStatus;
+    void runAction(() => patchApplicationStatus(entry.id, target));
   }
 
-  function handleTransition(item: ApplicationView, status: ApplicationStatus) {
-    void runAction(() => patchApplicationStatus(item.id, status));
+  function handleTransition(entry: TrackingEntry, status: ApplicationStatus) {
+    void runAction(() => patchApplicationStatus(entry.id, status));
   }
 
-  function handleDelete(item: ApplicationView) {
-    if (!window.confirm(`确认删除投递记录 ${item.id}（${item.job.title ?? item.jobId}）？`)) return;
-    void runAction(() => deleteApplicationRecord(item.id));
+  function handleDelete(entry: TrackingEntry) {
+    if (!window.confirm(`确认删除投递记录 ${entry.id}（${entry.title ?? entry.jobId}）？`)) return;
+    void runAction(() => deleteApplicationRecord(entry.id));
   }
 
-  const kpis = overview ? buildTrackingKpi(overview) : [];
+  function handleToggleReview() {
+    const nextOpen = !reviewOpen;
+    setReviewOpen(nextOpen);
+    if (nextOpen && !overviewRequested) {
+      setOverviewRequested(true);
+      void loadOverview(true);
+    }
+  }
+
+  function handleClearFilters() {
+    setFilter('all');
+    setKeyword('');
+  }
 
   if (needsLogin) {
     return (
-      <section className="application-board track-page" ref={boardRef}>
+      <section className="application-board track-page">
         <div className="board-head">
           <div>
             <h2>投递追踪</h2>
@@ -136,7 +166,7 @@ export function ApplicationBoard() {
           </p>
           <button
             type="button"
-            className="cluster-btn cluster-btn-secondary"
+            className="cluster-btn cluster-btn-primary"
             onClick={() => openAuthOverlay('login')}
           >
             登录 / 注册
@@ -147,18 +177,27 @@ export function ApplicationBoard() {
   }
 
   return (
-    <section className="application-board track-page" ref={boardRef}>
+    <section className="application-board track-page">
       <div className="board-head">
         <div>
           <h2>投递追踪</h2>
           <p>
             {auth.enabled
-              ? '投递记录按账号保存，创建时会快照当时的默认简历版本。'
-              : '投递记录保存在本机服务内存中，服务重启后清空；需要长期保存请登录账号。'}
+              ? '一条投递一个条目：先看该动哪一步，再看走到哪一步。'
+              : '一条投递一个条目：先看该动哪一步，再看走到哪一步；本机模式服务重启后清空。'}
           </p>
         </div>
         <div className="board-head-right">
-          <span className="board-count">共 {items.length} 条</span>
+          <span className="board-count">
+            共 <strong>{items.length}</strong> 条
+          </span>
+          <button
+            type="button"
+            className="cluster-btn cluster-btn-primary"
+            onClick={() => onNavigate('jobs')}
+          >
+            新建投递
+          </button>
         </div>
       </div>
 
@@ -168,229 +207,101 @@ export function ApplicationBoard() {
         </div>
       )}
 
-      {/* 区块 1：KPI 条（overview 真实字段，零值兜底、无 NaN） */}
-      <section className="dashboard-panel" aria-labelledby="track-kpi-title">
-        <div className="dashboard-panel-head">
-          <div>
-            <h3 id="track-kpi-title" className="dashboard-panel-title">
-              关键指标
-            </h3>
-            <p className="dashboard-panel-source">
-              数据来源：GET /api/dashboard/overview 真实字段；仅展示当前快照，零值兜底不伪造趋势
-            </p>
-          </div>
-        </div>
-        {overviewLoading && !overview ? (
-          <div className="cluster-panel-placeholder drawer-status" role="status">
-            正在聚合关键指标…
-          </div>
-        ) : overviewError && !overview ? (
-          <div className="dashboard-error-block" role="alert">
-            <div className="drawer-status drawer-status-error">{overviewError}</div>
-            <button
-              type="button"
-              className="cluster-btn cluster-btn-secondary dashboard-retry-btn"
-              onClick={() => void loadOverview(true)}
-            >
-              重新加载
-            </button>
-          </div>
-        ) : (
-          overview && (
-            <>
-              {overview.overallDegraded && (
-                <div className="degraded-banner" role="status">
-                  当前为离线快照：未接入外部模型，指标由确定性规则与预置证据聚合生成，数字口径仍可完整追溯。
-                </div>
-              )}
-              <div className="track-kpi-grid">
-                {kpis.map((kpi) => (
-                  <div key={kpi.key} className="dashboard-stat-card">
-                    <span className="dashboard-stat-num">{kpi.value}</span>
-                    <span className="dashboard-stat-label">{kpi.label}</span>
-                    <span className="track-kpi-hint">{kpi.hint}</span>
-                  </div>
-                ))}
-              </div>
-            </>
-          )
-        )}
-      </section>
-
-      {/* 区块 2：行内待办（可写，overview.todos 驱动，关联完整记录后直接调 patch，不再跳页） */}
-      <section className="dashboard-panel" aria-labelledby="track-todo-title">
-        <div className="dashboard-panel-head">
-          <div>
-            <h3 id="track-todo-title" className="dashboard-panel-title">
-              待推进待办（可就地处理）
-            </h3>
-            <p className="dashboard-panel-source">
-              数据来源：overview.todos 非终态记录 + 状态机 nextStatuses；主推进与关闭/拒绝直接写入，无需跳页
-            </p>
-          </div>
-        </div>
-        {overviewLoading && !overview ? (
-          <div className="cluster-panel-placeholder drawer-status" role="status">
-            正在拉取待办清单…
-          </div>
-        ) : overviewError && !overview ? (
-          <div className="dashboard-error-block" role="alert">
-            <div className="drawer-status drawer-status-error">{overviewError}</div>
-            <button
-              type="button"
-              className="cluster-btn cluster-btn-secondary dashboard-retry-btn"
-              onClick={() => void loadOverview(true)}
-            >
-              重新加载
-            </button>
-          </div>
-        ) : overview && overview.todos.length === 0 ? (
-          <div className="dashboard-empty" role="status">
-            暂无待推进的非终态投递记录，所有投递均已进入终态。
-          </div>
-        ) : (
-          overview && (
-            <div className="dashboard-table-wrap track-card-wrap">
-              <table className="compare-table dashboard-table track-card-table">
-                <thead>
-                  <tr>
-                    <th scope="col" className="compare-table-index">
-                      记录 ID
-                    </th>
-                    <th scope="col">岗位</th>
-                    <th scope="col">当前态</th>
-                    <th scope="col">合法下一步</th>
-                    <th scope="col">备注</th>
-                    <th scope="col">操作</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {overview.todos.map((todo) => {
-                    const linked = itemById.get(todo.applicationId);
-                    return (
-                      <tr key={todo.applicationId} className="track-row">
-                        <th scope="row" className="dashboard-cell-token track-cell-id" data-label="记录 ID">
-                          {todo.applicationId}
-                        </th>
-                        <td data-label="岗位">
-                          <div className="track-cell-job">
-                            <span className="dashboard-todo-title">{todo.title ?? todo.jobId}</span>
-                            <span className="compare-table-sub dashboard-cell-token">{todo.jobId}</span>
-                          </div>
-                        </td>
-                        <td data-label="当前态">
-                          <span className="verdict-pill verdict-partial">{todo.status}</span>
-                        </td>
-                        <td className="dashboard-cell-next" data-label="合法下一步">
-                          {todo.nextStatuses.length === 0 ? (
-                            <span className="compare-cell-empty">无</span>
-                          ) : (
-                            todo.nextStatuses.map((next) => (
-                              <span key={next} className="dashboard-next-tag">
-                                {next}
-                              </span>
-                            ))
-                          )}
-                        </td>
-                        <td className="dashboard-cell-note" data-label="备注">
-                          {todo.note || <span className="compare-cell-empty">—</span>}
-                        </td>
-                        <td data-label="操作">
-                          {linked ? (
-                            <TodoActionCell
-                              item={linked}
-                              busy={busy}
-                              onAdvance={handleAdvance}
-                              onTransition={handleTransition}
-                            />
-                          ) : (
-                            <span className="compare-cell-empty">记录加载中，暂不可操作</span>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )
-        )}
-      </section>
-
-      {/* 区块 3 + 4：全部投递七态表格（替代 kanban）与行内时间线展开 */}
-      <section className="dashboard-panel" aria-labelledby="track-table-title">
-        <div className="dashboard-panel-head">
-          <div>
-            <h3 id="track-table-title" className="dashboard-panel-title">
-              全部投递（七态状态机）
-            </h3>
-            <p className="dashboard-panel-source">
-              数据来源：GET /api/applications 全量记录（服务端按 updatedAt 倒序）；展开行可查看确定性推导的记录时间线
-            </p>
-          </div>
-        </div>
-        {/* min-height 560px 锁定：加载/流转/重置/展开前后盒高不塌陷，杜绝滚动跳动 */}
-        <div className="track-table-body">
-          {loading ? (
-            <div className="cluster-panel-placeholder drawer-status" role="status">
-              正在载入投递记录…
-            </div>
-          ) : error ? (
-            <div className="dashboard-error-block" role="alert">
-              <div className="drawer-status drawer-status-error">{error}</div>
+      {items.length > 0 && (
+        <div className="track-toolbar">
+          <div className="track-filters" role="group" aria-label="按状态筛选投递">
+            {TRACKING_FILTERS.map((option) => (
               <button
+                key={option.key}
                 type="button"
-                className="cluster-btn cluster-btn-secondary dashboard-retry-btn"
-                onClick={() => void load()}
+                title={option.hint}
+                aria-pressed={filter === option.key}
+                className={filter === option.key ? 'track-filter-chip is-active' : 'track-filter-chip'}
+                onClick={() => setFilter(option.key)}
               >
-                重新加载
+                {option.label}
+                <span className="track-filter-count">{counts[option.key]}</span>
               </button>
-            </div>
-          ) : items.length === 0 ? (
-            <div className="dashboard-empty" role="status">
-              暂无投递记录，可在岗位抽屉或岗位备战包中点击「加入投递看板」新建。
-            </div>
-          ) : (
-            <div className="dashboard-table-wrap track-card-wrap">
-              <table className="compare-table dashboard-table track-card-table">
-                <thead>
-                  <tr>
-                    <th scope="col" className="compare-table-index">
-                      记录 ID
-                    </th>
-                    <th scope="col">岗位</th>
-                    <th scope="col">当前态</th>
-                    <th scope="col">备注</th>
-                    <th scope="col">投递时间</th>
-                    <th scope="col">更新时间</th>
-                    <th scope="col">操作</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {items.map((item) => (
-                    <ApplicationRow
-                      key={item.id}
-                      item={item}
-                      busy={busy}
-                      onAdvance={handleAdvance}
-                      onTransition={handleTransition}
-                      onDelete={handleDelete}
-                    />
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+            ))}
+          </div>
+          <input
+            type="search"
+            className="track-search"
+            value={keyword}
+            placeholder="搜索公司 / 岗位"
+            aria-label="搜索公司或岗位"
+            onChange={(event) => setKeyword(event.target.value)}
+          />
         </div>
-      </section>
+      )}
 
-      {/* 区块 5：折叠复盘区（默认收起，懒加载整块复用三个既有只读面板，面板内部零改动） */}
+      {/* min-height 560px 锁定（沿用 .track-table-body）：加载/流转/展开前后盒高不塌陷 */}
+      <div className="track-table-body">
+        {loading ? (
+          <div className="cluster-panel-placeholder drawer-status" role="status">
+            正在载入投递记录…
+          </div>
+        ) : error ? (
+          <div className="dashboard-error-block" role="alert">
+            <div className="drawer-status drawer-status-error">{error}</div>
+            <button
+              type="button"
+              className="cluster-btn cluster-btn-secondary dashboard-retry-btn"
+              onClick={() => void load()}
+            >
+              重新加载
+            </button>
+          </div>
+        ) : items.length === 0 ? (
+          <div className="dashboard-empty track-empty" role="status">
+            <p className="dashboard-empty-text">
+              还没有投递记录。到岗位池挑一个岗位，点「加入投递看板」就会出现在这里。
+            </p>
+            <button
+              type="button"
+              className="cluster-btn cluster-btn-primary dashboard-empty-cta"
+              onClick={() => onNavigate('jobs')}
+            >
+              去岗位池找岗位
+            </button>
+          </div>
+        ) : visible.length === 0 ? (
+          <div className="dashboard-empty track-empty" role="status">
+            <p className="dashboard-empty-text">
+              当前筛选下没有投递记录。试着放宽筛选条件，或换一个公司 / 岗位关键词。
+            </p>
+            <button
+              type="button"
+              className="filter-reset dashboard-empty-cta"
+              onClick={handleClearFilters}
+            >
+              清除筛选
+            </button>
+          </div>
+        ) : (
+          <ul className="track-list">
+            {visible.map((entry) => (
+              <li key={entry.id} className="track-list-item">
+                <TrackingEntryCard
+                  entry={entry}
+                  busy={busy}
+                  onAdvance={handleAdvance}
+                  onTransition={handleTransition}
+                  onDelete={handleDelete}
+                />
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      {/* 折叠复盘区：默认收起，展开时才请求并渲染三个既有只读面板 */}
       <section className="track-review-fold" aria-labelledby="track-review-title">
         <button
           type="button"
           className="track-review-head"
           aria-expanded={reviewOpen}
-          onClick={() => setReviewOpen((open) => !open)}
+          onClick={handleToggleReview}
         >
           <span className="track-review-title" id="track-review-title">
             复盘分析（投递漏斗 / 分数与档位分布 / 能力缺口）
@@ -416,13 +327,20 @@ export function ApplicationBoard() {
               </div>
             ) : (
               overview && (
-                <Suspense
-                  fallback={
-                    <div className="cluster-panel-placeholder drawer-status">正在载入复盘分析面板…</div>
-                  }
-                >
-                  <ReviewFold overview={overview} />
-                </Suspense>
+                <>
+                  {overview.overallDegraded && (
+                    <div className="degraded-banner" role="status">
+                      当前为离线快照：未接入外部模型，复盘数字由确定性规则与预置证据聚合生成，口径仍可完整追溯。
+                    </div>
+                  )}
+                  <Suspense
+                    fallback={
+                      <div className="cluster-panel-placeholder drawer-status">正在载入复盘分析面板…</div>
+                    }
+                  >
+                    <ReviewFold overview={overview} />
+                  </Suspense>
+                </>
               )
             )}
           </>

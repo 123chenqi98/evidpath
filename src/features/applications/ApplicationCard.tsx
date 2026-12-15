@@ -1,23 +1,23 @@
-// S19 投递追踪表格行组件：ApplicationRow（七态表格行 + 行内操作菜单 + 时间线展开）
-// 与 TodoActionCell（行内待办的主推进 + 关闭/拒绝菜单，不含删除）。
+// S59 投递追踪条目卡：左侧状态色条 + 状态徽标 + 公司/岗位 + 可点下一步 + 更新时间 + 展开详情。
 // 纪律：
-// 1. 写操作逻辑与 S5 原卡片完全一致：transitions.ts 预判置灰、busy 禁用、window.confirm 删除在 Board 层、409 由 actionError 承接。
-// 2. 时间线只渲染 trackingModel.deriveTimeline 的 reached/current/pending 与 appliedAt/updatedAt 两个真实时间，不伪造时间戳。
-// 3. 菜单类名继续复用 .app-card-menu*，表格/徽标/时间线开关复用 dashboard 既有类，新增样式统一 .track-* 前缀。
+// 1. 默认只渲染公司/岗位、状态、下一步、更新时间；记录 ID、完整备注、七态时间线收进「展开详情」。
+// 2. 写操作逻辑不变：transitions 纯函数预判、busy 禁用、window.confirm 删除在 Board 层、409 由 actionError 承接。
+// 3. 时间线只渲染 trackingModel.deriveTimeline 的 reached/current/pending 与 appliedAt/updatedAt 两个真实时间。
+// 4. 状态色只复用 verdict-* 既有语义类（由 statusTone 统一映射），本文件不出现任何新色值。
 import { useEffect, useState } from 'react';
-import type { ApplicationStatus, ApplicationView } from '@/types';
-import { isTerminal, nextPrimaryStatus, STATUS_TRANSITIONS } from './transitions';
-import { deriveTimeline } from './trackingModel';
+import type { ApplicationStatus } from '@/types';
+import { STATUS_TRANSITIONS } from './transitions';
+import { deriveTimeline, statusTone, type TrackingEntry } from './trackingModel';
 
-interface RowActionProps {
-  item: ApplicationView;
+interface EntryActionProps {
+  entry: TrackingEntry;
   busy: boolean;
-  onAdvance: (item: ApplicationView) => void;
-  onTransition: (item: ApplicationView, status: ApplicationStatus) => void;
+  onAdvance: (entry: TrackingEntry) => void;
+  onTransition: (entry: TrackingEntry, status: ApplicationStatus) => void;
 }
 
-interface ApplicationRowProps extends RowActionProps {
-  onDelete: (item: ApplicationView) => void;
+interface TrackingEntryCardProps extends EntryActionProps {
+  onDelete: (entry: TrackingEntry) => void;
 }
 
 function formatTime(iso: string): string {
@@ -27,31 +27,17 @@ function formatTime(iso: string): string {
   return `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-/** 当前态徽标：只复用既有 verdict-pill 语义色，不新增色值 */
-function statusPillClass(status: ApplicationStatus): string {
-  switch (status) {
-    case 'Offer':
-      return 'verdict-pill verdict-pass';
-    case '已拒绝':
-      return 'verdict-pill verdict-fail';
-    case '已关闭':
-      return 'verdict-pill verdict-miss';
-    default:
-      return 'verdict-pill verdict-partial';
-  }
-}
-
 interface TransitionMenuProps {
-  item: ApplicationView;
+  entry: TrackingEntry;
   busy: boolean;
-  onTransition: (item: ApplicationView, status: ApplicationStatus) => void;
-  /** 传入时渲染分割线与删除记录项；行内待办不传，保持只做流转 */
-  onDelete?: (item: ApplicationView) => void;
+  onTransition: (entry: TrackingEntry, status: ApplicationStatus) => void;
+  onDelete?: (entry: TrackingEntry) => void;
 }
 
-function TransitionMenu({ item, busy, onTransition, onDelete }: TransitionMenuProps) {
+/** 关闭/拒绝菜单：终态记录只剩删除项，触发按钮文案随之收敛为「更多」 */
+function TransitionMenu({ entry, busy, onTransition, onDelete }: TransitionMenuProps) {
   const [menuOpen, setMenuOpen] = useState(false);
-  const legalTargets = STATUS_TRANSITIONS[item.status];
+  const legalTargets = STATUS_TRANSITIONS[entry.status] ?? [];
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -70,11 +56,11 @@ function TransitionMenu({ item, busy, onTransition, onDelete }: TransitionMenuPr
         className="app-card-menu-item"
         disabled={!allowed || busy}
         aria-disabled={!allowed || busy}
-        title={allowed ? `流转到「${target}」` : `当前态「${item.status}」不能变更为「${target}」`}
+        title={allowed ? `流转到「${target}」` : `当前态「${entry.status}」不能变更为「${target}」`}
         onClick={() => {
           if (!allowed || busy) return;
           setMenuOpen(false);
-          onTransition(item, target);
+          onTransition(entry, target);
         }}
       >
         {label}
@@ -92,7 +78,7 @@ function TransitionMenu({ item, busy, onTransition, onDelete }: TransitionMenuPr
         disabled={busy}
         onClick={() => setMenuOpen((open) => !open)}
       >
-        关闭/拒绝
+        {entry.terminal ? '更多' : '关闭/拒绝'}
       </button>
       {menuOpen && (
         <>
@@ -116,7 +102,7 @@ function TransitionMenu({ item, busy, onTransition, onDelete }: TransitionMenuPr
                   disabled={busy}
                   onClick={() => {
                     setMenuOpen(false);
-                    onDelete(item);
+                    onDelete(entry);
                   }}
                 >
                   删除记录
@@ -130,42 +116,9 @@ function TransitionMenu({ item, busy, onTransition, onDelete }: TransitionMenuPr
   );
 }
 
-/** 主推进按钮 + 关闭/拒绝菜单；终态记录只渲染菜单（删除项按需出现） */
-function ActionButtons({
-  item,
-  busy,
-  onAdvance,
-  onTransition,
-  onDelete,
-}: RowActionProps & { onDelete?: (item: ApplicationView) => void }) {
-  const terminal = isTerminal(item.status);
-  const primary = nextPrimaryStatus(item.status);
-
-  return (
-    <div className="app-card-actions">
-      {!terminal && (
-        <button
-          type="button"
-          className="app-card-advance"
-          disabled={busy || primary === null}
-          onClick={() => primary && onAdvance(item)}
-        >
-          推进到{primary}
-        </button>
-      )}
-      <TransitionMenu item={item} busy={busy} onTransition={onTransition} onDelete={onDelete} />
-    </div>
-  );
-}
-
-/** 行内待办表格的操作单元：只做主推进与关闭/拒绝，不提供删除 */
-export function TodoActionCell({ item, busy, onAdvance, onTransition }: RowActionProps) {
-  return <ActionButtons item={item} busy={busy} onAdvance={onAdvance} onTransition={onTransition} />;
-}
-
-/** 行内展开的记录时间线：只渲染推导态与两个真实时间，容器 overflow-anchor 保证 scrollY 零位移 */
-function TimelineView({ item }: { item: ApplicationView }) {
-  const timeline = deriveTimeline(item);
+/** 行内展开的七态时间线：只渲染推导态与两个真实时间，容器 overflow-anchor 保证 scrollY 零位移 */
+function TimelineView({ entry }: { entry: TrackingEntry & { updatedAt: string } }) {
+  const timeline = deriveTimeline(entry);
 
   return (
     <div className="track-timeline">
@@ -198,66 +151,99 @@ function TimelineView({ item }: { item: ApplicationView }) {
   );
 }
 
-export function ApplicationRow({ item, busy, onAdvance, onTransition, onDelete }: ApplicationRowProps) {
+/** 展开详情：两列定义列表 + 完整备注 + 七态时间线（默认全部折叠） */
+function EntryDetail({ entry }: { entry: TrackingEntry }) {
+  return (
+    <div className="track-entry-detail">
+      <dl className="track-detail-list">
+        <div className="track-detail-row">
+          <dt>记录 ID</dt>
+          <dd className="track-detail-token">{entry.id}</dd>
+        </div>
+        <div className="track-detail-row">
+          <dt>岗位 ID</dt>
+          <dd className="track-detail-token">{entry.jobId}</dd>
+        </div>
+        <div className="track-detail-row">
+          <dt>投递时间</dt>
+          <dd>{entry.appliedAt ? formatTime(entry.appliedAt) : '—'}</dd>
+        </div>
+        <div className="track-detail-row">
+          <dt>更新时间</dt>
+          <dd>{entry.updatedAt ? formatTime(entry.updatedAt) : '—'}</dd>
+        </div>
+        {entry.resumeVersionName && (
+          <div className="track-detail-row">
+            <dt>简历版本</dt>
+            <dd>{entry.resumeVersionName}</dd>
+          </div>
+        )}
+        {entry.decision && (
+          <div className="track-detail-row">
+            <dt>匹配决策</dt>
+            <dd>
+              <span className={`decision-badge decision-${entry.decision}`}>{entry.decision}</span>
+            </dd>
+          </div>
+        )}
+      </dl>
+      <div className="track-detail-note">
+        <span className="track-detail-note-label">完整备注</span>
+        <p className="track-detail-note-text">{entry.note || '（无备注）'}</p>
+      </div>
+      {entry.updatedAt !== null && <TimelineView entry={{ ...entry, updatedAt: entry.updatedAt }} />}
+    </div>
+  );
+}
+
+export function TrackingEntryCard({ entry, busy, onAdvance, onTransition, onDelete }: TrackingEntryCardProps) {
   const [expanded, setExpanded] = useState(false);
 
   return (
-    <>
-      <tr className="track-row">
-        <th scope="row" className="dashboard-cell-token track-cell-id">
-          {item.id}
-        </th>
-        <td>
-          <div className="track-cell-job">
-            <span className="dashboard-todo-title">{item.job.title ?? item.jobId}</span>
-            <span className="compare-table-sub dashboard-cell-token">{item.jobId}</span>
-            {item.job.company && <span className="compare-table-sub">{item.job.company}</span>}
-            {item.job.decision && (
-              <span className={`decision-badge decision-${item.job.decision}`}>{item.job.decision}</span>
-            )}
-            {item.resumeVersion?.name && (
-              <span className="track-resume-tag">简历版本：{item.resumeVersion.name}</span>
-            )}
-          </div>
-        </td>
-        <td>
-          <span className={statusPillClass(item.status)}>{item.status}</span>
-        </td>
-        <td className="dashboard-cell-note">
-          {item.note || <span className="compare-cell-empty">—</span>}
-        </td>
-        <td className="track-cell-time">
-          {item.appliedAt ? formatTime(item.appliedAt) : <span className="compare-cell-empty">—</span>}
-        </td>
-        <td className="track-cell-time">{formatTime(item.updatedAt)}</td>
-        <td>
-          <div className="track-row-actions">
-            <ActionButtons
-              item={item}
-              busy={busy}
-              onAdvance={onAdvance}
-              onTransition={onTransition}
-              onDelete={onDelete}
-            />
-            <button
-              type="button"
-              className="dashboard-evidence-toggle track-timeline-toggle"
-              aria-expanded={expanded}
-              onClick={() => setExpanded((open) => !open)}
-            >
-              {expanded ? '收起时间线' : '时间线'}
-              <span className={expanded ? 'evidence-caret evidence-caret-open' : 'evidence-caret'}>▾</span>
-            </button>
-          </div>
-        </td>
-      </tr>
-      {expanded && (
-        <tr className="track-timeline-row">
-          <td colSpan={7}>
-            <TimelineView item={item} />
-          </td>
-        </tr>
-      )}
-    </>
+    <article className={entry.terminal ? 'track-entry is-ended' : 'track-entry'}>
+      <span className={`track-entry-bar is-${statusTone(entry.status)}`} aria-hidden="true" />
+      <div className="track-entry-main">
+        <p className="track-entry-title">
+          {entry.company && <span className="track-entry-company">{entry.company}</span>}
+          <span className="track-entry-job">{entry.title ?? entry.jobId}</span>
+          <span className={`verdict-pill verdict-${statusTone(entry.status)}`}>{entry.status}</span>
+        </p>
+        <p className="track-entry-next-line">
+          {entry.actionable && entry.nextStatus
+            ? `下一步：${entry.nextStatus}`
+            : '该投递已进入终态，无需再推进'}
+        </p>
+      </div>
+      <div className="track-entry-actions">
+        {entry.actionable && entry.nextStatus ? (
+          <button
+            type="button"
+            className="app-card-advance"
+            disabled={busy}
+            onClick={() => onAdvance(entry)}
+          >
+            推进到{entry.nextStatus}
+          </button>
+        ) : (
+          <span className="track-entry-ended">已结束</span>
+        )}
+        <TransitionMenu entry={entry} busy={busy} onTransition={onTransition} onDelete={onDelete} />
+      </div>
+      <div className="track-entry-side">
+        <span className="track-entry-time">
+          {entry.updatedAt ? `更新于 ${formatTime(entry.updatedAt)}` : ''}
+        </span>
+        <button
+          type="button"
+          className="dashboard-evidence-toggle track-entry-toggle"
+          aria-expanded={expanded}
+          onClick={() => setExpanded((open) => !open)}
+        >
+          {expanded ? '收起' : '详情'}
+          <span className={expanded ? 'evidence-caret evidence-caret-open' : 'evidence-caret'}>▾</span>
+        </button>
+      </div>
+      {expanded && <EntryDetail entry={entry} />}
+    </article>
   );
 }

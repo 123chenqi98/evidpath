@@ -3,9 +3,11 @@
 // 1. 不 import React/DOM/fetch/localStorage，不 import '@/lib/api'；触网只在 Home.tsx 薄编排层。
 // 2. 进度只复用 onboarding 既有纯函数 deriveProgress/nextPendingStep，不持有第二份进度源、不写 store。
 // 3. 所有计数零值兜底，严禁 NaN/undefined；只做真实字段聚合，不编造后端未提供的趋势/环比数据。
+// 4. S59 待办预览与追踪页共用 applications/trackingModel 的 TrackingEntry 结构与排序/截断函数，
+//    首页不再维护第二份待办映射；首页只保留「最多 3 条 + 溢出提示」的概览职责。
 import type { TabKey } from '@/app/navConfig';
 import { findNavSubItem } from '@/app/navConfig';
-import type { DashboardOverview, DashboardTodo } from '@/types';
+import type { DashboardOverview } from '@/types';
 import {
   deriveProgress,
   nextPendingStep,
@@ -13,9 +15,16 @@ import {
   type OnboardingState,
   type OnboardingStepKey,
 } from '@/features/onboarding/onboardingStore';
+import {
+  buildTrackingEntriesFromTodos,
+  previewTrackingEntries,
+  sortTrackingEntries,
+  type TrackingEntry,
+  type TrackingFilterKey,
+} from '@/features/applications/trackingModel';
 
-/** 首页待办只展示前 5 条，完整清单深链投递看板 */
-export const WORKBENCH_TODO_LIMIT = 5;
+/** 首页待办只展示前 3 条，剩余条数改为一句「还有 N 条，去追踪页处理」 */
+export const WORKBENCH_TODO_LIMIT = 3;
 
 /** 四步使命 → 建议下一步 CTA 的映射（唯一事实来源，禁止在 TSX 事件里写死） */
 const NEXT_STEP_TAB: Record<OnboardingStepKey, TabKey> = {
@@ -89,7 +98,7 @@ export const WORKBENCH_CTAS: WorkbenchCtaConfig[] = [
   {
     tab: 'applications',
     title: '投递追踪',
-    desc: 'KPI、行内待办、七态表格与时间线一站式追踪。',
+    desc: '一条投递一个条目，直接推进下一步并查看七态时间线。',
     plain: navPlain('applications'),
     stepKey: 's4_track',
   },
@@ -161,14 +170,21 @@ export interface WorkbenchMetric {
   label: string;
   /** 一句话口径说明，保证指标可溯源 */
   hint: string;
+  /**
+   * 点击后落到追踪页的状态筛选；仅「投递相关」的两张卡有对应筛选，
+   * 匹配岗位 / 能力缺口属分析指标，没有对应投递状态，保持只读不可点。
+   */
+  filter: TrackingFilterKey | null;
 }
 
 export interface WorkbenchTodoGroup {
-  /** 截断后的待办（最多 WORKBENCH_TODO_LIMIT 条） */
-  items: DashboardTodo[];
+  /** 截断后的待办条目（最多 WORKBENCH_TODO_LIMIT 条，与追踪页同一份 TrackingEntry） */
+  items: TrackingEntry[];
   /** 未截断的真实总数 */
   totalCount: number;
-  /** 是否发生截断，决定是否渲染「查看全部待办」 */
+  /** 剩余未渲染条数：「还有 N 条，去追踪页处理」 */
+  overflowCount: number;
+  /** 是否发生截断 */
   truncated: boolean;
 }
 
@@ -222,30 +238,40 @@ export function buildWorkbenchModel(
   const todos = safeArray(overview?.todos);
   const capabilityGaps = safeArray(overview?.capabilityGaps);
 
+  // 待办预览走追踪页同一套映射与排序，只在此收口条数，不另写渲染/映射逻辑
+  const todoPreview = previewTrackingEntries(
+    sortTrackingEntries(buildTrackingEntriesFromTodos(todos)),
+    WORKBENCH_TODO_LIMIT,
+  );
+
   const metrics: WorkbenchMetric[] = [
     {
       key: 'applicationsTotal',
       value: safeCount(overview?.funnel?.total),
-      label: '投递总数',
+      label: '投递总量',
       hint: '口径：投递看板七态记录总量（funnel.total）',
+      filter: 'all',
     },
     {
       key: 'todoCount',
       value: todos.length,
       label: '待推进待办',
-      hint: '口径：非终态投递数，合法下一步取自状态机 nextStatuses',
+      hint: '口径：还没结束、需要你推进的投递数',
+      filter: 'actionable',
     },
     {
       key: 'matchedJobCount',
       value: safeCount(overview?.scoreDistribution?.matchedJobCount),
-      label: '已生成匹配分析岗位',
-      hint: '口径：已产出 MatchResult 的岗位数（scoreDistribution.matchedJobCount）',
+      label: '匹配岗位',
+      hint: '口径：已产出匹配证据的岗位数（scoreDistribution.matchedJobCount）',
+      filter: null,
     },
     {
       key: 'capabilityGapCount',
       value: capabilityGaps.length,
-      label: '待补能力缺口维度',
+      label: '能力缺口',
       hint: '口径：维度分低于阈值的缺口维度数（capabilityGaps.length）',
+      filter: null,
     },
   ];
 
@@ -253,11 +279,7 @@ export function buildWorkbenchModel(
     progress,
     progressPercent: getProgressPercent(progress.done, progress.total),
     metrics,
-    todos: {
-      items: todos.slice(0, WORKBENCH_TODO_LIMIT),
-      totalCount: todos.length,
-      truncated: todos.length > WORKBENCH_TODO_LIMIT,
-    },
+    todos: todoPreview,
     nextStepTab,
     nextAction: buildNextAction(pendingStep),
     ctas: WORKBENCH_CTAS.map((cta) => ({

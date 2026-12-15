@@ -4,9 +4,11 @@
 // S35 减法：移除页头右侧「求职使命进度」胶囊及其 progressbar 读屏文案，页头只保留标题区；底层进度存储与 model 字段不动。
 // S39 首次进入认知减负：第一屏顶部新增「现在做这一步」动作卡（步骤序号 + 模块名 + ≤20 字白话 + 一句话动作 + 主按钮
 // 与「重看新手漫游」次按钮），入口卡补白话解释；该卡只表达四步使命的当前一步，不读 todos，故与「今日待办」零重复。
+// S59 职责边界：首页=概览 + 下一步。待办最多 3 条、溢出只留一句「还有 N 条，去追踪页处理」，
+// 条目结构与排序复用追踪页同一份纯函数；投递相关指标卡点击带状态筛选深链追踪页，不引入路由库。
 // 纪律：
 // 1. 取数范式对齐 Dashboard：useState/useEffect + fetchDashboardOverview，加载/错误/空态/降级四态齐备。
-// 2. 聚合/映射/截断/兜底全部在 workbenchModel 纯函数，本组件只做取数注入与渲染，node 可测性不受影响。
+// 2. 聚合/映射/截断/兜底全部在 workbenchModel 与 trackingModel 纯函数，本组件只做取数注入与渲染。
 // 3. 全程只读：不建单、不改状态、不持久化、不调写接口；所有 CTA/查看全部/去处理只经 onNavigate 深链。
 //    重看漫游只调用既有 startTour（内存态翻转），不新增任何存储键。
 import { useCallback, useEffect, useState } from 'react';
@@ -15,14 +17,17 @@ import type { DashboardOverview } from '@/types';
 import { fetchDashboardOverview } from '@/lib/api';
 import { startTour, useOnboardingSnapshot } from '@/features/onboarding/onboardingStore';
 import { openAuthOverlay, useAuthSnapshot } from '@/features/auth/authStore';
+import { statusTone, type TrackingFilterKey } from '@/features/applications/trackingModel';
 import { buildWorkbenchModel } from './workbenchModel';
 
 interface HomeProps {
   /** 外壳透传的既有 setTab：首页不自建路由或第二套视图状态 */
   onNavigate: (tab: TabKey) => void;
+  /** S59 指标卡与待办溢出深链：带状态筛选落到追踪页，参数由外壳透传 */
+  onOpenTracking: (filter: TrackingFilterKey) => void;
 }
 
-export function Home({ onNavigate }: HomeProps) {
+export function Home({ onNavigate, onOpenTracking }: HomeProps) {
   const [overview, setOverview] = useState<DashboardOverview | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -146,22 +151,41 @@ export function Home({ onNavigate }: HomeProps) {
             </div>
           </section>
 
-          {/* 第一屏：关键指标高密度卡条（大数字 + 短标签；hint 口径收进 title 悬浮，不占版面） */}
+          {/* 第一屏：关键指标高密度卡条（大数字 + 短标签；hint 口径收进 title 悬浮，不占版面）
+              投递相关两张卡可点击，带状态筛选深链追踪页；分析类两张卡无对应投递状态，保持只读 */}
           <section className="workbench-overview-section" aria-labelledby="workbench-metric-title">
             <h3 id="workbench-metric-title" className="workbench-overview-section-title">
               关键指标
             </h3>
             <div className="workbench-overview-metric-strip">
-              {model.metrics.map((metric) => (
-                <div
-                  key={metric.key}
-                  className="dashboard-stat-card workbench-overview-metric-card"
-                  title={metric.hint}
-                >
-                  <span className="dashboard-stat-num">{metric.value}</span>
-                  <span className="dashboard-stat-label">{metric.label}</span>
-                </div>
-              ))}
+              {model.metrics.map((metric) => {
+                const target = metric.filter;
+                const body = (
+                  <>
+                    <span className="dashboard-stat-num">{metric.value}</span>
+                    <span className="dashboard-stat-label">{metric.label}</span>
+                  </>
+                );
+                return target ? (
+                  <button
+                    key={metric.key}
+                    type="button"
+                    className="dashboard-stat-card workbench-overview-metric-card workbench-metric-action"
+                    title={`${metric.hint}｜点击去投递追踪查看`}
+                    onClick={() => onOpenTracking(target)}
+                  >
+                    {body}
+                  </button>
+                ) : (
+                  <div
+                    key={metric.key}
+                    className="dashboard-stat-card workbench-overview-metric-card"
+                    title={metric.hint}
+                  >
+                    {body}
+                  </div>
+                );
+              })}
             </div>
           </section>
 
@@ -197,14 +221,14 @@ export function Home({ onNavigate }: HomeProps) {
             </div>
           </section>
 
-          {/* 今日待办：列表本体（状态 pill、nextStatuses tags、截断「查看全部」、空态 CTA）全保留；
-              面板头只留标题，来源口径收进 title 悬浮短提示，footnote 长文案删除 */}
+          {/* 今日待办：最多 3 条预览（与追踪页同一份条目结构），溢出只留一句去追踪页处理；
+              面板头只留标题，来源口径收进 title 悬浮短提示 */}
           <section className="dashboard-panel" aria-labelledby="workbench-todo-title">
             <div className="dashboard-panel-head">
               <h3
                 id="workbench-todo-title"
                 className="dashboard-panel-title"
-                title="数据来源：投递追踪非终态记录 + 状态机 nextStatuses（合法下一步）；首页只读不可变更状态，最多展示前 5 条"
+                title="数据来源：投递追踪非终态记录 + 状态机 nextStatuses（合法下一步）；首页只读不可变更状态，最多展示前 3 条"
               >
                 今日待办
               </h3>
@@ -231,9 +255,9 @@ export function Home({ onNavigate }: HomeProps) {
                     <button
                       type="button"
                       className="filter-reset dashboard-empty-cta"
-                      onClick={() => onNavigate('applications')}
+                      onClick={() => onOpenTracking('terminal')}
                     >
-                      前往投递追踪
+                      去追踪页复盘
                     </button>
                   </>
                 )}
@@ -242,13 +266,13 @@ export function Home({ onNavigate }: HomeProps) {
               <>
                 <ul className="workbench-todo-list">
                   {model.todos.items.map((todo) => (
-                    <li key={todo.applicationId} className="workbench-todo-item">
+                    <li key={todo.id} className="workbench-todo-item">
                       <span className="workbench-todo-main">
                         <span className="dashboard-todo-title">{todo.title ?? todo.jobId}</span>
                         <span className="dashboard-cell-token">{todo.jobId}</span>
                       </span>
                       <span className="workbench-todo-status">
-                        <span className="verdict-pill verdict-partial">{todo.status}</span>
+                        <span className={`verdict-pill verdict-${statusTone(todo.status)}`}>{todo.status}</span>
                       </span>
                       <span className="workbench-todo-next">
                         {todo.nextStatuses.length === 0 ? (
@@ -268,9 +292,9 @@ export function Home({ onNavigate }: HomeProps) {
                   <button
                     type="button"
                     className="cluster-btn cluster-btn-secondary workbench-todo-all"
-                    onClick={() => onNavigate('applications')}
+                    onClick={() => onOpenTracking('actionable')}
                   >
-                    查看全部待办（共 {model.todos.totalCount} 条）
+                    还有 {model.todos.overflowCount} 条，去追踪页处理
                   </button>
                 )}
               </>

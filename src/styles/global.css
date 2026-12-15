@@ -12077,3 +12077,346 @@ body {
     align-items: stretch;
   }
 }
+
+/* ---- S59 投递追踪精简：单一投递列表 + 状态筛选 + 关键词搜索 + 条目卡展开详情 ----
+   全部复用 :root 既有 token 与既有 verdict-* 语义色，零新增色值；不改任何既有锁定 min-height。 ---- */
+
+/* 工具栏：状态筛选横向可滚动 + 关键词搜索，窄屏整体折行 */
+.track-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.track-filters {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.track-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text-base);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.track-filter-chip:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.track-filter-chip:focus-visible {
+  outline: 2px solid var(--color-primary-soft);
+  outline-offset: 1px;
+}
+
+.track-filter-chip.is-active {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--surface);
+}
+
+.track-filter-count {
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.track-filter-chip.is-active .track-filter-count {
+  color: inherit;
+  opacity: 0.8;
+}
+
+.track-search {
+  flex: 0 0 220px;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text-strong);
+  font: inherit;
+  font-size: 12.5px;
+}
+
+.track-search:focus-visible {
+  border-color: var(--color-primary);
+  outline: 2px solid var(--color-primary-soft);
+  outline-offset: 1px;
+}
+
+/* 单一投递列表：一条记录一个条目卡，纵向 gap 排列 */
+.track-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.track-list-item {
+  min-width: 0;
+}
+
+/* 条目卡：左状态色条 + 公司/岗位/状态 + 下一步动作 + 更新时间与展开箭头 */
+.track-entry {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px 12px 18px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  min-width: 0;
+  overflow-anchor: none;
+}
+
+.track-entry.is-ended {
+  background: var(--canvas);
+}
+
+.track-entry-bar {
+  position: absolute;
+  left: 0;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--line-strong);
+}
+
+.track-entry-bar.is-partial {
+  background: var(--color-warning);
+}
+
+.track-entry-bar.is-pass {
+  background: var(--color-success);
+}
+
+.track-entry-bar.is-fail {
+  background: var(--color-danger);
+}
+
+.track-entry-bar.is-miss {
+  background: var(--line-strong);
+}
+
+.track-entry-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.track-entry-title {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text-strong);
+  min-width: 0;
+}
+
+.track-entry-company {
+  color: var(--text-base);
+  font-weight: 600;
+}
+
+.track-entry-job {
+  overflow-wrap: anywhere;
+}
+
+.track-entry-next-line {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.track-entry-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.track-entry-actions .app-card-advance {
+  flex: none;
+  white-space: nowrap;
+}
+
+.track-entry-ended {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.track-entry-side {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+}
+
+.track-entry-time {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.track-entry-toggle {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* 展开详情：两列定义列表 + 完整备注 + 七态时间线，默认全部收起 */
+.track-entry-detail {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  min-width: 0;
+  overflow-anchor: none;
+}
+
+.track-detail-list {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 20px;
+}
+
+.track-detail-row {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+}
+
+.track-detail-row dt {
+  flex: none;
+  width: 64px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.track-detail-row dd {
+  margin: 0;
+  min-width: 0;
+  font-size: 12.5px;
+  color: var(--text-base);
+  overflow-wrap: anywhere;
+}
+
+.track-detail-token {
+  font-variant-numeric: tabular-nums;
+}
+
+.track-detail-note {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.track-detail-note-label {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.track-detail-note-text {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--text-base);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* 空态：说明 + 唯一主行动按钮，纵向居中 */
+.track-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 32px 16px;
+}
+
+.track-empty .dashboard-empty-text {
+  margin: 0;
+  max-width: 460px;
+}
+
+/* 首页可点击指标卡：沿用 dashboard-stat-card 视觉，只补交互态 */
+.workbench-metric-action {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.workbench-metric-action:hover {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+
+.workbench-metric-action:focus-visible {
+  outline: 2px solid var(--color-primary-soft);
+  outline-offset: 1px;
+}
+
+/* ---- S59 ≤640px：条目卡单列、操作按钮不换行、筛选横向滚动、详情定义列表单列 ---- */
+@media (max-width: 640px) {
+  .track-toolbar {
+    align-items: stretch;
+  }
+
+  .track-search {
+    flex: 1 1 100%;
+  }
+
+  .track-entry {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: flex-start;
+  }
+
+  .track-entry-actions {
+    flex-wrap: nowrap;
+  }
+
+  .track-entry-side {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .track-detail-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
