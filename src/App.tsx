@@ -35,7 +35,7 @@ const CompareDesk = lazy(() =>
   import('./features/compare/compareDesk').then((module) => ({ default: module.CompareDesk })),
 );
 
-// S21 网申助手按需懒加载：插件教学 + 档案字段一键复制，不增加首屏包体
+// S21 网申助手按需懒加载：插件教学 + 四节点可视化网申链路，不增加首屏包体
 const ApplyKit = lazy(() =>
   import('./features/applyKit/ApplyKit').then((module) => ({ default: module.ApplyKit })),
 );

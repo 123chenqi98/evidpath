@@ -50,7 +50,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
     tab: 'applyKit',
     anchor: 'applyKit',
     title: '网申助手',
-    desc: '查看浏览器插件教学，并把档案字段一键复制到剪贴板，网申填表时不用在多个页面之间来回切换。',
+    desc: '网申助手提供四节点可视化链路引导，从安装扩展到核对提交逐段对照页面提示，按步骤完成网申填表。',
   },
 ];
 

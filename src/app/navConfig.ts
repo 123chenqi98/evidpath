@@ -86,7 +86,7 @@ export const NAV_GROUPS: NavGroup[] = [
       {
         key: 'applyKit',
         label: '网申助手',
-        duty: '档案字段一键复制填表',
+        duty: '四步网申链路可视化引导',
         stepKey: null,
         icon: 'applyKit',
       },
