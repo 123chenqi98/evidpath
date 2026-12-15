@@ -208,8 +208,8 @@ describe('S25 匿名合成夹具端到端（realistic-anon-resume.txt）', () =>
   const parsed = parseResumeFromText(ANON_RESUME);
 
   it('版本号为 v3，携带 rawText，联系方式识别正确（测试号段 + example.com）', () => {
-    expect(parsed.parserVersion).toBe('resume-parser/v3');
-    expect(RESUME_PARSER_VERSION).toBe('resume-parser/v3');
+    expect(parsed.parserVersion).toBe('resume-parser/v4');
+    expect(RESUME_PARSER_VERSION).toBe('resume-parser/v4');
     expect(parsed.meta.rawText).toContain('林一');
     expect(parsed.contacts).toEqual({ phone: '13800000000', email: 'linyi@example.com' });
   });
@@ -263,7 +263,7 @@ describe('S25 legacy【】路径与 JSON 入口零回归对照', () => {
 
   it('legacy 标签技能块不被补扫污染、经历块沿用 S2 精确解析，版本号随引擎升到 v3', () => {
     const parsed = parseResumeFromText(legacyText);
-    expect(parsed.parserVersion).toBe('resume-parser/v3');
+    expect(parsed.parserVersion).toBe('resume-parser/v4');
     expect(parsed.skills).toEqual(['SQL', 'Excel']);
     expect(parsed.experiences).toHaveLength(1);
     expect(parsed.experiences[0].metrics).toEqual(['取数从 4 小时降至 20 分钟']);

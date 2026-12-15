@@ -20,6 +20,8 @@ import type {
   ParsedJobProfile,
   ParsedResume,
   PlanResponse,
+  RecommendRequest,
+  RecommendResponse,
   SaveCandidateRequest,
 } from '@/types';
 
@@ -328,11 +330,26 @@ export async function buildCandidateDraft(parsed: ParsedResume, resumeText?: str
   return (await res.json()) as CandidateDraftResponse;
 }
 
-/** 仅恢复候选人种子档案（不影响投递记录），供编辑器二次确认后调用 */
+/** 仅重置候选人种子档案（不影响投递记录），供编辑器二次确认后调用 */
 export async function resetCandidate(): Promise<CandidateResetResponse> {
   const res = await fetch('/api/candidate/reset', { method: 'POST' });
   if (!res.ok) return readEnvelopeError(res);
   return (await res.json()) as CandidateResetResponse;
+}
+
+// ---- S55 简历岗位推荐：规则层对引擎可选岗位全量打分排序，不调用 LLM、不落库 ----
+
+/** 用当前编辑稿正文生成岗位推荐；简历未识别学历时须带 education */
+export async function fetchResumeRecommendations(
+  payload: RecommendRequest,
+): Promise<RecommendResponse> {
+  const res = await fetch('/api/resume/recommend', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) return readEnvelopeError(res);
+  return (await res.json()) as RecommendResponse;
 }
 
 // ---- S42 循岗助手模型问答：Key 只随本次请求体传递，前端不持久化到任何服务端存储 ----

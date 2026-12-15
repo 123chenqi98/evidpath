@@ -38,6 +38,11 @@ import { CLUSTER_ENGINE_VERSION } from './orchestrator/clusterConstants.js';
 import { buildComparison, validateSelection } from './compare/compareEngine.js';
 import { renderComparisonCsv } from './compare/compareCsv.js';
 import { COMPARE_ENGINE_VERSION } from './compare/compareConstants.js';
+import {
+  RECOMMEND_ENGINE_VERSION,
+  buildRecommendation,
+  resolveRecommendCandidate,
+} from './recommend/recommendEngine.js';
 import { buildOverview } from './dashboard/dashboardEngine.js';
 import { DASHBOARD_ENGINE_VERSION } from './dashboard/dashboardConstants.js';
 import { createJobCatalog } from './jobs/jobCatalog.js';
@@ -335,6 +340,41 @@ app.post('/api/resume/parse', async (req, res) => {
     error: 'unsupported_content_type',
     supported: ['application/json', 'application/pdf'],
   });
+});
+
+// ---- S55 简历岗位推荐：对引擎可选岗位（种子岗）全量规则打分并排序，零 LLM 调用、不落库 ----
+// 入参为编辑稿正文（与导出/保存求职档案同一份文本）；学历未识别时用请求体显式选择的学历补齐
+app.post('/api/resume/recommend', (req, res) => {
+  const resumeText = req.body?.resumeText;
+  if (typeof resumeText !== 'string' || !resumeText.trim() || resumeText.length > 100_000) {
+    return res.status(400).json({
+      error: { code: 'invalid_request_body', message: '简历正文为空或超过可保存长度' },
+    });
+  }
+  try {
+    const parsed = parseResumeFromText(resumeText);
+    const candidate = resolveRecommendCandidate({
+      seed: candidateSeed,
+      parsed,
+      education: req.body?.education,
+    });
+    const item = buildRecommendation({
+      candidate,
+      parsedResume: parsed,
+      resumeText,
+      jobs: jobsSeed,
+    });
+    return res.json({ source: 'fictional_seed', engineVersion: RECOMMEND_ENGINE_VERSION, item });
+  } catch (err) {
+    if (err instanceof CandidateStoreError) {
+      const status = err.code === 'candidate_id_locked' ? 403 : 400;
+      return res.status(status).json({ error: { code: err.code, message: err.message } });
+    }
+    console.error('[recommend] engine error:', err);
+    return res.status(500).json({
+      error: { code: 'recommend_engine_error', message: '岗位推荐引擎执行失败' },
+    });
+  }
 });
 
 // 混合评分：规则层永远在线，LLM 层可降级；无密钥时五岗位均返回 degraded=true 的离线快照

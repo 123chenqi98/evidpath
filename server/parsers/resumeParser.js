@@ -22,7 +22,8 @@ import {
 
 // 简历解析器独立版本号（与 JD 的 PARSER_VERSION 解耦，规则变更时在此递增）
 // S25：四缺陷修复（技能碎片/学历同义词/目标方向补漏/无日期经历兜底），v2 → v3
-export const RESUME_PARSER_VERSION = 'resume-parser/v3';
+// S55：教育章节学制区间取结束年份推导届别，v3 → v4
+export const RESUME_PARSER_VERSION = 'resume-parser/v4';
 
 // 工具栈：复用技能词典在指定文本上命中，去重保序
 function extractToolStack(text) {

@@ -126,6 +126,16 @@ export type {
   AssistantMessage,
   AssistantChatState,
 } from './assistant';
+export type {
+  RecommendHardGateKey,
+  RecommendHardGateCheck,
+  RecommendTermHit,
+  RecommendItem,
+  RecommendCandidateSummary,
+  Recommendation,
+  RecommendRequest,
+  RecommendResponse,
+} from './recommend';
 
 // ---- S15 我的档案：内存 store 校正闭环（本区块仅新增，不改既有类型）----
 

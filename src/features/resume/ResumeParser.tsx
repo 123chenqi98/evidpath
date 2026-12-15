@@ -25,7 +25,10 @@ import {
   useAuthSnapshot,
 } from '@/features/auth/authStore';
 import { GapAnalysisPanel } from './GapAnalysisPanel';
-import { buildDocumentSections, serializeResume, type ResumeSection } from './resumeDocument';
+import { ResumeOverview } from './ResumeOverview';
+import { ResumeRecommendPanel } from './ResumeRecommendPanel';
+import { ResumeSectionCard } from './ResumeSectionCard';
+import { buildDocumentSections, initEntries, serializeResume, type ResumeSection } from './resumeDocument';
 import {
   buildEditedPayload,
   parseEditedPayload,
@@ -143,11 +146,6 @@ export function ResumeParser({ onNavigate }: { onNavigate?: (tab: TabKey) => voi
     }
   }
 
-  function edit(id: string, patch: Partial<Pick<ResumeSection, 'title' | 'body'>>) {
-    if (!draft) return;
-    updateDraft({ ...draft, sections: draft.sections.map((section) => section.id === id ? { ...section, ...patch } : section) });
-  }
-
   function addSection() {
     if (!draft) return;
     let id: string;
@@ -239,7 +237,8 @@ export function ResumeParser({ onNavigate }: { onNavigate?: (tab: TabKey) => voi
     setVersionNotice(null);
     try {
       const detail = await fetchResumeVersion(meta.id);
-      const sections = parseEditedPayload(detail.edited) ?? buildDocumentSections(detail.parsed);
+      // 账号里只保存正文：恢复时按日期抬头重新分段，分段编辑模型不落库
+      const sections = initEntries(parseEditedPayload(detail.edited) ?? buildDocumentSections(detail.parsed));
       if (!sections.some((section) => section.body.trim())) {
         throw new Error('该版本的编辑稿没有可恢复的内容');
       }
@@ -463,10 +462,18 @@ export function ResumeParser({ onNavigate }: { onNavigate?: (tab: TabKey) => voi
 
       {draft && (
         <div className="resume-document">
+          <ResumeOverview parsed={draft.parsed} />
+          <ResumeRecommendPanel
+            resumeText={serializeResume(draft.sections, 'text')}
+            education={education}
+            onEducationChange={setEducation}
+            disabled={loading || saving}
+            onNavigate={onNavigate}
+          />
           <div className="candidate-editor-head resume-document-toolbar">
             <div>
               <h3>简历板块</h3>
-              <p>直接编辑下方原文。编辑稿在当前页面会话内保留，刷新或关闭页面前请先导出。</p>
+              <p>实习、项目等板块已按经历分段，可逐段修改抬头、时间与正文。编辑稿在当前页面会话内保留，刷新或关闭页面前请先导出。</p>
             </div>
             <div className="resume-document-actions">
               <button className="filter-reset" type="button" onClick={exportText} disabled={!printable.length || loading}>下载 Markdown</button>
@@ -488,28 +495,16 @@ export function ResumeParser({ onNavigate }: { onNavigate?: (tab: TabKey) => voi
             </div>
           </div>
           {draft.sections.map((section, index) => (
-            <article className="candidate-editor resume-document-card" key={section.id}>
-              <div className="candidate-editor-head">
-                <h4>{section.title.trim() || `自定义板块 ${index + 1}`}</h4>
-                {section.id.startsWith('manual-') && (
-                  <button className="filter-reset" type="button" disabled={loading} onClick={() => {
-                    updateDraft({ ...draft, sections: draft.sections.filter((item) => item.id !== section.id) });
-                  }}>移除板块</button>
-                )}
-              </div>
-              <label className="candidate-editor-field">
-                <span className="candidate-editor-label">板块标题</span>
-                <input className="candidate-editor-input" aria-label={`板块 ${index + 1} 标题`} value={section.title}
-                  disabled={loading} onChange={(event) => edit(section.id, { title: event.target.value })} />
-              </label>
-              <label className="candidate-editor-field">
-                <span className="candidate-editor-label">正文</span>
-                <textarea className="candidate-editor-input resume-document-text" aria-label={`${section.title.trim() || `板块 ${index + 1}`}正文`}
-                  placeholder="未识别到内容，可手动补充；留空不会导出。" value={section.body} disabled={loading}
-                  rows={Math.max(3, Math.min(12, section.body.split('\n').length + 1))}
-                  onChange={(event) => edit(section.id, { body: event.target.value })} />
-              </label>
-            </article>
+            <ResumeSectionCard
+              key={section.id}
+              section={section}
+              index={index}
+              loading={loading}
+              onChange={(next) => updateDraft({ ...draft, sections: draft.sections.map((item) => item.id === next.id ? next : item) })}
+              onRemove={section.id.startsWith('manual-') ? () => {
+                updateDraft({ ...draft, sections: draft.sections.filter((item) => item.id !== section.id) });
+              } : undefined}
+            />
           ))}
           <button type="button" className="filter-reset" disabled={loading} onClick={addSection}>新增自定义板块</button>
           {draft.parsed.meta?.rawText && (

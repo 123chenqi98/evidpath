@@ -9995,3 +9995,485 @@ body {
     flex-direction: column;
   }
 }
+
+/* ============================================================================
+   S55 简历解析结果：概览 / 分段编辑 / 岗位推荐（仅追加，不改既有类）
+   全部复用 :root 既有 token，零新增色值；输入控件几何沿用 36px 锁定，聚焦只换色。
+   ============================================================================ */
+
+/* ---- 解析结果概览 ---- */
+.resume-overview {
+  display: grid;
+  gap: 12px;
+}
+
+.resume-overview-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px 16px;
+  flex-wrap: wrap;
+}
+
+.resume-overview-head h3 {
+  margin: 0 0 6px;
+  font-size: 14px;
+  color: var(--text-strong);
+}
+
+.resume-overview-head p {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.resume-overview .resume-insight-coverage-head {
+  flex: none;
+  margin-bottom: 0;
+}
+
+.resume-overview-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+.resume-overview-fact {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 8px 12px;
+  background: var(--canvas);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+}
+
+.resume-overview-fact dt {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.resume-overview-fact dd {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-strong);
+  overflow-wrap: anywhere;
+}
+
+.resume-overview-fact dd.resume-overview-fact-missing {
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+/* ---- 板块卡片与分段编辑 ---- */
+.resume-doc-card {
+  gap: 12px;
+}
+
+.resume-doc-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.resume-doc-head h4 {
+  font-size: 14px;
+}
+
+.resume-doc-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.resume-doc-count {
+  padding: 2px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--color-primary-soft);
+  color: var(--color-primary-strong);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.resume-doc-toggle {
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text-base);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.resume-doc-toggle:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.resume-doc-summary {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--canvas);
+  color: var(--text-base);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.resume-doc-summary:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.resume-doc-entries {
+  display: grid;
+  gap: 12px;
+}
+
+.resume-entry {
+  position: relative;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--canvas);
+}
+
+.resume-entry:has(.resume-entry-index) {
+  padding-left: 44px;
+}
+
+.resume-entry-index {
+  position: absolute;
+  left: 14px;
+  top: 14px;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-pill);
+  background: var(--color-primary);
+  color: var(--surface);
+  font-size: 12px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.resume-entry-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 200px;
+  gap: 8px;
+}
+
+.resume-entry-heading.candidate-editor-input {
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
+.resume-entry-period.candidate-editor-input {
+  font-variant-numeric: tabular-nums;
+}
+
+.resume-entry-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.resume-entry-remove {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--color-danger);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.resume-entry-remove:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.resume-entry-add {
+  justify-self: start;
+}
+
+/* ---- 岗位推荐 ---- */
+.resume-rec {
+  display: grid;
+  gap: 12px;
+}
+
+.resume-rec-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px 16px;
+  flex-wrap: wrap;
+}
+
+.resume-rec-head h3 {
+  margin: 0 0 6px;
+  font-size: 14px;
+  color: var(--text-strong);
+}
+
+.resume-rec-head p {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.resume-rec-controls {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.resume-rec-education {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.resume-rec-summary {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--canvas);
+  font-size: 12.5px;
+  color: var(--text-base);
+}
+
+.resume-rec-group-title {
+  margin: 6px 0 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.resume-rec-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.resume-rec-card {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+
+.resume-rec-card-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.resume-rec-rank {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-control);
+  background: var(--color-primary-soft);
+  color: var(--color-primary-strong);
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.resume-rec-title {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.resume-rec-title h4 {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text-strong);
+}
+
+.resume-rec-title p {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.resume-rec-score {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.1;
+}
+
+.resume-rec-score-num {
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--color-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.resume-rec-score-label {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.resume-rec-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.resume-rec-dims {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 6px 16px;
+}
+
+.resume-rec-dim {
+  display: grid;
+  grid-template-columns: 40px 1fr 28px;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.resume-rec-dim-bar {
+  height: 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--canvas);
+  overflow: hidden;
+}
+
+.resume-rec-dim-fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--color-primary);
+}
+
+.resume-rec-dim-score {
+  text-align: right;
+  color: var(--text-base);
+  font-variant-numeric: tabular-nums;
+}
+
+.resume-rec-lines {
+  display: grid;
+  gap: 2px;
+}
+
+.resume-rec-line {
+  position: relative;
+  margin: 0;
+  padding-left: 14px;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.resume-rec-line::before {
+  position: absolute;
+  left: 0;
+  font-weight: 700;
+}
+
+.resume-rec-line-on {
+  color: var(--text-base);
+}
+
+.resume-rec-line-on::before {
+  content: '✓';
+  color: var(--color-success);
+}
+
+.resume-rec-line-off {
+  color: var(--color-warning);
+}
+
+.resume-rec-line-off::before {
+  content: '!';
+}
+
+.resume-rec-skills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+
+.resume-rec-terms summary {
+  font-size: 12px;
+  color: var(--color-primary);
+  cursor: pointer;
+}
+
+.resume-rec-terms ul {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.resume-rec-terms li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-base);
+}
+
+.resume-rec-terms li strong {
+  color: var(--text-strong);
+}
+
+.resume-rec-terms li span {
+  color: var(--text-muted);
+}
+
+@media (max-width: 640px) {
+  .resume-entry-head {
+    grid-template-columns: 1fr;
+  }
+
+  .resume-rec-card-head {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .resume-rec-dims {
+    grid-template-columns: 1fr;
+  }
+}

@@ -162,6 +162,25 @@ describe('S14 届别推导模式', () => {
     expect(parsed.basic.cohort).toBe('2027 届');
     expect(parsed.meta.fields.cohort.confidence).toBe('high');
   });
+
+  it('S55 教育章节学制区间 2023.09-2027.06 取结束年份推导为 2027 届，证据为整个区间', () => {
+    const parsed = parseResumeFromText('教育背景\n宁海大学 学士 2023.09-2027.06');
+    expect(parsed.basic.cohort).toBe('2027 届');
+    expect(parsed.meta.fields.cohort.confidence).toBe('medium');
+    expect(parsed.meta.fields.cohort.evidence).toBe('2023.09-2027.06');
+  });
+
+  it('教育章节只写单个日期时沿用原口径，取该日期的年份', () => {
+    const parsed = parseResumeFromText('教育背景\n宁海大学 学士 2027.06');
+    expect(parsed.basic.cohort).toBe('2027 届');
+    expect(parsed.meta.fields.cohort.evidence).toBe('2027.06');
+  });
+
+  it('S55 学制区间以「至今」结尾表示在读：不拿入学年份冒充毕业届别', () => {
+    const parsed = parseResumeFromText('教育背景\n宁海大学 硕士 2025.09-至今');
+    expect(parsed.basic.cohort).toBeNull();
+    expect(parsed.meta.fields.cohort.confidence).toBe('low');
+  });
 });
 
 describe('S14 人造标签版式零回归（分层隔离）', () => {

@@ -305,16 +305,21 @@ export function deriveCohort(text, sections) {
 
   const educationSection = sections.find((s) => sectionKey(s) === 'education');
   if (educationSection) {
-    const bareDate = educationSection.body.match(/(20\d{2})\s*[.\-/年]\s*\d{1,2}/);
-    if (bareDate) {
-      const yearMatch = bareDate[0].match(/20\d{2}/);
-      if (yearMatch) {
-        return {
-          value: `${yearMatch[0]} 届`,
-          confidence: 'medium',
-          evidence: bareDate[0].trim(),
-        };
-      }
+    // S55：教育章节常见学制区间「2023.09-2027.06」，毕业年份取区间结束年份；
+    // 只写单个日期时沿用原口径取该日期的年份；区间以「至今」结尾表示在读，不推导届别。
+    const body = educationSection.body;
+    const ongoing = body.match(/20\d{2}\s*[.\-/年]\s*\d{1,2}\s*月?\s*[-–—~至到]\s*(?:至今|今)/);
+    const range = ongoing
+      ? null
+      : body.match(/(20\d{2})\s*[.\-/年]\s*\d{1,2}\s*月?\s*[-–—~至到]\s*(20\d{2})(?:\s*[.\-/年]\s*\d{1,2})?/);
+    const bareDate = ongoing || range ? null : body.match(/(20\d{2})\s*[.\-/年]\s*\d{1,2}/);
+    const year = range ? range[2] : bareDate?.[1];
+    if (year) {
+      return {
+        value: `${year} 届`,
+        confidence: 'medium',
+        evidence: (range ? range[0] : bareDate[0]).trim(),
+      };
     }
   }
 
