@@ -60,7 +60,7 @@ function envelope(items, overrides = {}) {
 }
 
 describe('aiJobAdapter · 纯规范化', () => {
-  it('标准 item：id 确定性派生、字段映射正确、五个派生数组为空、source 标真实岗', () => {
+  it('标准 item：id 确定性派生、字段映射正确、派生数组只来自原文、source 标真实岗', () => {
     const item = makeItem();
     const job = normalizeRemoteItem(item);
 
@@ -74,11 +74,13 @@ describe('aiJobAdapter · 纯规范化', () => {
     expect(job.cohortRequired).toBe('27届');
     expect(job.direction).toBe('数据分析');
     expect(job.recruitType).toBe('秋招');
-    expect(job.responsibilitySummary).toEqual([]);
-    expect(job.requirementSummary).toEqual([]);
+    // 标题/备注未出现技能与职责线索时保持空数组，绝不补造
     expect(job.requiredSkills).toEqual([]);
     expect(job.preferredSkills).toEqual([]);
+    expect(job.responsibilitySummary).toEqual([]);
     expect(job.riskClues).toEqual([]);
+    // 要求摘要只由结构化字段原值组成
+    expect(job.requirementSummary).toEqual(['学历：本科起', '届别：27届', '招聘类型：秋招']);
     expect(job.source).toEqual({ isFictional: false, label: '实习面经看板' });
     expect(job.origin).toMatchObject({
       kind: 'remote',
@@ -86,7 +88,28 @@ describe('aiJobAdapter · 纯规范化', () => {
       applyUrl: 'https://example.com/apply/rec001',
       announcementUrl: 'https://example.com/notice/rec001',
       deadline: '2026/12/31',
+      industry: '互联网',
+      companyNature: '民营企业',
+      note: '有笔试',
+      updatedAt: '2026-11-30',
     });
+  });
+
+  it('备注含技能与职责线索时按关键词派生；截止时间缺失时如实标为风险线索', () => {
+    const job = normalizeRemoteItem(
+      makeItem({
+        deadline: '',
+        note: '负责经营日报；熟练 SQL 与 Python；会 Tableau 优先',
+      }),
+    );
+    // 「熟练/优先」区分的技能语境由 jobProfile 统一裁决：非加分语境归必备，加分语境归加分
+    expect(job.requiredSkills).toContain('SQL');
+    expect(job.requiredSkills).toContain('Python');
+    expect(job.preferredSkills).toContain('Tableau');
+    expect(job.responsibilitySummary).toEqual(['负责经营日报']);
+    expect(job.riskClues).toEqual([
+      { keyword: '截止时间', label: '投递截止未注明', evidence: '' },
+    ]);
   });
 
   it('jdRawText 只用远程真实字段拼装，每个纳入片段都能在原 item 回溯', () => {

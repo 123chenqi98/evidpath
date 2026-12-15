@@ -150,7 +150,7 @@ describe('buildBattlePack 聚合', () => {
 });
 
 describe('renderBattlePackMarkdown 确定性与证据完整性', () => {
-  it('包含五个二级标题、评分表、双向原文证据、虚构页脚，且连渲染两次 deep equal', async () => {
+  it('包含五个二级标题、评分表、双向原文证据、数据来源页脚，且连渲染两次 deep equal', async () => {
     const pack = await buildBattlePack({ jobId: job.id, jobs, candidate, now: () => FIXED_NOW });
     const markdown = renderBattlePackMarkdown(pack);
     const renderedAgain = renderBattlePackMarkdown(pack);
@@ -172,9 +172,9 @@ describe('renderBattlePackMarkdown 确定性与证据完整性', () => {
     expect(markdown).toContain(d3.jdQuote);
     expect(markdown).toContain(d3.candidateQuote);
 
-    // 追踪建议与虚构页脚
+    // 追踪建议与数据来源页脚
     expect(markdown).toContain('建议初始状态');
-    expect(markdown).toContain('演示数据均为虚构');
+    expect(markdown).toContain('岗位信息来自 27届网申汇总表');
 
     // 确定性：同一 pack 两次渲染逐字符一致
     expect(markdown).toBe(renderedAgain);

@@ -76,7 +76,7 @@ export function JoinApplicationButton({ jobId }: JoinApplicationButtonProps) {
         >
           登录后加入投递看板
         </button>
-        <p className="join-app-hint">投递记录按账号隔离保存；游客仍可浏览岗位详情。</p>
+        <p className="join-app-hint">投递记录按账号隔离保存；未登录也可浏览岗位详情。</p>
       </div>
     );
   }

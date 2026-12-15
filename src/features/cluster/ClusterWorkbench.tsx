@@ -330,20 +330,20 @@ export function ClusterWorkbench({ launchSignal }: ClusterWorkbenchProps) {
         <>
           {catalog?.degraded === true && (
             <div className="catalog-banner catalog-banner-warn" role="status">
-              <strong>远程校招源暂不可用</strong>
-              <span>当前展示本地虚构快照岗位，远程服务恢复后将自动重新聚合。</span>
+              <strong>招聘快照暂不可用</strong>
+              <span>当前展示上次成功读取的岗位快照，恢复后将自动重新加载。</span>
             </div>
           )}
 
           {isRemote ? (
             <div className="cluster-isolate-card" role="status">
-              <h3>真实校招岗暂不进入决策引擎</h3>
+              <h3>真实招聘岗暂未接入集群界面</h3>
               <p>
-                该岗位来自远程校招源（实习面经看板）。按当前版本边界，决策集群、评分与备战包仅面向本地虚构校招
-                JD（JOB-001 ~ JOB-005）开放；远程岗位请使用详情抽屉中的官方外链直接投递。
+                该岗位来自 27届网申汇总表快照。按当前版本边界，决策集群界面暂只开放内部测试岗位；
+                评分、对比与备战包接口已支持真实岗位，界面接入在后续版本开放。
               </p>
               <p className="cluster-isolate-guide">
-                请在上方「选择岗位」中切换到虚构校招岗位体验五角色门禁链路。
+                可先在岗位抽屉中查看 JD 原文、结构化解析与官方投递入口。
               </p>
             </div>
           ) : (

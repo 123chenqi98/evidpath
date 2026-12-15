@@ -50,6 +50,60 @@ export interface JobTableStats {
   bachelorReachable: number;
 }
 
+/** S56 统计卡视图模型：官方口径与快照实测口径分列，页面不混用 */
+export interface JobStatsCard {
+  key: 'companies' | 'positions' | 'browsable';
+  value: string;
+  label: string;
+  hint: string;
+}
+
+/** 计数展示：负数/非有限数一律回落「—」，绝不把脏值渲染成数字 */
+function formatCount(value: unknown): string {
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric) || numeric < 0) return '—';
+  return Math.round(numeric).toLocaleString('zh-CN');
+}
+
+/**
+ * S56 三卡统计：前两卡为官方统计口径（收录公司 / 收录岗位），第三卡为当前可浏览记录数，
+ * 27 届与本科起可投作为实测明细放进第三卡提示，避免把官方公司数误读成岗位数。
+ * 入参为 GET /api/jobs/stats；未取到时 card 值为「—」，不伪造 0。
+ */
+export function buildJobStatsCards(stats: unknown): JobStatsCard[] {
+  const source = stats && typeof stats === 'object' ? (stats as Record<string, unknown>) : {};
+  const definitions =
+    source.definitions && typeof source.definitions === 'object'
+      ? (source.definitions as Record<string, unknown>)
+      : {};
+  const definitionOf = (key: string, fallback: string): string => {
+    const value = definitions[key];
+    return typeof value === 'string' && value.trim() ? value.trim() : fallback;
+  };
+  return [
+    {
+      key: 'companies',
+      value: formatCount(source.companies),
+      label: '收录公司',
+      hint: definitionOf('companies', '官方统计口径：汇总表收录的招聘企业数'),
+    },
+    {
+      key: 'positions',
+      value: formatCount(source.positions),
+      label: '收录岗位',
+      hint: definitionOf('positions', '官方统计口径：一条公告可含多个职位'),
+    },
+    {
+      key: 'browsable',
+      value: formatCount(source.browsableRecords),
+      label: '当前可浏览',
+      hint: `27 届 ${formatCount(source.campus2027)} · 本科起可投 ${formatCount(
+        source.bachelorReachable,
+      )}（快照实测）`,
+    },
+  ];
+}
+
 /** 纯分页切片结果：items 为当前页行，附带安全钳制后的分页元信息 */
 export interface PaginatedRows {
   items: JobTableRow[];

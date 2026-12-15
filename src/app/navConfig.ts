@@ -59,7 +59,7 @@ export const NAV_GROUPS: NavGroup[] = [
     key: 'discover',
     label: '发现',
     items: [
-      { key: 'jobs', label: '岗位池', duty: '真实校招岗与示例 JD', stepKey: 's2_evidence', icon: 'jobs' },
+      { key: 'jobs', label: '岗位池', duty: '真实校招岗与 JD 原文', stepKey: 's2_evidence', icon: 'jobs' },
     ],
   },
   {

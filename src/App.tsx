@@ -2,8 +2,6 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { JobPool } from './features/jobPool/JobPool';
 import { ResumeParser } from './features/resume/ResumeParser';
 import { ApplicationBoard } from './features/applications/ApplicationBoard';
-import { enterGuestMode, exitGuestMode, useGuestMode } from './features/applications/guestMode';
-import { fetchApplications, resetDemoData } from './lib/api';
 import type { ClusterLaunchSignal } from './features/cluster/ClusterWorkbench';
 import { Sidebar } from './components/layout/Sidebar';
 import { ProductTour } from './features/onboarding/ProductTour';
@@ -24,7 +22,7 @@ import { QuotaPanel } from './features/quota/QuotaPanel';
 import { AuthEntry } from './features/auth/AuthEntry';
 import { AuthOverlay } from './features/auth/AuthOverlay';
 import { AdminEntry } from './features/admin/AdminEntry';
-import { initAuth, openAuthOverlay, useAuthSnapshot } from './features/auth/authStore';
+import { initAuth, useAuthSnapshot } from './features/auth/authStore';
 
 // S7 决策集群工作台按需懒加载，不增加首屏包体
 const ClusterWorkbench = lazy(() =>
@@ -55,14 +53,11 @@ function App() {
   // S36：从地址栏 hash 惰性初始化当前模块，刷新或粘贴 #/<tab> 链接可直达对应模块；
   // window 仅在初始化函数内访问，模块顶层保持纯净。无 hash/非法 hash 经解析落首页。
   const [tab, setTab] = useState<TabKey>(() => parseTabFromHash(window.location.hash));
-  const guestMode = useGuestMode();
   // S54 账号模式：health/me 只探测一次；epoch 变化（登录/退出/换号）重建下方页面状态
   const auth = useAuthSnapshot();
   useEffect(() => {
     void initAuth();
   }, []);
-  // 游客入口触发的滚动信号：变化后看板平滑滚动到自身入口
-  const [boardScrollSignal, setBoardScrollSignal] = useState<number | undefined>(undefined);
   // 岗位抽屉「启动决策集群」信号：带 jobId 切到集群 Tab
   const [clusterSignal, setClusterSignal] = useState<ClusterLaunchSignal | null>(null);
   // S11 循岗助手浮层：开合状态由外壳持有，助手本身不持有任何视图状态
@@ -158,27 +153,6 @@ function App() {
     setAssistantHintVisible(false);
   }
 
-  async function handleGuestEnter() {
-    // 账号模式下游客入口不再展示共享演示投递：直接引导登录，个人数据只属于账号
-    if (auth.enabled) {
-      openAuthOverlay('login');
-      navigate('applications');
-      return;
-    }
-    enterGuestMode();
-    try {
-      // 确保看板存在 seed 演示记录：仅当 store 已被清空时才走 reset 接口
-      const list = await fetchApplications();
-      if (list.count === 0) {
-        await resetDemoData();
-      }
-    } catch {
-      // 引导失败不阻塞切换，看板视图自身会展示加载错误并可重试
-    }
-    navigate('applications');
-    setBoardScrollSignal(Date.now());
-  }
-
   function handleLaunchCluster(jobId: string) {
     setClusterSignal({ jobId, at: Date.now() });
     navigate('cluster');
@@ -200,7 +174,7 @@ function App() {
           </div>
           {/* S44 免费额度 + S43 我的数据 + S41 站内消息中心 + S54 账号入口：同排 */}
           <div className="app-header-actions">
-            {/* S54 账号：未开启账号模式时不渲染，旧部署页眉布局零变化 */}
+            {/* S56 账号入口常驻：服务端未启用账号服务时仍显示「登录 / 注册」并在覆盖层说明禁用原因 */}
             <AuthEntry />
             {/* 只读管理后台：服务端确认管理员身份后才出现 */}
             <AdminEntry />
@@ -221,20 +195,6 @@ function App() {
 
           <div className="app-content">
             <div className="app-content-inner">
-              {guestMode && (
-                <div className="guest-banner" role="status">
-                  <span>当前为游客体验：演示候选人李明、演示档案与投递记录均为虚构示例；外部校招岗位及官方投递入口为真实信息</span>
-                  <button
-                    type="button"
-                    className="guest-banner-close"
-                    aria-label="关闭游客体验提示"
-                    onClick={exitGuestMode}
-                  >
-                    ×
-                  </button>
-                </div>
-              )}
-
               {/* 面板定高占位：切换视图时页面高度稳定，不发生滚动跳动；
                   S54 账号切换时按 epoch 重建，确保上一账号的简历/投递/分析状态被清空 */}
               <div className="tab-panel" key={`${tab}-${auth.epoch}`}>
@@ -249,12 +209,10 @@ function App() {
                     <Home onNavigate={navigate} />
                   </Suspense>
                 )}
-                {tab === 'jobs' && (
-                  <JobPool onGuestEnter={handleGuestEnter} onLaunchCluster={handleLaunchCluster} />
-                )}
+                {tab === 'jobs' && <JobPool onLaunchCluster={handleLaunchCluster} />}
                 {/* S50 解析完成后的「去岗位池 / 去决策集群」CTA 复用同一个 navigate，不自建路由 */}
                 {tab === 'resume' && <ResumeParser onNavigate={navigate} />}
-                {tab === 'applications' && <ApplicationBoard scrollSignal={boardScrollSignal} />}
+                {tab === 'applications' && <ApplicationBoard />}
                 {tab === 'cluster' && (
                   <Suspense
                     fallback={
@@ -292,7 +250,7 @@ function App() {
         </div>
       </main>
 
-      <footer className="app-footer">本产品演示候选人、演示档案与投递记录均为虚构示例；外部校招岗位与企业官方投递入口为真实信息</footer>
+      <footer className="app-footer">岗位信息来自 27届网申汇总表，投递请以招聘方页面为准</footer>
 
       {/* S11 循岗助手：fixed 浮层不占文档流，六个视图下均可开合，跳转经 handleAssistantNavigate 透传 */}
       <AssistantFab

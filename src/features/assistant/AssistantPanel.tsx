@@ -432,7 +432,7 @@ export function AssistantPanel({ open, onClose, onNavigate, onFirstSend }: Assis
           <div>
             <h2>循岗助手</h2>
             <p>
-              {modelReady ? '规则分析 + 自填模型 · 演示数据均为虚构' : '确定性规则助手 · 演示数据均为虚构'}
+              {modelReady ? '规则分析 + 自填模型 · 规则层结果可回溯' : '确定性规则助手 · 规则层结果可回溯'}
             </p>
           </div>
           <div className="assistant-panel-head-actions">

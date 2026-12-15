@@ -2,7 +2,7 @@
 // 纪律：
 // 1. 通知全部来自真实数据（GET /api/jobs 的岗位截止日、GET /api/applications 的 status/updatedAt、
 //    本机订阅条件），不新造接口、不写业务数据、不改投递状态机。
-// 2. 无数据时显示「暂无提醒」空态，绝不填充示例通知；不接浏览器 Notification 授权、不接外部服务。
+// 2. 无数据时显示「暂无提醒」空态，绝不填充占位通知；不接浏览器 Notification 授权、不接外部服务。
 // 3. 已读/订阅/状态基线只走 localStorage（key 前缀 evidpath:notifications:v1:），全部 try/catch 降级。
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { findNavSubItem } from '@/app/navConfig';
@@ -38,7 +38,7 @@ interface NotificationCenterProps {
 interface NotificationData {
   jobs: Job[];
   applications: ApplicationView[];
-  /** S46：投递接口响应信封自报的来源，fictional_seed 即演示种子数据 */
+  /** S46：投递接口响应信封自报的来源，fictional_seed 即旧版本共享内存记录 */
   applicationsSource: string;
   /** 本次拉取之前的投递状态基线：用于判定「真实状态变更」，并在展示期间保持不变 */
   previousStatuses: Record<string, string>;
@@ -77,7 +77,7 @@ export function NotificationCenter({ onNavigate, activeTab }: NotificationCenter
       const jobs = jobsResult.status === 'fulfilled' ? jobsResult.value.items : [];
       const applications =
         applicationsResult.status === 'fulfilled' ? applicationsResult.value.items : [];
-      // S46：原样透传响应信封的 source，演示种子判定由模型统一负责，界面不另立第二套口径
+      // S46：原样透传响应信封的 source，历史共享来源判定由模型统一负责，界面不另立第二套口径
       const applicationsSource =
         applicationsResult.status === 'fulfilled' ? applicationsResult.value.source : '';
       const previousStatuses = readNotificationsSnapshot().statuses;
@@ -222,8 +222,8 @@ export function NotificationCenter({ onNavigate, activeTab }: NotificationCenter
         <header className="notification-panel-head">
           <div>
             <h2>站内消息中心</h2>
-            {/* S46：投递类提醒可能来自服务端演示种子，副标题如实说明「演示」前缀的含义 */}
-            <p>截止提醒 / 状态变更 / 岗位订阅 · 带「演示」前缀的不是你的投递</p>
+            {/* S46：投递类提醒可能来自旧版本共享内存，副标题如实说明「旧记录」前缀的含义 */}
+            <p>截止提醒 / 状态变更 / 岗位订阅 · 带「旧记录」前缀的不是你的投递</p>
           </div>
           <button
             type="button"

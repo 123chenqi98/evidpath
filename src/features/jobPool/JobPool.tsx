@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { Job, JobCatalogResponse } from '@/types';
-import { fetchJobs } from '@/lib/api';
+import type { Job, JobCatalogResponse, JobStatsResponse } from '@/types';
+import { fetchJobStats, fetchJobs } from '@/lib/api';
 import { JobDrawer } from './JobDrawer';
 import { JobFilterBar } from './JobFilterBar';
 import { JobTable } from './JobTable';
 import {
   buildCompareMatrix,
   buildJobRow,
-  buildJobTableStats,
+  buildJobStatsCards,
   canCompare,
   COMPARE_MAX,
   COMPARE_MIN,
@@ -22,7 +22,6 @@ import type { JobTableRow } from './jobTableModel';
 import { buildFilterOptions, EMPTY_FILTER, filterJobs, type JobFilterState } from './filters';
 
 interface JobPoolProps {
-  onGuestEnter: () => void;
   onLaunchCluster: (jobId: string) => void;
 }
 
@@ -144,11 +143,13 @@ function CompareStrip({ rows, onClose, onSelect, onRemove }: CompareStripProps) 
   );
 }
 
-export function JobPool({ onGuestEnter, onLaunchCluster }: JobPoolProps) {
+export function JobPool({ onLaunchCluster }: JobPoolProps) {
   const [filter, setFilter] = useState<JobFilterState>(readSessionFilter);
   const [selectedJob, setSelectedJob] = useState<Job | null>(null);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [catalog, setCatalog] = useState<JobCatalogResponse | null>(null);
+  // S56 统计口径独立取数：官方统计失败不影响岗位列表，统计卡回落为「—」
+  const [jobStats, setJobStats] = useState<JobStatsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
@@ -183,10 +184,25 @@ export function JobPool({ onGuestEnter, onLaunchCluster }: JobPoolProps) {
     };
   }, [reloadTick]);
 
+  // 统计口径与目录并列取数：统计失败只让三卡回落为「—」，不影响岗位浏览
+  useEffect(() => {
+    let cancelled = false;
+    fetchJobStats()
+      .then((response) => {
+        if (!cancelled) setJobStats(response);
+      })
+      .catch(() => {
+        if (!cancelled) setJobStats(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadTick]);
+
   const options = useMemo(() => buildFilterOptions(jobs), [jobs]);
   const visibleJobs = useMemo(() => filterJobs(jobs, filter), [jobs, filter]);
-  // 统计条对全量聚合目录计数，不受当前筛选影响
-  const stats = useMemo(() => buildJobTableStats(jobs), [jobs]);
+  // 统计卡只吃 /api/jobs/stats：官方口径与当前可浏览记录数分列，不用前端计数冒充官方数
+  const statCards = useMemo(() => buildJobStatsCards(jobStats), [jobStats]);
   const rows = useMemo(() => visibleJobs.map(buildJobRow), [visibleJobs]);
   const pageView = useMemo(() => paginateRows(rows, page, PAGE_SIZE), [rows, page]);
   const degraded = catalog?.degraded === true;
@@ -250,34 +266,15 @@ export function JobPool({ onGuestEnter, onLaunchCluster }: JobPoolProps) {
         )}
       </div>
 
-      {/* 游客模式零门槛入口：纯前端会话标记，不涉及任何鉴权 */}
-      <div className="guest-entry-bar">
-        <div className="guest-entry-copy">
-          <strong>游客模式 · 一键体验虚构候选人李明</strong>
-          <span>自动准备虚构演示投递数据并引导至投递看板；演示候选人、演示档案与投递记录均为虚构示例，外部校招岗位及官方投递入口为真实信息</span>
-        </div>
-        <button type="button" className="guest-entry-btn" onClick={onGuestEnter}>
-          游客模式 · 一键体验
-        </button>
-      </div>
-
-      {/* S24 统计条：三项口径均来自 jobTableModel 纯函数，随聚合目录真实计数 */}
+      {/* S56 统计条：官方统计口径（收录公司/收录岗位）与当前可浏览记录数分列，禁止混用 */}
       <div className="job-stat-strip">
-        <div className="job-stat-card">
-          <span className="job-stat-value">{stats.total}</span>
-          <span className="job-stat-label">收录岗位</span>
-          <span className="job-stat-hint">聚合目录收录总量，不区分在招/截止</span>
-        </div>
-        <div className="job-stat-card">
-          <span className="job-stat-value">{stats.cohort2027}</span>
-          <span className="job-stat-label">27 届岗位</span>
-          <span className="job-stat-hint">届别命中 2027 / 27届</span>
-        </div>
-        <div className="job-stat-card">
-          <span className="job-stat-value">{stats.bachelorReachable}</span>
-          <span className="job-stat-label">本科起可投</span>
-          <span className="job-stat-hint">学历门槛 ≤ 本科（大专/本科）</span>
-        </div>
+        {statCards.map((card) => (
+          <div className="job-stat-card" key={card.key}>
+            <span className="job-stat-value">{card.value}</span>
+            <span className="job-stat-label">{card.label}</span>
+            <span className="job-stat-hint">{card.hint}</span>
+          </div>
+        ))}
       </div>
 
       <JobFilterBar
@@ -293,7 +290,7 @@ export function JobPool({ onGuestEnter, onLaunchCluster }: JobPoolProps) {
       <div className="job-table-stage">
         {loading && (
           <div className="catalog-banner catalog-banner-loading" role="status">
-            正在聚合本地虚构快照与远程校招岗位…
+            正在加载 27 届网申汇总表岗位快照…
           </div>
         )}
 
@@ -313,10 +310,12 @@ export function JobPool({ onGuestEnter, onLaunchCluster }: JobPoolProps) {
 
         {!loading && !error && degraded && (
           <div className="catalog-banner catalog-banner-warn" role="status">
-            <strong>远程招聘源暂不可用</strong>
-            <span>{jobs.some((job) => job.origin?.kind === 'remote')
-              ? '当前展示上次成功读取的真实岗位与虚构示例。'
-              : '当前只展示虚构示例；真实招聘记录暂未加载。'}</span>
+            <strong>招聘快照暂不可用</strong>
+            <span>
+              {jobs.length > 0
+                ? '当前展示上次成功读取的真实岗位快照。'
+                : '真实招聘记录暂未加载，请稍后重试。'}
+            </span>
           </div>
         )}
 

@@ -9,21 +9,16 @@ import { gzipSync } from 'node:zlib';
 import { parseJobProfile } from './parsers/jobParser.js';
 import { parseResumeFromJson, parseResumeFromText } from './parsers/resumeParser.js';
 import { extractTextFromPdf, PdfExtractError } from './parsers/pdfExtract.js';
-import { getMatch, loadFixture } from './scoring/llmClient.js';
+import { getMatch } from './scoring/llmClient.js';
 import { ENGINE_VERSION } from './scoring/scoringConstants.js';
-import {
-  getPlan,
-  getInterview,
-  loadPlanFixture,
-  loadInterviewFixture,
-} from './planning/planningLlmClient.js';
-import { PLAN_ENGINE_VERSION } from './planning/planningConstants.js';
-import { createApplicationStore, loadSeedRecords } from './applications/store.js';
+import { getPlan, getInterview } from './planning/planningLlmClient.js';
+import { createApplicationStore, ApplicationStoreError } from './applications/store.js';
 import { IllegalStatusTransitionError } from './applications/statusMachine.js';
 import { createCandidateStore } from './candidate/store.js';
 import {
   CandidateStoreError,
   buildCandidateFromParsed,
+  isCandidateFilled,
   validateCandidate,
 } from './candidate/profileRules.js';
 import { markMatchGenerated, getGeneratedDecision } from './applications/matchRegistry.js';
@@ -47,6 +42,8 @@ import { buildOverview } from './dashboard/dashboardEngine.js';
 import { DASHBOARD_ENGINE_VERSION } from './dashboard/dashboardConstants.js';
 import { createJobCatalog } from './jobs/jobCatalog.js';
 import { fetchCatalogJobs } from './jobs/feishuSnapshot.js';
+import { buildRuleInterview, buildRuleMatch, buildRulePlan } from './jobs/jobEngine.js';
+import { buildJobStatsEnvelope, loadOfficialStats } from './jobs/catalogStats.js';
 import { parseAssistantChatRequest } from './assistant/assistantRequest.js';
 import { requestAssistantReply } from './assistant/assistantClient.js';
 import { ASSISTANT_DEGRADE_REASONS, ASSISTANT_ERROR_MESSAGES } from './assistant/assistantConstants.js';
@@ -56,7 +53,6 @@ import { createAdminRouter } from './auth/adminRouter.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = path.resolve(__dirname, '../dist');
-const DATA_DIR = path.resolve(__dirname, '../data');
 const app = express();
 const PORT = Number(process.env.PORT) || 3001;
 // 生产可设 HOST=127.0.0.1 只监听本机、由同机 nginx 反代；默认保持 0.0.0.0 兼容平台
@@ -64,28 +60,20 @@ const HOST = process.env.HOST?.trim() || '0.0.0.0';
 
 app.disable('x-powered-by');
 
-// 只读 JSON 种子：启动时一次性加载，运行期不写不换
-function readSeed(file) {
-  return JSON.parse(fs.readFileSync(path.join(DATA_DIR, file), 'utf-8'));
-}
-const jobsSeed = readSeed('jobs.json');
-const candidateSeed = readSeed('candidate.json');
+// S56 去 demo 化：运行时不再加载任何本地种子岗位/候选人。
+// 岗位只来自聚合目录（真实快照），档案只来自用户真实保存内容。
+const candidateStore = createCandidateStore();
 
-// S5 投递记录：服务端内存态，进程重启即回种子态，无任何持久化中间件
+// S5 投递记录：内存态，S56 起初始为空列表，不再注入演示种子
 const applicationStore = createApplicationStore({
-  jobs: jobsSeed,
-  candidateId: candidateSeed.id,
-  seedRecords: loadSeedRecords(),
+  jobs: [],
+  candidateId: candidateStore.getCandidate().id,
 });
 
-// S15 我的档案：内存态、进程重启回种子、不写文件。S28b 起评分路由经 resolveCandidate
-// 优先使用请求自带档案，请求未携带时回落本单例 candidateStore.getCandidate()，不再直读 candidateSeed。
-const candidateStore = createCandidateStore({ seedCandidate: candidateSeed });
-
-// S16 岗位聚合目录：内存 TTL 缓存，启动即有种子数据，首次请求懒拉 ai-job 远程校招岗；
-// 出站失败显式 degraded 回退种子、HTTP 恒 200。时钟在装配层注入，catalog 模块自身不引用 Date。
+// S16 岗位聚合目录：内存 TTL 缓存，只装配真实快照记录（seedJobs 恒空）；
+// 出站失败显式 degraded，HTTP 恒 200。时钟在装配层注入，catalog 模块自身不引用 Date。
 const jobCatalog = createJobCatalog({
-  seedJobs: jobsSeed,
+  seedJobs: [],
   fetchRemote: fetchCatalogJobs,
   now: () => Date.now(),
   isoNow: () => new Date().toISOString(),
@@ -103,7 +91,8 @@ if (auth.enabled) {
     '/api',
     createAccountRouter({
       auth,
-      jobsSeed,
+      // S56：账号路由的岗位循环入参不再是本地种子，运行时不存在 JOB-00x
+      jobsSeed: [],
       jobCatalog,
       getMatch,
       parseJobProfile,
@@ -119,9 +108,10 @@ app.use(express.json({ limit: '2mb' }));
 app.use(express.raw({ type: 'application/pdf', limit: '5mb' }));
 
 // 只读联表拼装：岗位标题/城市放进 job 嵌套对象，不改 Application 本体；
-// decision 角标仅对本进程内已生成过 MatchResult 的岗位出现
-function assembleApplicationView(record) {
-  const job = jobsSeed.find((item) => item.id === record.jobId);
+// S56 起岗位事实源是聚合目录快照，标题/城市按 jobId 从目录补齐。
+// decision 角标仅对本进程内已生成过 MatchResult 的岗位出现。
+function assembleApplicationView(record, catalogItems = []) {
+  const job = catalogItems.find((item) => item.id === record.jobId);
   const jobRef = {
     jobId: record.jobId,
     title: job ? job.title : null,
@@ -195,21 +185,65 @@ function resolveCandidate(req) {
   }
 
   // S54 账号模式：已登录用户的评分一律以服务端认证档案为事实源，
-  // 未填写姓名时明确要求先完成档案，绝不回落到演示候选人李明。
+  // 未填写姓名时明确要求先完成档案，绝不回落到任何内置候选人。
   if (auth.enabled && req.auth?.user) {
     const stored = auth.stores.users.readProfile(req.auth.user.id).candidate;
-    if (stored && typeof stored.name === 'string' && stored.name.trim().length > 0) {
+    if (isCandidateFilled(stored)) {
       return validateCandidate(stored);
     }
     throw new CandidateStoreError(
-      'profile_incomplete',
+      'profile_required',
       '请先在「简历解析」中保存求职档案，再生成评分',
     );
   }
 
-  // 游客/未开启账号模式：保持既有演示候选人回落行为
-  return candidateStore.getCandidate();
+  // S56 本机模式：只有用户真实保存过的档案才可评分；空档案返回机器可读的 profile_required，
+  // 绝不返回任何假分数，也不回落到内置候选人。
+  const local = candidateStore.getCandidate();
+  if (isCandidateFilled(local)) {
+    return local;
+  }
+  throw new CandidateStoreError(
+    'profile_required',
+    '请先填写并保存求职档案，再生成评分',
+  );
 }
+
+// ---- S56 真实岗位引擎装配 ----
+// 有离线 fixture 的岗位（本地单测/fixture 场景）走既有混合引擎；真实招聘岗没有 fixture，
+// 由确定性规则层产出 MatchResult/方案/题单，全程零 LLM、零伪造证据。
+async function runMatchForJob(input) {
+  try {
+    return await getMatch(input);
+  } catch {
+    return buildRuleMatch(input);
+  }
+}
+
+async function runPlanForJob(input) {
+  try {
+    return await getPlan(input);
+  } catch {
+    return buildRulePlan(input);
+  }
+}
+
+async function runInterviewForJob(input) {
+  try {
+    return await getInterview(input);
+  } catch {
+    return buildRuleInterview(input);
+  }
+}
+
+// 集群编排器引擎可注入：真实岗位的匹配/方案/题单同样收敛到规则层，阶段不会整段 failed
+const clusterEngines = {
+  parseJobProfile,
+  parseResumeFromJson,
+  getMatch: runMatchForJob,
+  getPlan: runPlanForJob,
+  getInterview: runInterviewForJob,
+};
 
 // ---- API ----
 app.get('/api/health', (_req, res) => {
@@ -239,12 +273,27 @@ app.get('/api/jobs', async (req, res) => {
   res.json(catalog);
 });
 
+// S56 岗位统计口径：官方数（data/catalog-stats.json）与当前快照实测数分列返回。
+// 必须注册在 /api/jobs/:id 之前，否则会被当成 id 为 stats 的岗位。
+app.get('/api/jobs/stats', async (_req, res) => {
+  const [catalog, official] = await Promise.all([jobCatalog.getCatalog(), loadOfficialStats()]);
+  res.json(
+    buildJobStatsEnvelope({
+      items: catalog.items,
+      snapshotAt: catalog.snapshotAt,
+      sourceLabel: catalog.sources?.[0]?.label,
+      official: official.official,
+      degraded: catalog.degraded || official.degraded,
+    }),
+  );
+});
+
 app.get('/api/jobs/:id', async (req, res) => {
   const hit = await jobCatalog.findJob(req.params.id);
   if (!hit) {
     return res.status(404).json({ error: 'job_not_found', id: req.params.id });
   }
-  const source = hit.origin?.kind === 'remote' ? 'aijob_remote' : 'fictional_seed';
+  const source = hit.origin?.kind === 'remote' ? 'aijob_remote' : 'catalog_local';
   res.json({ source, item: hit });
 });
 
@@ -253,8 +302,7 @@ app.get('/api/jobs/:id/parsed', async (req, res) => {
   if (!hit) {
     return res.status(404).json({ error: 'job_not_found', id: req.params.id });
   }
-  // 远程岗五个派生数组为空，parseJobProfile 从 jdRawText 现算，零改动复用既有解析器
-  const source = hit.origin?.kind === 'remote' ? 'aijob_remote' : 'fictional_seed';
+  const source = hit.origin?.kind === 'remote' ? 'aijob_remote' : 'catalog_local';
   res.json({
     source,
     parser: 'deterministic',
@@ -290,7 +338,8 @@ app.post('/api/candidate/draft', (req, res) => {
       throw new CandidateStoreError('invalid_request_body', '简历正文为空或超过可保存长度');
     }
     const parsed = resumeText === undefined ? req.body?.parsed : parseResumeFromText(resumeText);
-    const item = buildCandidateFromParsed(candidateSeed, parsed);
+    // S56：草稿 id/source 以本机空档案为基准，不再依赖任何内置候选人
+    const item = buildCandidateFromParsed(candidateStore.getCandidate(), parsed);
     return res.json({ source: 'memory_store', item });
   } catch (err) {
     return sendCandidateError(res, err);
@@ -309,9 +358,10 @@ app.post('/api/resume/parse', async (req, res) => {
 
   if (contentType.includes('application/json')) {
     const body = req.body ?? {};
-    const candidate = body.candidate ?? candidateSeed;
+    // S56：未携带档案时用本机空档案结构解析，不再回落到内置候选人
+    const candidate = body.candidate ?? candidateStore.getCandidate();
     return res.json({
-      source: 'fictional_seed',
+      source: 'local_profile',
       entry: 'json',
       item: parseResumeFromJson(candidate),
     });
@@ -342,9 +392,11 @@ app.post('/api/resume/parse', async (req, res) => {
   });
 });
 
-// ---- S55 简历岗位推荐：对引擎可选岗位（种子岗）全量规则打分并排序，零 LLM 调用、不落库 ----
+// ---- S55 简历岗位推荐：对当前真实目录全量规则打分排序，零 LLM 调用、不落库 ----
 // 入参为编辑稿正文（与导出/保存求职档案同一份文本）；学历未识别时用请求体显式选择的学历补齐
-app.post('/api/resume/recommend', (req, res) => {
+// 全量参与排序，只回传前 N 条：目录为万级真实记录，整表回传会让响应体膨胀到十几 MB
+const RECOMMEND_ITEM_LIMIT = 20;
+app.post('/api/resume/recommend', async (req, res) => {
   const resumeText = req.body?.resumeText;
   if (typeof resumeText !== 'string' || !resumeText.trim() || resumeText.length > 100_000) {
     return res.status(400).json({
@@ -353,18 +405,25 @@ app.post('/api/resume/recommend', (req, res) => {
   }
   try {
     const parsed = parseResumeFromText(resumeText);
+    const catalog = await jobCatalog.getCatalog();
     const candidate = resolveRecommendCandidate({
-      seed: candidateSeed,
+      seed: candidateStore.getCandidate(),
       parsed,
       education: req.body?.education,
     });
-    const item = buildRecommendation({
+    const recommendation = buildRecommendation({
       candidate,
       parsedResume: parsed,
       resumeText,
-      jobs: jobsSeed,
+      jobs: catalog.items,
     });
-    return res.json({ source: 'fictional_seed', engineVersion: RECOMMEND_ENGINE_VERSION, item });
+    // 目录为 12,350 条真实记录：全量参与排序，只回传排序靠前的一页，避免响应体过大
+    const item = { ...recommendation, items: recommendation.items.slice(0, RECOMMEND_ITEM_LIMIT) };
+    return res.json({
+      source: 'real_catalog',
+      engineVersion: RECOMMEND_ENGINE_VERSION,
+      item,
+    });
   } catch (err) {
     if (err instanceof CandidateStoreError) {
       const status = err.code === 'candidate_id_locked' ? 403 : 400;
@@ -377,9 +436,9 @@ app.post('/api/resume/recommend', (req, res) => {
   }
 });
 
-// 混合评分：规则层永远在线，LLM 层可降级；无密钥时五岗位均返回 degraded=true 的离线快照
+// 混合评分：规则层永远在线，LLM 层可降级；真实招聘岗没有离线 fixture，走确定性规则层
 app.post('/api/match/:jobId', async (req, res) => {
-  const job = jobsSeed.find((item) => item.id === req.params.jobId);
+  const job = await jobCatalog.findJob(req.params.jobId);
   if (!job) {
     return res.status(404).json({ error: 'job_not_found', id: req.params.jobId });
   }
@@ -398,7 +457,7 @@ app.post('/api/match/:jobId', async (req, res) => {
   try {
     const parsedJob = parseJobProfile(job);
     const parsedResume = parseResumeFromJson(candidate);
-    const { result, degraded, degradeReason } = await getMatch({
+    const { result, degraded, degradeReason } = await runMatchForJob({
       job,
       candidate,
       parsedJob,
@@ -407,30 +466,35 @@ app.post('/api/match/:jobId', async (req, res) => {
     // S5 增量挂载：登记本进程已生成过匹配（仅内存），供看板 decision 角标判断，响应契约不变
     markMatchGenerated(job.id, result.decision);
     return res.json({
-      source: 'fictional_seed',
+      source: 'real_catalog',
       engineVersion: result.engineVersion,
       degraded,
       degradeReason,
       item: result,
     });
   } catch (err) {
-    // 兜底：引擎内部异常也不允许 500，回落 fixture 并标注降级
+    // 兜底：引擎内部异常也不允许回落任何虚构快照，改用规则层并标降级
     console.error('[match] engine error:', err);
-    const fallback = loadFixture(job.id);
-    markMatchGenerated(job.id, fallback.decision);
+    const fallback = buildRuleMatch({
+      job,
+      candidate,
+      parsedJob: parseJobProfile(job),
+      parsedResume: parseResumeFromJson(candidate),
+    });
+    markMatchGenerated(job.id, fallback.result.decision);
     return res.status(200).json({
-      source: 'fictional_seed',
+      source: 'real_catalog',
       engineVersion: ENGINE_VERSION,
       degraded: true,
-      degradeReason: 'llm_unreachable',
-      item: fallback,
+      degradeReason: fallback.degradeReason,
+      item: fallback.result,
     });
   }
 });
 
-// S4 定向简历方案：规则层基于 MatchResult 证据链产出四步动作，LLM 仅润色措辞，异常回落 fixture
+// S4 定向简历方案：规则层基于 MatchResult 证据链产出四步动作，LLM 仅润色措辞
 app.post('/api/plan/:jobId', async (req, res) => {
-  const job = jobsSeed.find((item) => item.id === req.params.jobId);
+  const job = await jobCatalog.findJob(req.params.jobId);
   if (!job) {
     return res.status(404).json({ error: 'job_not_found', id: req.params.jobId });
   }
@@ -450,8 +514,8 @@ app.post('/api/plan/:jobId', async (req, res) => {
     const parsedJob = parseJobProfile(job);
     const parsedResume = parseResumeFromJson(candidate);
     // 方案的每条动作都必须可回溯到匹配证据，先取 MatchResult 再构建方案
-    const match = await getMatch({ job, candidate, parsedJob, parsedResume });
-    const { result, degraded, degradeReason } = await getPlan({
+    const match = await runMatchForJob({ job, candidate, parsedJob, parsedResume });
+    const { result, degraded, degradeReason } = await runPlanForJob({
       job,
       candidate,
       parsedJob,
@@ -459,7 +523,7 @@ app.post('/api/plan/:jobId', async (req, res) => {
       matchResult: match.result,
     });
     return res.json({
-      source: 'fictional_seed',
+      source: 'real_catalog',
       engineVersion: result.engineVersion,
       degraded,
       degradeReason,
@@ -467,19 +531,15 @@ app.post('/api/plan/:jobId', async (req, res) => {
     });
   } catch (err) {
     console.error('[plan] engine error:', err);
-    return res.status(200).json({
-      source: 'fictional_seed',
-      engineVersion: PLAN_ENGINE_VERSION,
-      degraded: true,
-      degradeReason: 'llm_unreachable',
-      item: loadPlanFixture(job.id),
+    return res.status(500).json({
+      error: { code: 'plan_engine_error', message: '定向方案引擎执行失败' },
     });
   }
 });
 
-// S4 文字版面试题单：规则层基于 JD 与简历语料出题，明确不含语音/ASR/TTS，异常回落 fixture
+// S4 文字版面试题单：规则层基于 JD 与简历语料出题，明确不含语音/ASR/TTS
 app.post('/api/interview/:jobId', async (req, res) => {
-  const job = jobsSeed.find((item) => item.id === req.params.jobId);
+  const job = await jobCatalog.findJob(req.params.jobId);
   if (!job) {
     return res.status(404).json({ error: 'job_not_found', id: req.params.jobId });
   }
@@ -497,13 +557,13 @@ app.post('/api/interview/:jobId', async (req, res) => {
 
   try {
     const parsedJob = parseJobProfile(job);
-    const { result, degraded, degradeReason } = await getInterview({
+    const { result, degraded, degradeReason } = await runInterviewForJob({
       job,
       candidate,
       parsedJob,
     });
     return res.json({
-      source: 'fictional_seed',
+      source: 'real_catalog',
       engineVersion: result.engineVersion,
       degraded,
       degradeReason,
@@ -511,59 +571,73 @@ app.post('/api/interview/:jobId', async (req, res) => {
     });
   } catch (err) {
     console.error('[interview] engine error:', err);
-    return res.status(200).json({
-      source: 'fictional_seed',
-      engineVersion: PLAN_ENGINE_VERSION,
-      degraded: true,
-      degradeReason: 'llm_unreachable',
-      item: loadInterviewFixture(job.id),
+    return res.status(500).json({
+      error: { code: 'interview_engine_error', message: '面试题单引擎执行失败' },
     });
   }
 });
 
-// ---- S5 投递看板：内存态 CRUD + 状态机 + 演示重置 ----
-app.get('/api/applications', (_req, res) => {
-  const items = applicationStore.listApplications().map(assembleApplicationView);
-  res.json({ source: 'fictional_seed', count: items.length, items });
+// ---- S5 投递看板：内存态 CRUD + 状态机；S56 起初始为空，不再有演示种子与一键重置 ----
+app.get('/api/applications', async (_req, res) => {
+  const catalog = await jobCatalog.getCatalog();
+  const items = applicationStore
+    .listApplications()
+    .map((record) => assembleApplicationView(record, catalog.items));
+  res.json({ source: 'memory_store', count: items.length, items });
 });
 
-app.post('/api/applications', (req, res) => {
+app.post('/api/applications', async (req, res) => {
   try {
     const body = req.body ?? {};
-    const record = applicationStore.createApplication({ jobId: body.jobId, note: body.note });
-    return res.status(201).json({ source: 'fictional_seed', item: assembleApplicationView(record) });
+    if (typeof body.jobId !== 'string' || body.jobId.length === 0) {
+      throw new ApplicationStoreError('invalid_request_body', '缺少必填字段 jobId');
+    }
+    // 岗位事实源是聚合目录：真实岗位不在任何本地种子列表里
+    const job = await jobCatalog.findJob(body.jobId);
+    if (!job) {
+      throw new ApplicationStoreError('unknown_job', `未知岗位 jobId：${body.jobId}`);
+    }
+    const record = applicationStore.createApplication({
+      jobId: body.jobId,
+      note: body.note,
+      job,
+    });
+    return res
+      .status(201)
+      .json({ source: 'memory_store', item: assembleApplicationView(record, [job]) });
   } catch (err) {
     return sendApplicationError(res, err);
   }
 });
 
-app.patch('/api/applications/:id', (req, res) => {
+app.patch('/api/applications/:id', async (req, res) => {
   try {
     const body = req.body ?? {};
     const record = applicationStore.patchApplication(req.params.id, {
       status: body.status,
       note: body.note,
     });
-    return res.json({ source: 'fictional_seed', item: assembleApplicationView(record) });
+    const catalog = await jobCatalog.getCatalog();
+    return res.json({
+      source: 'memory_store',
+      item: assembleApplicationView(record, catalog.items),
+    });
   } catch (err) {
     return sendApplicationError(res, err);
   }
 });
 
-app.delete('/api/applications/:id', (req, res) => {
+app.delete('/api/applications/:id', async (req, res) => {
   try {
     const removed = applicationStore.removeApplication(req.params.id);
-    return res.json({ source: 'fictional_seed', item: assembleApplicationView(removed) });
+    const catalog = await jobCatalog.getCatalog();
+    return res.json({
+      source: 'memory_store',
+      item: assembleApplicationView(removed, catalog.items),
+    });
   } catch (err) {
     return sendApplicationError(res, err);
   }
-});
-
-// 一键重置：无条件恢复 seed 种子态，幂等，连调两次 deep equal；S15 联动重置候选人档案
-app.post('/api/demo/reset', (_req, res) => {
-  const result = applicationStore.reset();
-  const candidateReset = candidateStore.reset();
-  res.json({ ...result, candidateReset: candidateReset.reset });
 });
 
 // ---- S8 多岗位横向对比决策台：对 getMatch 产物做纯规则聚合，不新增 LLM 调用 ----
@@ -572,8 +646,12 @@ function sendCompareSelectionError(res, validation) {
   return res.status(status).json({ error: { code: validation.code, message: validation.message } });
 }
 
+// 真实岗位统一走规则层引擎：对比引擎按注入的 engines 逐岗取 MatchResult
+const compareEngines = { parseJobProfile, getMatch: runMatchForJob };
+
 app.post('/api/compare', async (req, res) => {
-  const validation = validateSelection(req.body?.jobIds, jobsSeed);
+  const catalog = await jobCatalog.getCatalog();
+  const validation = validateSelection(req.body?.jobIds, catalog.items);
   if (!validation.ok) {
     return sendCompareSelectionError(res, validation);
   }
@@ -587,13 +665,14 @@ app.post('/api/compare', async (req, res) => {
     const parsedResume = parseResumeFromJson(candidate);
     const comparison = await buildComparison({
       jobIds: validation.jobIds,
-      jobs: jobsSeed,
+      jobs: catalog.items,
       candidate,
       parsedResume,
       deduped: validation.deduped,
+      engines: compareEngines,
     });
     return res.json({
-      source: 'fictional_seed',
+      source: 'real_catalog',
       engineVersion: COMPARE_ENGINE_VERSION,
       degraded: comparison.overallDegraded,
       degradeReason: comparison.degradeReasons[0] ?? null,
@@ -609,7 +688,8 @@ app.post('/api/compare', async (req, res) => {
 });
 
 app.post('/api/compare/csv', async (req, res) => {
-  const validation = validateSelection(req.body?.jobIds, jobsSeed);
+  const catalog = await jobCatalog.getCatalog();
+  const validation = validateSelection(req.body?.jobIds, catalog.items);
   if (!validation.ok) {
     return sendCompareSelectionError(res, validation);
   }
@@ -623,10 +703,11 @@ app.post('/api/compare/csv', async (req, res) => {
     const parsedResume = parseResumeFromJson(candidate);
     const comparison = await buildComparison({
       jobIds: validation.jobIds,
-      jobs: jobsSeed,
+      jobs: catalog.items,
       candidate,
       parsedResume,
       deduped: validation.deduped,
+      engines: compareEngines,
     });
     const csv = renderComparisonCsv(comparison);
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
@@ -641,13 +722,13 @@ app.post('/api/compare/csv', async (req, res) => {
 });
 
 // ---- S7 求职决策 Agent 集群：无状态编排，阶段逐个门禁推进，后端不持有集群进度 ----
-app.get('/api/cluster/:jobId/blueprint', (req, res) => {
-  const job = jobsSeed.find((item) => item.id === req.params.jobId);
+app.get('/api/cluster/:jobId/blueprint', async (req, res) => {
+  const job = await jobCatalog.findJob(req.params.jobId);
   if (!job) {
     return res.status(404).json({ error: 'job_not_found', id: req.params.jobId });
   }
   res.json({
-    source: 'fictional_seed',
+    source: 'real_catalog',
     engineVersion: CLUSTER_ENGINE_VERSION,
     item: getBlueprint(),
   });
@@ -655,7 +736,7 @@ app.get('/api/cluster/:jobId/blueprint', (req, res) => {
 
 // 跑单阶段：无状态、幂等；引擎异常由编排器收敛为 item.status='failed'，路由仍返回 200
 app.post('/api/cluster/:jobId/stages/:stageKey/run', async (req, res) => {
-  const job = jobsSeed.find((item) => item.id === req.params.jobId);
+  const job = await jobCatalog.findJob(req.params.jobId);
   if (!job) {
     return res.status(404).json({ error: 'job_not_found', id: req.params.jobId });
   }
@@ -670,9 +751,10 @@ app.post('/api/cluster/:jobId/stages/:stageKey/run', async (req, res) => {
       job,
       candidate,
       stageKey: req.params.stageKey,
+      engines: clusterEngines,
     });
     return res.json({
-      source: 'fictional_seed',
+      source: 'real_catalog',
       engineVersion: CLUSTER_ENGINE_VERSION,
       degraded: stage.degraded,
       degradeReason: stage.degradeReason,
@@ -688,7 +770,7 @@ app.post('/api/cluster/:jobId/stages/:stageKey/run', async (req, res) => {
 
 // 聚合备战包 JSON：五阶段顺序聚合，失败阶段保留 failed 状态，不阻断其余产物
 app.get('/api/cluster/:jobId/battle-pack', async (req, res) => {
-  const job = jobsSeed.find((item) => item.id === req.params.jobId);
+  const job = await jobCatalog.findJob(req.params.jobId);
   if (!job) {
     return res.status(404).json({ error: 'job_not_found', id: req.params.jobId });
   }
@@ -698,9 +780,14 @@ app.get('/api/cluster/:jobId/battle-pack', async (req, res) => {
   } catch (err) {
     return sendCandidateError(res, err);
   }
-  const pack = await buildBattlePack({ jobId: job.id, jobs: jobsSeed, candidate });
+  const pack = await buildBattlePack({
+    jobId: job.id,
+    jobs: [job],
+    candidate,
+    engines: clusterEngines,
+  });
   res.json({
-    source: 'fictional_seed',
+    source: 'real_catalog',
     engineVersion: CLUSTER_ENGINE_VERSION,
     degraded: pack.overallDegraded,
     item: pack,
@@ -709,7 +796,7 @@ app.get('/api/cluster/:jobId/battle-pack', async (req, res) => {
 
 // 备战包 Markdown 下载：纯字符串模板渲染，附件文件名带 jobId
 app.get('/api/cluster/:jobId/battle-pack.md', async (req, res) => {
-  const job = jobsSeed.find((item) => item.id === req.params.jobId);
+  const job = await jobCatalog.findJob(req.params.jobId);
   if (!job) {
     return res.status(404).json({ error: 'job_not_found', id: req.params.jobId });
   }
@@ -719,32 +806,54 @@ app.get('/api/cluster/:jobId/battle-pack.md', async (req, res) => {
   } catch (err) {
     return sendCandidateError(res, err);
   }
-  const pack = await buildBattlePack({ jobId: job.id, jobs: jobsSeed, candidate });
+  const pack = await buildBattlePack({
+    jobId: job.id,
+    jobs: [job],
+    candidate,
+    engines: clusterEngines,
+  });
   const markdown = renderBattlePackMarkdown(pack);
   res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
   res.setHeader('Content-Disposition', `attachment; filename="battle-pack-${job.id}.md"`);
   res.send(markdown);
 });
 
-// ---- S9 求职全景仪表盘：只读聚合 applications store 与 getMatch 产物，不新增 LLM 调用、不做任何写操作 ----
+// ---- S9 求职全景仪表盘：只读聚合 applications store 与 MatchResult 产物，不做任何写操作 ----
 app.get('/api/dashboard/overview', async (req, res) => {
   let candidate;
   try {
     candidate = resolveCandidate(req);
   } catch (err) {
-    return sendCandidateError(res, err);
+    // S56：仪表盘是首页唯一的只读聚合入口，档案为空时降级为空态而不是 400，
+    // 否则新用户第一次进首页就看到报错；profile_required 门禁只保留给匹配/方案/集群/对比。
+    if (err instanceof CandidateStoreError && err.code === 'profile_required') {
+      candidate = null;
+    } else {
+      return sendCandidateError(res, err);
+    }
   }
   const applications = applicationStore.listApplications();
+  // S56：仪表盘的岗位集合只来自「用户真实投递过的岗位」，不再遍历本地种子列表
+  const catalog = await jobCatalog.getCatalog();
+  const jobs = [];
+  const seen = new Set();
+  for (const record of applications) {
+    if (seen.has(record.jobId)) continue;
+    seen.add(record.jobId);
+    const job = catalog.items.find((item) => item.id === record.jobId);
+    if (job) jobs.push(job);
+  }
   /** @type {Record<string, object>} 路由层预取 MatchResult 后注入引擎，引擎自身不发请求 */
   const matchResults = {};
   const degradedJobIds = [];
   const degradeReasons = new Set();
-  const parsedResume = parseResumeFromJson(candidate);
+  const parsedResume = candidate ? parseResumeFromJson(candidate) : null;
 
-  for (const job of jobsSeed) {
+  for (const job of jobs) {
+    if (!candidate) break;
     try {
       const parsedJob = parseJobProfile(job);
-      const match = await getMatch({ job, candidate, parsedJob, parsedResume });
+      const match = await runMatchForJob({ job, candidate, parsedJob, parsedResume });
       matchResults[job.id] = match.result;
       if (match.degraded) {
         degradedJobIds.push(job.id);
@@ -758,9 +867,9 @@ app.get('/api/dashboard/overview', async (req, res) => {
     }
   }
 
-  const overview = buildOverview({ applications, jobs: jobsSeed, matchResults, degradedJobIds });
+  const overview = buildOverview({ applications, jobs, matchResults, degradedJobIds });
   return res.json({
-    source: 'fictional_seed',
+    source: 'real_catalog',
     engineVersion: DASHBOARD_ENGINE_VERSION,
     degraded: overview.overallDegraded,
     degradeReason: [...degradeReasons][0] ?? null,

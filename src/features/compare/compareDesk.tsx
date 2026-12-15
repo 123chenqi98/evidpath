@@ -108,8 +108,8 @@ export function CompareDesk() {
       <div className="compare-head">
         <h2>多岗位横向对比决策台</h2>
         <p>
-          勾选 {COMPARE_MIN}–{COMPARE_MAX} 个虚构校招岗并排比较：高信息密度对比矩阵 + 带原文证据的确定性推荐排序，
-          可一键导出 CSV。虚构校招岗可运行引擎对比；真实校招和实习记录仅供浏览及外链投递。
+          勾选 {COMPARE_MIN}–{COMPARE_MAX} 个岗位并排比较：高信息密度对比矩阵 + 带原文证据的确定性推荐排序，
+          可一键导出 CSV。对比台当前仅开放内部测试岗位；真实招聘记录可在下方预览并到岗位池浏览。
         </p>
       </div>
 
@@ -123,7 +123,7 @@ export function CompareDesk() {
 
         {catalogLoading && (
           <div className="catalog-banner catalog-banner-loading" role="status">
-            正在聚合本地虚构快照与远程校招岗位…
+            正在加载岗位目录快照…
           </div>
         )}
 
@@ -143,14 +143,14 @@ export function CompareDesk() {
 
         {catalogReady && catalog?.degraded === true && (
           <div className="catalog-banner catalog-banner-warn" role="status">
-            <strong>远程招聘源暂不可用</strong>
-            <span>当前展示本地虚构快照岗位，远程服务恢复后将自动重新聚合。</span>
+            <strong>招聘快照暂不可用</strong>
+            <span>当前展示上次成功读取的岗位快照，恢复后将自动重新加载。</span>
           </div>
         )}
 
         {catalogReady && (
           <>
-            <div className="compare-pick-grid" role="group" aria-label="岗位多选（复选框，仅虚构校招岗）">
+            <div className="compare-pick-grid" role="group" aria-label="岗位多选（复选框）">
               {eligibleJobs.map((job) => {
                 const checked = selected.has(job.id);
                 const atLimit = count >= COMPARE_MAX;

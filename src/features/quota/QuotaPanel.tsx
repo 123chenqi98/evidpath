@@ -99,7 +99,7 @@ export function QuotaPanel() {
               />
             </div>
             <p className="quota-usage-note">
-              {QUOTA_LOCAL_NOTICE}：这是本机演示计数，不上传服务器、不涉及任何计费；
+              {QUOTA_LOCAL_NOTICE}：这是本机计数，不上传服务器、不涉及任何计费；
               换浏览器、隐身模式或清掉站点数据后从头开始。
             </p>
           </div>

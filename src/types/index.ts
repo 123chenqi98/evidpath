@@ -12,7 +12,7 @@ export type {
   SeedSource,
   ISOTimestamp,
 } from './common';
-export type { Job, JobOrigin } from './jobs';
+export type { Job, JobOrigin, JobStatsResponse } from './jobs';
 export type { Candidate, ExperienceItem } from './candidate';
 export type {
   MatchDimension,
@@ -141,7 +141,7 @@ export type {
 
 /** GET /api/candidate 与 PUT /api/candidate 成功信封 */
 export interface CandidateProfileResponse {
-  /** memory_store = 共享内存演示模式；user_store = 账号 SQLite 模式 */
+  /** memory_store = 本机共享内存模式；user_store = 账号 SQLite 模式 */
   source: 'memory_store' | 'user_store';
   /** 当前档案与种子/空白档案是否不同 */
   edited: boolean;

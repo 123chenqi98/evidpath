@@ -234,7 +234,7 @@ export function BattlePackPanel({ jobId }: BattlePackPanelProps) {
           {joinState.message}
         </p>
       )}
-      <p className="battle-pack-footnote">备战包全部演示数据均为虚构；Markdown 内保留 jdQuote / candidateQuote 原文证据引用。</p>
+      <p className="battle-pack-footnote">备战包结论由确定性规则层生成；Markdown 内保留 jdQuote / candidateQuote 原文证据引用。</p>
     </section>
   );
 }

@@ -13,9 +13,9 @@ import type {
   ClusterStageResponse,
   ComparisonResponse,
   DashboardOverviewResponse,
-  DemoResetResponse,
   InterviewResponse,
   JobCatalogResponse,
+  JobStatsResponse,
   MatchResponse,
   ParsedJobProfile,
   ParsedResume,
@@ -42,13 +42,13 @@ async function readError(res: Response): Promise<never> {
 /**
  * 读取当前浏览器档案。
  * 请求可能在直接打开集群等页面时先于档案编辑器发出，在这里按需初始化档案库。
- * 浏览器存储不可用时仍返回 null，由服务端回落到样例。
+ * 浏览器存储不可用时返回 null，由服务端按 profile_required 明确要求先保存档案。
  */
 function readProfileForRequest(): Candidate | null {
   try {
     const profile = browserProfileStore.init(() => new Date().toISOString()).getProfile();
-    // 新账号的空白档案（姓名为空）不作为请求档案发送：服务端会明确要求先完成求职档案，
-    // 避免把空档案当作可评分档案，也避免误用演示候选人。
+    // 空白档案（姓名为空）不作为请求档案发送：服务端会明确要求先完成求职档案，
+    // 避免把空档案当作可评分档案。
     return profile && profile.name.trim().length > 0 ? profile : null;
   } catch {
     return null;
@@ -76,7 +76,7 @@ export async function fetchParsedJob(jobId: string): Promise<ParsedJobProfile> {
   return body.item as ParsedJobProfile;
 }
 
-/** 简历 JSON 入口：使用样例李明档案 */
+/** 简历 JSON 入口：使用请求体携带的档案，未携带时由服务端用空档案结构解析 */
 export async function parseResumeFromSeed(): Promise<ParsedResume> {
   const res = await fetch('/api/resume/parse', {
     method: 'POST',
@@ -160,13 +160,20 @@ export async function readEnvelopeError(res: Response): Promise<never> {
 }
 
 /**
- * S16 聚合岗位目录：远程校招岗（≤40）+ 本地种子合并信封，含 degraded/sources 等目录元数据。
+ * S16 聚合岗位目录：真实招聘快照记录，含 degraded/sources 等目录元数据。
  * 路径与函数名不变，循岗助手仅消费 items，零改动兼容。
  */
 export async function fetchJobs(): Promise<JobCatalogResponse> {
   const res = await fetch('/api/jobs');
   if (!res.ok) return readEnvelopeError(res);
   return (await res.json()) as JobCatalogResponse;
+}
+
+/** S56 岗位统计：官方口径（公司/岗位）与当前快照实测口径分列，页面必须区分展示 */
+export async function fetchJobStats(): Promise<JobStatsResponse> {
+  const res = await fetch('/api/jobs/stats');
+  if (!res.ok) return readEnvelopeError(res);
+  return (await res.json()) as JobStatsResponse;
 }
 
 /** S5 投递看板：全量记录（服务端按 updatedAt 倒序，含 job 联表对象） */
@@ -212,13 +219,6 @@ export async function deleteApplicationRecord(id: string): Promise<ApplicationMu
   });
   if (!res.ok) return readEnvelopeError(res);
   return (await res.json()) as ApplicationMutationResponse;
-}
-
-/** S5 一键重置：内存 store 无条件恢复 seed 种子态，幂等 */
-export async function resetDemoData(): Promise<DemoResetResponse> {
-  const res = await fetch('/api/demo/reset', { method: 'POST' });
-  if (!res.ok) return readEnvelopeError(res);
-  return (await res.json()) as DemoResetResponse;
 }
 
 // ---- S7 求职决策 Agent 集群：后端无状态，阶段逐个人工门禁推进 ----

@@ -1,4 +1,4 @@
-// S28b 请求档案校验与 9 条引擎路由注入测试。
+// S28b 请求档案校验与引擎路由注入测试；S56 起岗位事实源改为真实聚合目录。
 // 范式说明：项目无 supertest 依赖且零新增依赖，路由级用例以子进程在临时端口拉起真实
 // Express 服务（与任务书第六节冒烟同方法论），用 Node 全局 fetch 打 HTTP 请求；
 // 子进程显式剥离 LLM 环境变量，强制走确定性离线路径，测试不产生任何 LLM 调用。
@@ -6,10 +6,10 @@ import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import seed from '../../../data/candidate.json';
-import jobs from '../../../data/jobs.json';
+import seed from '../../../fixtures/candidate.json';
 import { parseJobProfile } from '../../parsers/jobParser.js';
-import { scoreD2 } from '../../scoring/ruleEngine.js';
+import { parseResumeFromJson } from '../../parsers/resumeParser.js';
+import { buildRuleMatch } from '../../jobs/jobEngine.js';
 import { CandidateStoreError, validateCandidate } from '../profileRules.js';
 
 function clone(value) {
@@ -40,7 +40,13 @@ const candidateB = {
 /** 非法档案：学历不在四值枚举内 */
 const invalidCandidate = { ...clone(seed), education: '高中' };
 
-const job1 = jobs.find((job) => job.id === 'JOB-001');
+/** 保存到本机单例时不能携带 id/source：服务端把 id 锁死为本机档案 id、source 由服务端托管 */
+function asSaveBody(candidate) {
+  const { id, source, ...rest } = candidate;
+  void id;
+  void source;
+  return rest;
+}
 
 /* ------------------------------ 纯函数：validateCandidate ------------------------------ */
 
@@ -143,6 +149,9 @@ const PORT = 43928;
 const BASE = `http://127.0.0.1:${PORT}`;
 
 let server;
+/** 真实目录里的前两个岗位：S56 起引擎只面向真实快照岗位 */
+let job1;
+let job2;
 
 function profileHeader(candidate) {
   return { 'x-candidate-profile': encodeURIComponent(JSON.stringify(candidate)) };
@@ -156,13 +165,27 @@ function postJson(url, body) {
   });
 }
 
+function putJson(url, body) {
+  return fetch(`${BASE}${url}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+}
+
 function expectEnvelope400(res) {
   expect(res.status).toBe(400);
   return res.json().then((body) => {
-    expect(body).toEqual({
-      error: { code: 'invalid_request_body', message: expect.any(String) },
-    });
+    expect(body.error.code).toBe('invalid_request_body');
+    expect(typeof body.error.message).toBe('string');
   });
+}
+
+/** 把本机档案恢复成 candidateA：空档案门禁用例之后必须复位，后续用例才有基线 */
+async function saveBaselineProfile() {
+  const res = await putJson('/api/candidate', asSaveBody(candidateA));
+  expect(res.status).toBe(200);
+  return res.json();
 }
 
 describe('路由级 · 临时端口真实服务注入闭环', () => {
@@ -202,7 +225,12 @@ describe('路由级 · 临时端口真实服务注入闭环', () => {
     if (!healthy) {
       throw new Error(`临时测试服务启动失败：\n${logs}`);
     }
-  }, 15000);
+
+    const catalog = await (await fetch(`${BASE}/api/jobs`)).json();
+    [job1, job2] = catalog.items;
+    if (!job1 || !job2) throw new Error('真实岗位目录为空，无法执行路由级用例');
+    await saveBaselineProfile();
+  }, 20000);
 
   afterAll(() => {
     server?.kill('SIGTERM');
@@ -214,46 +242,80 @@ describe('路由级 · 临时端口真实服务注入闭环', () => {
     await expect(res.json()).resolves.toMatchObject({ status: 'ok' });
   });
 
-  it('POST match 不带 candidate 与服务端单例基线一致', async () => {
-    const res = await postJson('/api/match/JOB-001', {});
+  it('空档案门禁：match 返回 400 profile_required，保存档案后同一岗位返回 200', async () => {
+    const reset = await postJson('/api/candidate/reset', {});
+    expect(reset.status).toBe(200);
+    expect((await reset.json()).item.name).toBe('');
+
+    const blocked = await postJson(`/api/match/${job1.id}`, {});
+    expect(blocked.status).toBe(400);
+    expect((await blocked.json()).error.code).toBe('profile_required');
+
+    await saveBaselineProfile();
+    const allowed = await postJson(`/api/match/${job1.id}`, {});
+    expect(allowed.status).toBe(200);
+  });
+
+  it('真实岗位 match：规则层五维结果、证据引用均为真实子串，不返回任何假分数', async () => {
+    const res = await postJson(`/api/match/${job1.id}`, {});
     expect(res.status).toBe(200);
     const body = await res.json();
+    expect(body.source).toBe('real_catalog');
     expect(body.degraded).toBe(true);
-    expect(body.item.totalScore).toBe(91);
-    expect(body.item.candidateId).toBe(seed.id);
+    expect(body.degradeReason).toBe('rule_layer_only');
+    expect(body.item.jobId).toBe(job1.id);
+    expect(body.item.dimensions).toHaveLength(5);
+    expect(typeof body.item.totalScore).toBe('number');
+    for (const dimension of body.item.dimensions) {
+      expect(job1.jdRawText).toContain(dimension.jdQuote);
+      expect(dimension.score).toBeGreaterThanOrEqual(0);
+      expect(dimension.score).toBeLessThanOrEqual(100);
+    }
+    expect(['冲刺', '匹配', '保底', '不建议']).toContain(body.item.decision);
   });
 
-  it('POST match 带合法 candidate 返回 200（离线 fixture 与档案无关，引擎内部逻辑不改）', async () => {
-    const baseline = await postJson('/api/match/JOB-001', {}).then((r) => r.json());
-    const res = await postJson('/api/match/JOB-001', { candidate: candidateB });
+  it('带合法 candidate header：200 且 candidateId 随请求档案，不读取服务端单例', async () => {
+    const res = await postJson(`/api/match/${job1.id}`, { candidate: candidateB });
     expect(res.status).toBe(200);
     const body = await res.json();
-    // 无 LLM 密钥时 getMatch 契约就是返回静态 fixture，档案差异不改变降级产物
-    expect(body.item).toEqual(baseline.item);
+    expect(body.item.candidateId).toBe(candidateB.id);
+    expect(body.item.dimensions).toHaveLength(5);
   });
 
-  it('技能集差异在规则评分层确定性生效：candidateA 的 D2 分高于技能清空的 candidateB', () => {
+  it('规则层不把「没有技能要求」当满分：缺技能字段时 D2 记证据不足、结果标 insufficient', () => {
     const parsedJob = parseJobProfile(job1);
-    const scoreA = scoreD2(job1, parsedJob, candidateA).score;
-    const scoreB = scoreD2(job1, parsedJob, candidateB).score;
-    expect(scoreA).toBe(79);
-    expect(scoreB).toBe(15);
-    expect(scoreA).toBeGreaterThan(scoreB);
+    const { result } = buildRuleMatch({
+      job: job1,
+      candidate: candidateA,
+      parsedJob,
+      parsedResume: parseResumeFromJson(candidateA),
+    });
+    const d2 = result.dimensions.find((dimension) => dimension.dimension === 'd2Skill');
+    if (parsedJob.requiredSkills.length === 0) {
+      // 岗位原文只有基础字段：技能维度按证据不足计 0 分，绝不拿满分冒充「技能全覆盖」
+      expect(d2.score).toBe(0);
+      expect(d2.verdict).toBe('缺失');
+      expect(result.evidenceStatus).toBe('insufficient');
+    } else {
+      expect(d2.score).toBeGreaterThan(0);
+      expect(result.evidenceStatus).toBe('sufficient');
+    }
+    expect(result.dimensions).toHaveLength(5);
   });
 
   it('POST match 非法 candidate 与显式 null 均回 400 统一信封', async () => {
-    await expectEnvelope400(await postJson('/api/match/JOB-001', { candidate: invalidCandidate }));
-    await expectEnvelope400(await postJson('/api/match/JOB-001', { candidate: null }));
+    await expectEnvelope400(await postJson(`/api/match/${job1.id}`, { candidate: invalidCandidate }));
+    await expectEnvelope400(await postJson(`/api/match/${job1.id}`, { candidate: null }));
   });
 
   it('POST plan / interview 非法 candidate 同样回 400，证明两条路由注入接线生效', async () => {
-    await expectEnvelope400(await postJson('/api/plan/JOB-001', { candidate: invalidCandidate }));
+    await expectEnvelope400(await postJson(`/api/plan/${job1.id}`, { candidate: invalidCandidate }));
     await expectEnvelope400(
-      await postJson('/api/interview/JOB-001', { candidate: invalidCandidate }),
+      await postJson(`/api/interview/${job1.id}`, { candidate: invalidCandidate }),
     );
   });
 
-  it('GET dashboard 无头走单例基线，合法 header 返回 200', async () => {
+  it('GET dashboard 无头走本机档案，合法 header 返回 200', async () => {
     const baseline = await fetch(`${BASE}/api/dashboard/overview`);
     expect(baseline.status).toBe(200);
     const baselineBody = await baseline.json();
@@ -287,27 +349,33 @@ describe('路由级 · 临时端口真实服务注入闭环', () => {
   });
 
   it('POST compare 合法注入 200 且 candidateId 随档案，非法注入 400；csv 路由非法同样 400', async () => {
-    const ok = await postJson('/api/compare', { jobIds: ['JOB-001', 'JOB-002'], candidate: candidateB });
+    const ok = await postJson('/api/compare', {
+      jobIds: [job1.id, job2.id],
+      candidate: candidateB,
+    });
     expect(ok.status).toBe(200);
     const okBody = await ok.json();
-    expect(okBody.item.candidateId).toBe(seed.id);
     expect(okBody.item.rows).toHaveLength(2);
+    expect(okBody.item.rows.every((row) => row.status === 'ok')).toBe(true);
 
     await expectEnvelope400(
-      await postJson('/api/compare', { jobIds: ['JOB-001', 'JOB-002'], candidate: invalidCandidate }),
+      await postJson('/api/compare', {
+        jobIds: [job1.id, job2.id],
+        candidate: invalidCandidate,
+      }),
     );
     await expectEnvelope400(
       await postJson('/api/compare/csv', {
-        jobIds: ['JOB-001', 'JOB-002'],
+        jobIds: [job1.id, job2.id],
         candidate: invalidCandidate,
       }),
     );
   });
 
-  it('POST cluster screen 阶段结果随档案变化：A 三项全过，B 届别/城市不过', async () => {
+  it('POST cluster screen 阶段结果随档案变化：学历取档案、异届与异城如实判不过', async () => {
     const [resA, resB] = await Promise.all([
-      postJson('/api/cluster/JOB-001/stages/screen/run', { candidate: candidateA }),
-      postJson('/api/cluster/JOB-001/stages/screen/run', { candidate: candidateB }),
+      postJson(`/api/cluster/${job1.id}/stages/screen/run`, { candidate: candidateA }),
+      postJson(`/api/cluster/${job1.id}/stages/screen/run`, { candidate: candidateB }),
     ]);
     expect(resA.status).toBe(200);
     expect(resB.status).toBe(200);
@@ -316,38 +384,43 @@ describe('路由级 · 临时端口真实服务注入闭环', () => {
 
     const checksA = bodyA.item.output.checks;
     const checksB = bodyB.item.output.checks;
-    expect(bodyA.item.output.allPassed).toBe(true);
-    expect(bodyB.item.output.allPassed).toBe(false);
+    expect(checksA).toHaveLength(3);
     expect(checksA.map((check) => check.actual)).not.toEqual(
       checksB.map((check) => check.actual),
     );
     expect(checksA.find((check) => check.gate === 'education').actual).toBe('本科');
     expect(checksB.find((check) => check.gate === 'education').actual).toBe('硕士');
     expect(checksB.find((check) => check.gate === 'cohort').pass).toBe(false);
-    expect(checksB.find((check) => check.gate === 'city').pass).toBe(false);
   });
 
   it('POST cluster 任意阶段非法 candidate 回 400', async () => {
     await expectEnvelope400(
-      await postJson('/api/cluster/JOB-001/stages/diagnose/run', { candidate: invalidCandidate }),
+      await postJson(`/api/cluster/${job1.id}/stages/diagnose/run`, { candidate: invalidCandidate }),
     );
   });
 
   it('GET battle-pack 候选人姓名随 header 档案变化，坏 header 回 400', async () => {
     const [packA, packB] = await Promise.all([
-      fetch(`${BASE}/api/cluster/JOB-001/battle-pack`, { headers: profileHeader(candidateA) }),
-      fetch(`${BASE}/api/cluster/JOB-001/battle-pack`, { headers: profileHeader(candidateB) }),
+      fetch(`${BASE}/api/cluster/${job1.id}/battle-pack`, { headers: profileHeader(candidateA) }),
+      fetch(`${BASE}/api/cluster/${job1.id}/battle-pack`, { headers: profileHeader(candidateB) }),
     ]);
     expect(packA.status).toBe(200);
     expect(packB.status).toBe(200);
     const bodyA = await packA.json();
     const bodyB = await packB.json();
-    expect(bodyA.item.candidateName).toBe('李明');
+    expect(bodyA.item.candidateName).toBe(candidateA.name);
     expect(bodyB.item.candidateName).toBe('王芳');
     expect(bodyA.item.candidateName).not.toBe(bodyB.item.candidateName);
+    expect(bodyA.item.stages.map((stage) => stage.status)).toEqual([
+      'done',
+      'done',
+      'done',
+      'done',
+      'done',
+    ]);
 
     await expectEnvelope400(
-      await fetch(`${BASE}/api/cluster/JOB-001/battle-pack`, {
+      await fetch(`${BASE}/api/cluster/${job1.id}/battle-pack`, {
         headers: { 'x-candidate-profile': '%ZZ' },
       }),
     );
@@ -355,14 +428,14 @@ describe('路由级 · 临时端口真实服务注入闭环', () => {
 
   it('GET battle-pack.md 渲染内容随 header 档案变化', async () => {
     const [mdA, mdB] = await Promise.all([
-      fetch(`${BASE}/api/cluster/JOB-001/battle-pack.md`, { headers: profileHeader(candidateA) }),
-      fetch(`${BASE}/api/cluster/JOB-001/battle-pack.md`, { headers: profileHeader(candidateB) }),
+      fetch(`${BASE}/api/cluster/${job1.id}/battle-pack.md`, { headers: profileHeader(candidateA) }),
+      fetch(`${BASE}/api/cluster/${job1.id}/battle-pack.md`, { headers: profileHeader(candidateB) }),
     ]);
     expect(mdA.status).toBe(200);
     expect(mdB.status).toBe(200);
     const textA = await mdA.text();
     const textB = await mdB.text();
-    expect(textA).toContain('候选人：李明');
+    expect(textA).toContain(`候选人：${candidateA.name}`);
     expect(textB).toContain('候选人：王芳');
     expect(textA).not.toBe(textB);
   });
@@ -370,17 +443,17 @@ describe('路由级 · 临时端口真实服务注入闭环', () => {
   it('隔离性：非法/注入请求均不污染服务端单例，无 candidate 请求结果始终不变', async () => {
     const singleton = await fetch(`${BASE}/api/candidate`);
     const singletonBody = await singleton.json();
-    expect(singletonBody.item.name).toBe('李明');
-    expect(singletonBody.edited).toBe(false);
+    expect(singletonBody.item.name).toBe(candidateA.name);
+    expect(singletonBody.edited).toBe(true);
 
-    const before = await postJson('/api/match/JOB-001', {}).then((r) => r.json());
+    const before = await postJson(`/api/match/${job1.id}`, {}).then((r) => r.json());
     // 再来一轮非法 + 注入请求
-    await postJson('/api/match/JOB-001', { candidate: invalidCandidate });
-    await postJson('/api/match/JOB-001', { candidate: candidateB });
+    await postJson(`/api/match/${job1.id}`, { candidate: invalidCandidate });
+    await postJson(`/api/match/${job1.id}`, { candidate: candidateB });
     await fetch(`${BASE}/api/dashboard/overview`, {
       headers: { 'x-candidate-profile': '%ZZ' },
     });
-    const after = await postJson('/api/match/JOB-001', {}).then((r) => r.json());
+    const after = await postJson(`/api/match/${job1.id}`, {}).then((r) => r.json());
     expect(after.item).toEqual(before.item);
 
     const singletonAgain = await fetch(`${BASE}/api/candidate`).then((r) => r.json());

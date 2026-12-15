@@ -3,6 +3,8 @@
 // fetchImpl 可注入、AbortSignal 可透传，vitest 全程注入假 fetch、零真实网络。
 // 远程基址非密钥：默认常量 + AI_JOB_BASE_URL 环境变量覆盖（D7）。
 
+import { deriveJobProfile } from './jobProfile.js';
+
 export const AI_JOB_BASE_URL =
   (process.env.AI_JOB_BASE_URL && process.env.AI_JOB_BASE_URL.trim()) ||
   'https://ai-job.chenqi2005.xin';
@@ -96,6 +98,10 @@ export function normalizeRemoteItem(item, sourceLabel = REMOTE_SOURCE_LABEL) {
   const title = asText(item?.job_title);
   if (!company || !title) return null;
 
+  // S56：五个派生数组改由 jobProfile 从原文关键词确定性派生（无依据即空数组），
+  // 不再恒为空；空数组意味着「原文没写」，由引擎按证据不足降级。
+  const profile = deriveJobProfile({ ...item, title, city: item?.city });
+
   return {
     id: toRemoteJobId(item.record_id),
     company,
@@ -106,12 +112,11 @@ export function normalizeRemoteItem(item, sourceLabel = REMOTE_SOURCE_LABEL) {
     direction: inferDirection(title),
     recruitType: mapRecruitType(item.recruit_type),
     jdRawText: buildJdRawText(item),
-    // D3：五个派生数组一律空数组，/parsed 时交给 parseJobProfile 从 jdRawText 现算
-    responsibilitySummary: [],
-    requirementSummary: [],
-    requiredSkills: [],
-    preferredSkills: [],
-    riskClues: [],
+    responsibilitySummary: profile.responsibilitySummary,
+    requirementSummary: profile.requirementSummary,
+    requiredSkills: profile.requiredSkills,
+    preferredSkills: profile.preferredSkills,
+    riskClues: profile.riskClues,
     source: { isFictional: false, label: sourceLabel },
     origin: {
       kind: 'remote',
@@ -119,6 +124,11 @@ export function normalizeRemoteItem(item, sourceLabel = REMOTE_SOURCE_LABEL) {
       applyUrl: asText(item.apply_url) || null,
       announcementUrl: asText(item.announcement_url) || null,
       deadline: asText(item.deadline) || null,
+      // S56 远程岗位原始字段：供岗位池与抽屉直接展示，不另开顶层字段
+      industry: asText(item.industry) || null,
+      companyNature: asText(item.company_nature) || null,
+      note: asText(item.note) || null,
+      updatedAt: asText(item.updated_at) || null,
     },
   };
 }

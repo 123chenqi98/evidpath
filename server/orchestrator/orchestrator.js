@@ -523,13 +523,13 @@ function renderEvidenceChapter(pack) {
 
 /**
  * 把备战包渲染为 Markdown 字符串（确定性纯函数）。
- * 包含：一级标题、五阶段二级标题、五维评分表、证据章节、追踪建议、虚构页脚。
+ * 包含：一级标题、五阶段二级标题、五维评分表、证据章节、追踪建议、数据来源页脚。
  */
 export function renderBattlePackMarkdown(pack) {
   const blocks = [];
   blocks.push(`# ${pack.jobTitle} · 岗位备战包（候选人：${pack.candidateName}）`);
   blocks.push(
-    `> 引擎版本：${pack.engineVersion}；决策档位：${pack.decision ?? '暂无'}；综合评分：${pack.totalScore ?? '暂无'}；本备战包全部演示数据均为虚构。`,
+    `> 引擎版本：${pack.engineVersion}；决策档位：${pack.decision ?? '暂无'}；综合评分：${pack.totalScore ?? '暂无'}；结论由确定性规则层生成，未配置模型时不含语义模型输出。`,
   );
 
   pack.stages.forEach((stage, index) => {
@@ -538,7 +538,11 @@ export function renderBattlePackMarkdown(pack) {
   });
 
   blocks.push(renderEvidenceChapter(pack));
-  blocks.push(['---', '', '> 演示数据均为虚构，候选人李明与全部 JD、公司、指标均为虚构种子。'].join('\n'));
+  blocks.push(
+    ['---', '', '> 岗位信息来自 27届网申汇总表，证据引用均取自 JD 原文与候选人档案原文；投递请以招聘方页面为准。'].join(
+      '\n',
+    ),
+  );
 
   return `${blocks.join('\n\n')}\n`;
 }

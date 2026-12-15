@@ -370,7 +370,7 @@ export function createAccountRouter({
     res.status(403).json({
       error: {
         code: 'demo_reset_disabled',
-        message: '账号模式下不提供演示数据重置，避免清空共享数据',
+        message: '账号模式下不提供数据重置，避免清空共享数据',
       },
     });
   });

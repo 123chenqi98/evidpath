@@ -316,7 +316,7 @@ describe('buildExportPayload 导出载荷', () => {
     expect(payload.statement).toBe(LOCAL_MODE_STATEMENT);
     expect(payload.statement).toContain('保存在当前浏览器');
     expect(payload.statement).toContain('PDF 会发送到服务端解析');
-    expect(payload.statement).toContain('服务重启或手动重置');
+    expect(payload.statement).toContain('服务重启后会清空');
   });
 
   it('localKeys 与本机真实命中的键一致，不含其它站点键', () => {

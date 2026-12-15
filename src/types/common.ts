@@ -14,9 +14,9 @@ export type CampusRecruitType = '秋招' | '春招' | '提前批';
 
 /** 数据来源标注（S16 放宽为 boolean：种子岗 true，ai-job 远程真实岗 false） */
 export type SeedSource = {
-  /** 虚构标注：种子岗恒为 true，远程聚合岗为 false */
+  /** 来源标注：真实快照岗恒为 false，测试夹具岗为 true */
   isFictional: boolean;
-  /** 来源说明，例如「虚构校招 JD 种子」 */
+  /** 来源说明，例如「27届网申汇总表」 */
   label: string;
 };
 

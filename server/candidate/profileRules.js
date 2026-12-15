@@ -14,6 +14,33 @@ export class CandidateStoreError extends Error {
   }
 }
 
+/** 本机档案固定 id：空档案与后续保存共用同一 id，保证 id 锁定语义不变 */
+export const LOCAL_CANDIDATE_ID = 'CAND-LOCAL-001';
+
+/**
+ * S56 空档案：没有任何虚构候选人内容。
+ * 姓名/学历/届别为空串，方向/城市/技能/经历为空数组，来源标注为「本机求职档案」。
+ * 空档案用于触发 profile_required 门禁，绝不用于打分。
+ */
+export function createEmptyCandidate() {
+  return {
+    id: LOCAL_CANDIDATE_ID,
+    name: '',
+    targetDirections: [],
+    preferredCities: [],
+    education: '',
+    cohort: '',
+    skills: [],
+    experiences: [],
+    source: { isFictional: false, label: '本机求职档案' },
+  };
+}
+
+/** 档案是否具备可评分的最小事实：姓名非空即视为已保存过档案 */
+export function isCandidateFilled(candidate) {
+  return Boolean(candidate && typeof candidate.name === 'string' && candidate.name.trim().length > 0);
+}
+
 /** 深拷贝：Candidate 形状全为 JSON 兼容数据，结构化克隆即可隔离引用 */
 function clone(value) {
   return JSON.parse(JSON.stringify(value));

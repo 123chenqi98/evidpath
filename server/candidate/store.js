@@ -1,8 +1,9 @@
 // S15 候选人档案内存 store：范式对齐 server/applications/store.js——
 // 闭包持有内存态、getter 返回 clone 防外部持引用、业务 Error 带 code、reset 幂等。
-// 进程重启即回种子、不写文件、不引数据库；Candidate 形状无时间字段，不注入时钟。
+// S56 起初始态为空档案（无姓名/经历），不内置任何虚构候选人；档案只来自用户真实保存内容。
 import {
   CandidateStoreError,
+  createEmptyCandidate,
   isCandidateEdited,
   normalizeCandidatePatch,
 } from './profileRules.js';
@@ -13,12 +14,12 @@ function clone(value) {
 
 /**
  * 创建候选人档案内存 store。
- * @param {object} opts
- * @param {object} opts.seedCandidate  种子 Candidate（data/candidate.json 只读种子）
+ * @param {object} [opts]
+ * @param {object} [opts.seedCandidate]  自定义初始档案；缺省用空档案（S56 起默认）
  */
-export function createCandidateStore({ seedCandidate }) {
+export function createCandidateStore({ seedCandidate } = {}) {
   // 内部再克隆一份种子，避免外部对象被意外改写后影响 reset 基准
-  const seed = clone(seedCandidate);
+  const seed = clone(seedCandidate ?? createEmptyCandidate());
   let profile = clone(seed);
 
   /** 当前档案：外部拿到的永远是深拷贝，杜绝绕过 store 直接改内存 */

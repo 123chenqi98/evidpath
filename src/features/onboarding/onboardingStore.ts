@@ -3,7 +3,7 @@
 // 1. 持久化只用 localStorage，key 统一 evidpath:onboarding:v1:* 前缀（seen、steps 两个）；
 //    所有存储访问全程 try/catch，隐私模式/配额失败降级内存态，绝不抛错。S22 不新增任何 key，
 //    tourStepIndex/active 仅内存态，刷新按 seen 重新推导。
-// 2. 与 guestMode.ts 机制相互独立：游客标记是会话内存态且禁用 localStorage，本模块是独立持久化模块，禁止合并。
+// 2. 与本机会话标记机制相互独立：该标记是会话内存态且禁用 localStorage，本模块是独立持久化模块，禁止合并。
 // 3. 核心逻辑全部写成不依赖 DOM 的纯函数，存储以接口注入，node 环境可直接单测。
 // 4. state.completed/seen、markStep/deriveProgress/nextPendingStep 链路原样保留，供 workbench 与 5 处埋点继续消费。
 import { useSyncExternalStore } from 'react';

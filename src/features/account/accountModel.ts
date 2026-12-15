@@ -31,9 +31,9 @@ import {
 } from './accountStorage';
 
 export const DEMO_APPLICATION_RETENTION =
-  '投递记录暂存在演示服务，服务重启或手动重置演示数据后都会恢复为初始样例。';
+  '投递记录暂存在本机服务内存中，服务重启后会清空；长期保存请登录账号。';
 
-/** 面板与导出文件统一说明浏览器存储、服务端处理和演示记录的边界。 */
+/** 面板与导出文件统一说明浏览器存储、服务端处理与投递记录的边界。 */
 export const LOCAL_MODE_STATEMENT =
   `没有账号或跨设备同步。保存的档案、通知设置和使用偏好保存在当前浏览器，换设备、换浏览器或清除站点数据前请先备份。上传的 PDF 会发送到服务端解析，评分和备战包等功能也会把所需档案数据发送到服务端处理。${DEMO_APPLICATION_RETENTION}`;
 
@@ -84,7 +84,7 @@ export interface LocalDataSnapshot {
 
 export interface ApplicationSummary {
   count: number;
-  /** 演示服务是否成功读取到投递快照 */
+  /** 服务端是否成功读取到投递快照 */
   available: boolean;
 }
 
@@ -93,7 +93,7 @@ export interface InventoryRow {
   label: string;
   count: number;
   unit: string;
-  /** 该行数据实际存在哪里：本机 localStorage / 服务端（演示内存或账号数据库） */
+  /** 该行数据实际存在哪里：本机 localStorage / 服务端（内存或账号数据库） */
   scope: 'local' | 'server';
   scopeLabel: string;
   detail: string;
@@ -111,7 +111,7 @@ export interface ExportApplication {
 }
 
 export interface ExportApplications {
-  /** server_memory = 本机演示服务内存态快照；unavailable = 本次未读到，导出里明确标注而不是留空数据 */
+  /** server_memory = 本机服务内存态快照；unavailable = 本次未读到，导出里明确标注而不是留空数据 */
   source: 'server_memory' | 'unavailable';
   count: number;
   items: ExportApplication[];

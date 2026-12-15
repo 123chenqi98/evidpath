@@ -2,11 +2,11 @@
 // S15 起 name/targetDirections 放宽为自由文本，承载真实简历校正后的档案（D2）
 import type { EducationLevel, GraduationCohort, SeedSource } from './common';
 
-/** 一段虚构经历，必须含量化指标 */
+/** 一段真实经历，必须含量化指标 */
 export interface ExperienceItem {
   /** 经历类型：实习 / 项目 / 竞赛 / 校园 */
   kind: '实习' | '项目' | '竞赛' | '校园';
-  /** 虚构组织或项目名 */
+  /** 组织或项目名 */
   name: string;
   /** 担任角色 */
   role: string;
@@ -19,7 +19,7 @@ export interface ExperienceItem {
 }
 
 export interface Candidate {
-  /** 候选人 id，服务端锁死为种子 id */
+  /** 候选人 id，服务端锁定为本机档案 id */
   id: string;
   /** 姓名（S15 放宽为自由文本，支持真实简历校正） */
   name: string;
@@ -33,8 +33,8 @@ export interface Candidate {
   cohort: GraduationCohort;
   /** 技能清单 */
   skills: string[];
-  /** 3–4 段虚构经历，每段含量化指标 */
+  /** 3–4 段经历，每段含量化指标 */
   experiences: ExperienceItem[];
-  /** 来源（固定标注虚构） */
+  /** 来源标注（真实档案 isFictional=false） */
   source: SeedSource;
 }

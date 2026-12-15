@@ -3,17 +3,15 @@
 // 1. 双取数解耦：applications 可写主链失败仅影响记录表格；overview 失败只让 KPI/待办/复盘区内联降级，
 //    记录表格与全部写操作仍可用。overview 不新增任何存储，失败可独立重试。
 // 2. 所有请求只走 src/lib/api.ts 既有封装，本目录不出现直接 fetch；写后刷新 applications，并静默刷新 overview。
-// 3. 保留 reset/scrollSignal/actionError 既有范式；游客滚动信号、409 错误横幅、window.confirm 删除口径不变。
+// 3. S56 去 demo 化：投递初始为空列表，不再有一键重置数据的入口。
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ApplicationStatus, ApplicationView, DashboardOverview } from '@/types';
-import { DEMO_APPLICATION_RETENTION } from '@/features/account/accountModel';
 import {
   ApiError,
   deleteApplicationRecord,
   fetchApplications,
   fetchDashboardOverview,
   patchApplicationStatus,
-  resetDemoData,
 } from '@/lib/api';
 import { ApplicationRow, TodoActionCell } from './ApplicationCard';
 import { nextPrimaryStatus } from './transitions';
@@ -25,16 +23,11 @@ const ReviewFold = lazy(() =>
   import('./ReviewFold').then((module) => ({ default: module.ReviewFold })),
 );
 
-interface ApplicationBoardProps {
-  /** 游客模式触发时传入的时间戳信号：变化后平滑滚动到追踪页入口，不跳页面 */
-  scrollSignal?: number;
-}
-
 function errorMessage(err: unknown, fallback: string): string {
   return err instanceof ApiError ? err.message : err instanceof Error ? err.message : fallback;
 }
 
-export function ApplicationBoard({ scrollSignal }: ApplicationBoardProps) {
+export function ApplicationBoard() {
   const [items, setItems] = useState<ApplicationView[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -45,7 +38,7 @@ export function ApplicationBoard({ scrollSignal }: ApplicationBoardProps) {
   const [busy, setBusy] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
   const boardRef = useRef<HTMLElement>(null);
-  // S54：账号模式下个人投递需要登录；游客不再回落共享演示投递数据
+  // S54：账号模式下个人投递需要登录；未登录时不再回落共享内存投递数据
   const auth = useAuthSnapshot();
   const needsLogin = auth.ready && auth.enabled && !auth.user;
 
@@ -88,12 +81,6 @@ export function ApplicationBoard({ scrollSignal }: ApplicationBoardProps) {
     void loadOverview(true);
   }, [auth.ready, needsLogin, load, loadOverview]);
 
-  // 游客入口滚动：同页平滑滚动，无路由跳转、无全屏刷新
-  useEffect(() => {
-    if (scrollSignal === undefined) return;
-    boardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }, [scrollSignal]);
-
   // 待办行用 applicationId 关联完整记录后再调 patch；overview 未到达或记录缺失时不渲染伪按钮
   const itemById = useMemo(() => {
     const map = new Map<string, ApplicationView>();
@@ -131,23 +118,6 @@ export function ApplicationBoard({ scrollSignal }: ApplicationBoardProps) {
     void runAction(() => deleteApplicationRecord(item.id));
   }
 
-  async function handleReset() {
-    // 账号模式服务端固定 403，这里直接隐藏按钮；保留防御避免误触
-    if (auth.enabled) return;
-    if (!window.confirm('一键重置将把全部投递记录恢复为虚构演示种子数据，确认继续？')) return;
-    setBusy(true);
-    setActionError(null);
-    try {
-      await resetDemoData();
-      await load(); // 原地刷新：列表区 min-height 锁定，重置前后零滚动跳动
-      void loadOverview(false);
-    } catch (err: unknown) {
-      setActionError(errorMessage(err, '重置失败'));
-    } finally {
-      setBusy(false);
-    }
-  }
-
   const kpis = overview ? buildTrackingKpi(overview) : [];
 
   if (needsLogin) {
@@ -162,7 +132,7 @@ export function ApplicationBoard({ scrollSignal }: ApplicationBoardProps) {
         <div className="dashboard-empty auth-required-card" role="status">
           <p className="auth-required-title">登录后查看个人投递</p>
           <p className="auth-required-text">
-            账号模式下不展示共享演示投递；游客仍可浏览公共岗位、在本机解析简历。
+            投递记录按账号隔离保存；岗位浏览与本机简历解析无需登录。
           </p>
           <button
             type="button"
@@ -181,15 +151,14 @@ export function ApplicationBoard({ scrollSignal }: ApplicationBoardProps) {
       <div className="board-head">
         <div>
           <h2>投递追踪</h2>
-          <p>{auth.enabled ? '投递记录按账号保存，创建时会快照当时的默认简历版本。' : DEMO_APPLICATION_RETENTION}</p>
+          <p>
+            {auth.enabled
+              ? '投递记录按账号保存，创建时会快照当时的默认简历版本。'
+              : '投递记录保存在本机服务内存中，服务重启后清空；需要长期保存请登录账号。'}
+          </p>
         </div>
         <div className="board-head-right">
           <span className="board-count">共 {items.length} 条</span>
-          {!auth.enabled && (
-            <button type="button" className="board-reset-btn" disabled={busy} onClick={handleReset}>
-              一键重置演示数据
-            </button>
-          )}
         </div>
       </div>
 

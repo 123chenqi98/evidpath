@@ -28,7 +28,7 @@ export function Home({ onNavigate }: HomeProps) {
   const [error, setError] = useState<string | null>(null);
   // onboarding 只读复用同一单例 store，不修改其状态、不新增存储 key
   const snapshot = useOnboardingSnapshot();
-  // S54 账号模式：首页聚合的是个人数据，未登录时给登录引导，不展示共享演示指标
+  // S54 账号模式：首页聚合的是个人数据，未登录时给登录引导，不展示共享内存指标
   const auth = useAuthSnapshot();
   const needsLogin = auth.ready && auth.enabled && !auth.user;
 
@@ -74,7 +74,7 @@ export function Home({ onNavigate }: HomeProps) {
         <div className="dashboard-empty auth-required-card" role="status">
           <p className="auth-required-title">登录后查看个人工作台</p>
           <p className="auth-required-text">
-            工作台指标来自你账号下的投递与档案；游客仍可浏览公共岗位、在本机解析简历。
+            工作台指标来自你账号下的投递与档案；未登录也可浏览公共岗位、在本机解析简历。
           </p>
           <button
             type="button"

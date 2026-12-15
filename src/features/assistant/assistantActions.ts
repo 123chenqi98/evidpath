@@ -2,10 +2,9 @@
 // 纪律：
 // 1. 只调用 src/lib/api.ts 既有封装，不新增 fetch、不接 SSE/WebSocket，助手只读不代写。
 // 2. 澄清/兜底分支零触网、零伪造；接口失败直接抛错，由面板生成可重试错误卡（复用 ApiError 信息）。
-// 3. 数据卡原样透传接口信封与 degraded，固定提示语保留「演示数据均为虚构、离线分析快照」口径。
+// 3. 数据卡原样透传接口信封与 degraded，固定提示语保留「离线分析快照」口径。
 // 4. S42：仅当「意图无法识别 = 开放式问题」且用户自填模型已配置时走模型问答；
 //    模型只做解释与建议，不参与任何评分；未配置或服务端判定未配置时回落既有确定性链路。
-import { jobs } from '@/data/seed';
 import {
   fetchAssistantModelReply,
   fetchComparison,
@@ -27,7 +26,7 @@ import {
 import type { AssistantAnswerMeta, AssistantModelSettings } from './assistantModel';
 import { hasUnparsedResidual, routeIntent } from './intentRouter';
 
-/** 可识别指令示例：help/unknown/澄清卡复用同一份事实，不散播第二份文案 */
+/** 可识别指令举例：help/unknown/澄清卡复用同一份事实，不散播第二份文案 */
 export const ASSISTANT_COMMAND_EXAMPLES = [
   '找岗位 数据分析',
   'JOB-001 匹配评分',
@@ -48,8 +47,6 @@ export const ASSISTANT_QUICK_COMMANDS: Array<{ label: string; command: string }>
     label,
     command: ASSISTANT_COMMAND_EXAMPLES[index],
   }));
-
-const SEED_JOB_IDS = jobs.map((job) => job.id);
 
 function toJobBrief(job: Job): AssistantJobBrief {
   return {
@@ -103,7 +100,7 @@ function buildClarifyCard(route: IntentRoute): AssistantCard {
       text = '请在指令里带上岗位 id，例如「JOB-001 匹配评分」，我才能查询对应评分。';
       break;
     case 'job_id_not_found':
-      text = `虚构岗位种子中不存在 ${invalid}。当前可选岗位为 ${SEED_JOB_IDS.join('、')}，请核对 id 后重试。`;
+      text = `岗位目录中不存在 ${invalid}。请到岗位池复制真实岗位 id（形如 AJOB-…）后重试。`;
       break;
     case 'compare_too_few':
       text = '岗位对比至少需要 2 个合法岗位 id，例如「对比 JOB-001 JOB-002」。';
@@ -140,7 +137,7 @@ function buildHelpCard(): AssistantCard {
   return {
     kind: 'help',
     degraded: null,
-    text: '我是循岗助手，可用自然语言或快捷指令帮你找岗位、查匹配分、对比岗位、看投递进度与解析简历。演示数据均为虚构，分析结果均为离线分析快照。可识别指令示例：',
+    text: '我是循岗助手，可用自然语言或快捷指令帮你找岗位、查匹配分、对比岗位、看投递进度与解析简历。评分与方案由确定性规则层生成，未配置模型时为离线分析快照。可识别指令举例：',
     nav: null,
     suggestions: ASSISTANT_COMMAND_EXAMPLES,
   };
@@ -152,7 +149,7 @@ function buildUnknownCard(): AssistantCard {
     degraded: null,
     text:
       '我是内置的确定性规则助手，当前没有可用的模型 Key，只能识别固定指令并调用现有分析引擎，不会编造岗位、分数或建议。' +
-      '想聊开放式问题（改简历、模拟面试、解释不匹配原因），可在「模型设置」填入你自己的 Base URL、模型名与 Key。可识别指令示例：',
+      '想聊开放式问题（改简历、模拟面试、解释不匹配原因），可在「模型设置」填入你自己的 Base URL、模型名与 Key。可识别指令举例：',
     nav: null,
     suggestions: ASSISTANT_COMMAND_EXAMPLES,
   };
@@ -177,13 +174,13 @@ async function resolveFindJobs(route: IntentRoute, rawText: string): Promise<Ass
   const text =
     matched.length > 0
       ? keyword
-        ? // S51：实体检索会同时命中虚构种子与远程聚合条目，不再声称「均来自虚构种子」
-          `按「${keyword}」展示 ${matched.length} 条岗位结果（最多 3 条），数据来自招聘目录与演示样例。`
-        : `为你展示前 ${matched.length} 个虚构校招岗位，可在岗位池继续筛选。`
+        ? // S51：实体检索命中真实招聘目录条目
+          `按「${keyword}」展示 ${matched.length} 条岗位结果（最多 3 条），数据来自岗位目录快照。`
+        : `为你展示前 ${matched.length} 个岗位，可在岗位池继续筛选。`
       : `没有找到包含「${keyword}」的岗位，可换个关键词，或到岗位池浏览全部岗位。`;
   return {
     kind: 'jobs',
-    // 岗位列表接口无 degraded 字段：虚构种子本身即离线数据，按无 key 下恒 true 标注
+    // 岗位列表接口无 degraded 字段：目录快照本身即离线数据，按无 key 下恒 true 标注
     degraded: true,
     text,
     nav: { tab: 'jobs' },

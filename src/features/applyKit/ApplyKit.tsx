@@ -95,7 +95,7 @@ export function ApplyKit() {
     };
   }, [reloadTick]);
 
-  // S28a 订阅本地档案：简历页保存校正/恢复示例后本页字段自动同步，无需手动重载
+  // S28a 订阅本地档案：简历页保存校正/恢复默认后本页字段自动同步，无需手动重载
   useEffect(() => {
     const store = browserProfileStore.init(defaultProfileClock);
     return store.subscribe(() => {

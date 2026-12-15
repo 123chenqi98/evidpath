@@ -71,16 +71,23 @@ describe('路由级 · POST /api/resume/recommend', () => {
     server?.kill('SIGTERM');
   });
 
-  it('简历可识别学历：200 信封含全部种子岗推荐，按名次排序', async () => {
+  it('简历可识别学历：200 信封对真实目录全量打分，只回传排序靠前的一页', async () => {
+    const catalog = await (await fetch(`${BASE}/api/jobs`)).json();
     const res = await postJson({ resumeText: RESUME });
     expect(res.status).toBe(200);
     const body = await res.json();
-    expect(body.source).toBe('fictional_seed');
+    expect(body.source).toBe('real_catalog');
     expect(body.engineVersion).toBe('recommend-engine/v1');
-    expect(body.item.jobCount).toBe(5);
-    expect(body.item.items.map((item) => item.rank)).toEqual([1, 2, 3, 4, 5]);
+    // jobCount/passedCount 是真实目录全量口径，items 只是排序靠前的一页
+    expect(body.item.jobCount).toBe(catalog.count);
+    expect(body.item.items).toHaveLength(20);
+    expect(body.item.passedCount).toBeLessThanOrEqual(catalog.count);
+    expect(body.item.items.map((item) => item.rank)).toEqual(
+      Array.from({ length: 20 }, (_, index) => index + 1),
+    );
     expect(body.item.candidate.education).toBe('本科');
-    expect(body.item.items[0].jobId).toBe('JOB-001');
+    // 推荐结果必须全部指向真实快照岗位，不得出现任何本地种子岗
+    expect(body.item.items.every((item) => item.jobId.startsWith('AJOB-'))).toBe(true);
   });
 
   it('学历未识别：400 + {error:{code,message}}；带合法 education 覆盖后 200', async () => {

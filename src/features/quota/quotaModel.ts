@@ -13,7 +13,7 @@ export const QUOTA_STORAGE_KEYS = {
   used: `${QUOTA_STORAGE_PREFIX}used`,
 } as const;
 
-/** 免费 AI 分析次数上限：本机演示口径，不涉及任何计费，也不对应任何账号权益 */
+/** 免费 AI 分析次数上限：本机口径，不涉及任何计费，也不对应任何账号权益 */
 export const FREE_QUOTA_TOTAL = 20;
 
 /** 如实口径：额度只是本机计数，清除浏览器数据即归零 */

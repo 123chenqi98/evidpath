@@ -2,7 +2,7 @@
 // 纪律：
 // 1. 只 import type 与既有只读纯函数（S31 截止三态、S29 城市拆分口径），不 import React/DOM/fetch/storage。
 // 2. 通知内容全部来自真实数据：岗位截止日、投递记录 status/updatedAt、用户订阅条件；
-//    无数据时返回空数组，由界面显示「暂无提醒」，绝不填充示例通知。
+//    无数据时返回空数组，由界面显示「暂无提醒」，绝不填充占位通知。
 // 3. 不修改入参；空值/脏值一律安全跳过，不产生 NaN/undefined 文案。
 import type { ApplicationView, Job } from '@/types';
 import type { TabKey } from '@/app/navConfig';
@@ -24,24 +24,24 @@ export const NOTIFICATION_KIND_LABEL: Record<NotificationKind, string> = {
 export const DEADLINE_WINDOW_DAYS = 7;
 
 /**
- * S46 演示种子判定：只认服务端信封自报的 source 字段，不靠岗位名/候选人 id 等硬编码。
- * GET /api/applications 返回 source: 'fictional_seed' 时，整份投递数据都是虚构候选人李明的演示种子，
+ * S46 历史共享记录判定：只认服务端信封自报的 source 字段，不靠岗位名/候选人 id 等硬编码。
+ * GET /api/applications 返回 source: 'fictional_seed' 时，整份投递数据都来自旧版本共享内存，
  * 与当前浏览器用户无关；本地也没有账号体系可供比对 candidateId，故信封字段是唯一可靠判据。
  */
 export const DEMO_APPLICATION_SOURCE = 'fictional_seed';
 
-/** 演示投递提醒的标题前缀：让用户一眼看出这条不是自己的投递 */
-export const DEMO_TITLE_PREFIX = '演示 · ';
+/** 非本人投递提醒的标题前缀：让用户一眼看出这条不是自己的投递 */
+export const DEMO_TITLE_PREFIX = '旧记录 · ';
 
-/** 演示投递提醒的补充说明：解释为什么不该把它当成本人状态 */
-export const DEMO_DETAIL_NOTICE = '来自演示种子（虚构候选人），不是你的投递记录';
+/** 非本人投递提醒的补充说明：解释为什么不该把它当成本人状态 */
+export const DEMO_DETAIL_NOTICE = '来自旧版本共享内存记录，不是你的投递记录';
 
-/** 是否为演示种子来源：只有明确等于 fictional_seed 才成立，脏值一律不标记 */
+/** 是否为历史共享来源：只有明确等于 fictional_seed 才成立，脏值一律不标记 */
 export function isDemoApplicationSource(source: unknown): boolean {
   return source === DEMO_APPLICATION_SOURCE;
 }
 
-/** 单条站内提醒：内容与跳转目标均由真实数据推导，不含任何示例填充 */
+/** 单条站内提醒：内容与跳转目标均由真实数据推导，不含任何占位填充 */
 export interface AppNotification {
   /** 稳定 id：同一事实重复推导得到同一 id，已读状态才能在刷新后继续保持 */
   id: string;
@@ -218,10 +218,10 @@ export function buildDeadlineNotifications(
 /**
  * 状态变更提醒：只消费投递记录真实的 status/updatedAt。
  * - 已存基线与当前状态不同 → 「状态由 A 变更为 B」；
- * - 首次见到该记录（无基线）→ 如实陈述「当前状态」，不虚构历史变更。
+ * - 首次见到该记录（无基线）→ 如实陈述「当前状态」，不臆造历史变更。
  * 「待投递」尚未真正投递，不产生状态提醒。
  * S46：applicationsSource 直接透传 GET /api/applications 响应信封的 source；
- * 为 fictional_seed 时整条提醒加「演示」身份标识，通知本身照常保留以维持演示完整性。
+ * 为 fictional_seed 时整条提醒加「旧记录」身份标识，通知本身照常保留以免掩盖历史状态。
  */
 export function buildStatusNotifications(
   applications: readonly ApplicationView[],
@@ -364,7 +364,7 @@ export function groupNotifications(items: readonly AppNotification[]): Notificat
 export interface BuildNotificationsInput {
   jobs?: readonly Job[];
   applications?: readonly ApplicationView[];
-  /** S46：GET /api/applications 响应信封的 source，用于判定投递类提醒是否为演示种子 */
+  /** S46：GET /api/applications 响应信封的 source，用于判定投递类提醒是否来自旧版本共享内存 */
   applicationsSource?: unknown;
   previousStatuses?: Readonly<Record<string, string>>;
   subscriptions?: readonly NotificationSubscription[];

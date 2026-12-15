@@ -67,13 +67,15 @@ export function AuthOverlay() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [mode, busy]);
 
-  if (!auth.enabled || mode === null) return null;
+  if (mode === null) return null;
 
   const isRegister = mode === 'register';
+  // S56：账号服务未启用时仍可打开本覆盖层，但只做说明、禁止提交，绝不伪造登录成功
+  const serviceDisabled = !auth.enabled;
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || serviceDisabled) return;
     const validation = isRegister
       ? validateRegisterForm({ username, password, nickname })
       : validateLoginForm({ username, password });
@@ -153,6 +155,12 @@ export function AuthOverlay() {
           </button>
         </div>
 
+        {serviceDisabled && (
+          <p className="auth-note auth-note-disabled" role="status">
+            服务端未启用账号服务，当前版本只能使用本机档案与投递记录；账号登录暂不可用。
+          </p>
+        )}
+
         <form className="auth-form" onSubmit={(event) => void handleSubmit(event)}>
           <label className="auth-field">
             <span className="auth-label">用户名</span>
@@ -163,7 +171,7 @@ export function AuthOverlay() {
               autoComplete="username"
               maxLength={24}
               value={username}
-              disabled={busy}
+              disabled={busy || serviceDisabled}
               placeholder="3–24 位字母、数字或下划线"
               onChange={(event) => setUsername(event.target.value)}
             />
@@ -177,7 +185,7 @@ export function AuthOverlay() {
                 autoComplete="nickname"
                 maxLength={32}
                 value={nickname}
-                disabled={busy}
+                disabled={busy || serviceDisabled}
                 placeholder="希望我们怎么称呼你"
                 onChange={(event) => setNickname(event.target.value)}
               />
@@ -192,7 +200,7 @@ export function AuthOverlay() {
               autoComplete={isRegister ? 'new-password' : 'current-password'}
               maxLength={128}
               value={password}
-              disabled={busy}
+              disabled={busy || serviceDisabled}
               placeholder={isRegister ? '至少 8 位' : '请输入密码'}
               onChange={(event) => setPassword(event.target.value)}
             />
@@ -209,7 +217,7 @@ export function AuthOverlay() {
           )}
 
           <div className="auth-actions">
-            <button type="submit" className="auth-submit" disabled={busy}>
+            <button type="submit" className="auth-submit" disabled={busy || serviceDisabled}>
               {busy ? (isRegister ? '注册中…' : '登录中…') : isRegister ? '注册并登录' : '登录'}
             </button>
             <button

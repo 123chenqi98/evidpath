@@ -25,7 +25,7 @@ export type AssistantRouteReason =
 export interface RouteEntities {
   /** 正则提取并归一化（大写带连字符 JOB-001）后的全部岗位 id，按首次出现顺序去重 */
   jobIds: string[];
-  /** 其中存在于虚构种子岗位的 id */
+  /** 其中存在于岗位目录的 id */
   validJobIds: string[];
   /** 语法合法但种子中不存在的 id */
   invalidJobIds: string[];
@@ -80,7 +80,7 @@ export interface AssistantCard {
   text: string;
   /** 深链目标；help/unknown/clarify 等无需跳转时为 null */
   nav: AssistantNavTarget | null;
-  /** 可识别指令示例（help/unknown/clarify 卡使用） */
+  /** 可识别指令举例（help/unknown/clarify 卡使用） */
   suggestions?: string[];
   jobs?: AssistantJobBrief[];
   match?: MatchResponse;

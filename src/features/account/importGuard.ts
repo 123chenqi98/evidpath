@@ -20,7 +20,7 @@ export class ImportContextChangedError extends Error {
   }
 }
 
-/** 在导入开始时捕获账号身份：游客为 userId=null，仍保留 epoch 以拦截“导入中登录” */
+/** 在导入开始时捕获账号身份：未登录为 userId=null，仍保留 epoch 以拦截“导入中登录” */
 export function captureImportContext(snapshot: AuthContextSnapshot): ImportContext {
   return {
     userId: snapshot.user?.id ?? null,
@@ -28,7 +28,7 @@ export function captureImportContext(snapshot: AuthContextSnapshot): ImportConte
   };
 }
 
-/** 任一维度变化即失配：换号、退出、登录（游客→账号）都算 */
+/** 任一维度变化即失配：换号、退出、登录（本机→账号）都算 */
 export function isImportContextCurrent(snapshot: AuthContextSnapshot, expected: ImportContext): boolean {
   return (snapshot.user?.id ?? null) === expected.userId && snapshot.epoch === expected.epoch;
 }

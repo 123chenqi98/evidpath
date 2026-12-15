@@ -1,5 +1,5 @@
 // S54 顶栏账号入口：未登录显示「登录 / 注册」，已登录显示昵称与退出。
-// 纪律：账号模式未开启时整个入口不渲染，旧部署页眉布局零变化。
+// S56 起入口常驻：服务端未启用账号服务时仍显示入口，由覆盖层说明禁用原因，绝不伪造登录成功。
 import { useState } from 'react';
 import { logoutAccount, openAuthOverlay, useAuthSnapshot } from './authStore';
 import { authErrorMessage } from './authModel';
@@ -9,8 +9,6 @@ export function AuthEntry() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  if (!auth.enabled) return null;
-
   if (!auth.ready) {
     return (
       <span className="auth-entry auth-entry-pending" role="status">
@@ -19,7 +17,7 @@ export function AuthEntry() {
     );
   }
 
-  if (auth.user) {
+  if (auth.enabled && auth.user) {
     return (
       <div className="auth-entry">
         <span className="auth-user-chip" title={`已登录：${auth.user.username}`}>
@@ -54,6 +52,7 @@ export function AuthEntry() {
     <button
       type="button"
       className="auth-entry-btn auth-entry-login"
+      title={auth.enabled ? undefined : '服务端未启用账号服务'}
       onClick={() => openAuthOverlay('login')}
     >
       登录 / 注册

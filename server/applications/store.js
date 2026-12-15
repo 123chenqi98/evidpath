@@ -38,12 +38,12 @@ export function loadSeedRecords(file = DEFAULT_SEED_FILE) {
 /**
  * 创建内存 store。
  * @param {object} opts
- * @param {Array}  opts.jobs          岗位种子（校验 unknown_job 用）
- * @param {Array}  opts.seedRecords   投递种子（seed.json 内容）
+ * @param {Array}  opts.jobs          岗位集合（校验 unknown_job 用，可为聚合目录条目）
+ * @param {Array}  [opts.seedRecords] 初始记录；S56 起运行时不再注入演示种子，缺省空列表
  * @param {string} opts.candidateId   新建记录固定归属的候选人 id
  * @param {() => string} [opts.now]   可注入时钟，测试用
  */
-export function createApplicationStore({ jobs, seedRecords, candidateId, now = () => new Date().toISOString() }) {
+export function createApplicationStore({ jobs, seedRecords = [], candidateId, now = () => new Date().toISOString() }) {
   /** @type {Array} */
   let records = [];
   /** 单调递增的序号计数器，删除不回收、reset 时复位到种子最大序号 */
@@ -71,11 +71,15 @@ export function createApplicationStore({ jobs, seedRecords, candidateId, now = (
     );
   }
 
-  function createApplication({ jobId, note }) {
+  /**
+   * 新建投递。job 为路由层从聚合目录解析出的岗位快照：
+   * 真实岗位不在内存种的 jobs 数组里，由调用方先查目录再传入，避免本模块持有目录。
+   */
+  function createApplication({ jobId, note, job }) {
     if (typeof jobId !== 'string' || jobId.length === 0) {
       throw new ApplicationStoreError('invalid_request_body', '缺少必填字段 jobId');
     }
-    if (!findJob(jobId)) {
+    if (!job && !findJob(jobId)) {
       throw new ApplicationStoreError('unknown_job', `未知岗位 jobId：${jobId}`);
     }
     const duplicate = records.find((item) => item.jobId === jobId && !isTerminalStatus(item.status));

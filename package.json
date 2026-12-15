@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "循岗 EvidPath —— 可解释的 AI 求职决策官（参赛演示项目，数据均为虚构）",
+  "description": "循岗 EvidPath —— 可解释的 AI 求职决策官",
   "scripts": {
     "dev:web": "vite",
     "dev:api": "PORT=3017 node server/index.js",

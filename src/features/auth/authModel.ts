@@ -69,7 +69,7 @@ export function authErrorMessage(err: unknown): string {
       case 'csrf_origin_missing':
         return '请求来源校验失败，请刷新页面后重试';
       case 'demo_reset_disabled':
-        return '账号模式下不提供演示数据重置';
+        return '账号模式下不提供数据重置';
       default:
         return err.message;
     }

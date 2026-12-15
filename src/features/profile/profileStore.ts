@@ -13,10 +13,10 @@ import { createBrowserStorage, type OnboardingStorage } from '@/features/onboard
 /** 本地档案固定存储 key（v1 命名空间，后续信封升级按版本号隔离） */
 export const PROFILE_STORAGE_KEY = 'evidpath:profile:v1:current';
 
-/** S54 账号档案命名空间：登录后按 userId 隔离，游客仍使用上面的固定 key */
+/** S54 账号档案命名空间：登录后按 userId 隔离，未登录仍使用上面的固定 key */
 export const PROFILE_ACCOUNT_KEY_PREFIX = 'evidpath:profile:v1:user:';
 
-/** 给定账号 scope 的计算 key；null/undefined 代表游客本机档案 */
+/** 给定账号 scope 的计算 key；null/undefined 代表未登录的本机档案 */
 export function profileStorageKeyForScope(scope: string | null | undefined): string {
   if (!scope) return PROFILE_STORAGE_KEY;
   return `${PROFILE_ACCOUNT_KEY_PREFIX}${encodeURIComponent(scope)}`;
@@ -38,7 +38,7 @@ export type ProfileClock = () => string;
 export interface ProfileStoreDeps {
   storage: OnboardingStorage;
   clock: ProfileClock;
-  /** 当前账号 scope 对应的存储 key；缺省为游客固定 key */
+  /** 当前账号 scope 对应的存储 key；缺省为本机固定 key */
   storageKey?: () => string;
 }
 
@@ -203,11 +203,11 @@ export interface BrowserProfileStore extends ProfileStore {
    * 模块加载期与门面构造期均不触碰 localStorage。
    */
   init(clock: ProfileClock): ProfileStore;
-  /** S54 账号切换：scope=null 回游客 key，否则切到该用户独立 key，并通知订阅者重读 */
+  /** S54 账号切换：scope=null 回本机 key，否则切到该用户独立 key，并通知订阅者重读 */
   setScope(scope: string | null): void;
-  /** 清除指定 scope 的浏览器档案缓存（退出登录/换号时调用，不影响游客档案） */
+  /** 清除指定 scope 的浏览器档案缓存（退出登录/换号时调用，不影响本机档案） */
   clearScope(scope: string | null): void;
-  /** 读取游客 key 的档案：仅用于登录后「显式导入本机档案」入口，绝不自动上传 */
+  /** 读取本机 key 的档案：仅用于登录后「显式导入本机档案」入口，绝不自动上传 */
   readGuestProfile(): Candidate | null;
 }
 

@@ -3,7 +3,8 @@
 
 export const SEED_KIND = 'seed';
 export const REMOTE_KIND = 'remote';
-export const SEED_SOURCE_LABEL = '虚构校招 JD 种子';
+// 仅用于测试 fixture 装配，运行时不注入任何种子岗，因此该标签不会出现在接口响应里
+export const SEED_SOURCE_LABEL = '本地测试种子';
 
 function clone(value) {
   return JSON.parse(JSON.stringify(value));
@@ -20,9 +21,12 @@ export function decorateSeedJobs(seedJobs) {
   }));
 }
 
-/** 来源计数：远程为 0（降级）时不列 remote，降级信封 sources 只含 seed */
+/** 来源计数：种子/远程任一为 0 时不列出该项，避免响应里出现「0 条」的占位来源 */
 export function buildSources(seedCount, remoteJobs, remoteLabel) {
-  const sources = [{ kind: SEED_KIND, label: SEED_SOURCE_LABEL, count: seedCount }];
+  const sources = [];
+  if (Number(seedCount) > 0) {
+    sources.push({ kind: SEED_KIND, label: SEED_SOURCE_LABEL, count: seedCount });
+  }
   if (Array.isArray(remoteJobs) && remoteJobs.length > 0) {
     sources.push({ kind: REMOTE_KIND, label: remoteLabel, count: remoteJobs.length });
   }

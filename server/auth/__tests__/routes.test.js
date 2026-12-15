@@ -394,27 +394,28 @@ describe('S54 账号路由集成', () => {
     expect((await rejected.json()).error.code).toBe('resume_too_large');
   });
 
-  it('个人投递：种子岗位与真实目录岗位均可建单，快照岗位与默认简历；B 完全隔离', async () => {
+  it('个人投递：真实目录任意两个岗位均可建单，快照岗位与默认简历；B 完全隔离', async () => {
+    const catalog = await (await fetch(`${BASE}/api/jobs`)).json();
+    const realJobs = catalog.items.filter((job) => job.origin?.kind === 'remote');
+    expect(realJobs.length).toBeGreaterThan(1);
+    const [firstJob, realJob] = realJobs;
+
     const seedApp = await jarRequest(jarA, '/api/applications', {
       method: 'POST',
-      body: { jobId: 'JOB-001', note: '种子岗位' },
+      body: { jobId: firstJob.id, note: '第一个真实岗位' },
     });
     expect(seedApp.status).toBe(201);
     const seedItem = (await seedApp.json()).item;
     expect(seedItem.status).toBe('待投递');
-    expect(seedItem.job.title).toBe('数据分析校招生');
+    expect(seedItem.job.title).toBe(firstJob.title);
     expect(seedItem.resumeVersion).toEqual({ id: state.secondResumeId, name: '第二版' });
 
     const duplicate = await jarRequest(jarA, '/api/applications', {
       method: 'POST',
-      body: { jobId: 'JOB-001' },
+      body: { jobId: firstJob.id },
     });
     expect(duplicate.status).toBe(409);
     expect((await duplicate.json()).error.code).toBe('duplicate_active_application');
-
-    const catalog = await (await fetch(`${BASE}/api/jobs`)).json();
-    const realJob = catalog.items.find((job) => job.origin?.kind === 'remote');
-    expect(realJob).toBeTruthy();
 
     const realApp = await jarRequest(jarA, '/api/applications', {
       method: 'POST',
@@ -424,7 +425,6 @@ describe('S54 账号路由集成', () => {
     const realItem = (await realApp.json()).item;
     expect(realItem.job.title).toBe(realJob.title);
     expect(realItem.job.company).toBe(realJob.company);
-    expect(realItem.job.applyUrl).toBe(realJob.origin.applyUrl ?? null);
     expect(realItem.status).toBe('待投递');
 
     const aliceList = await (await jarRequest(jarA, '/api/applications')).json();

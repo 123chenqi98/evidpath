@@ -68,7 +68,7 @@ export const WORKBENCH_CTAS: WorkbenchCtaConfig[] = [
   {
     tab: 'jobs',
     title: '岗位池',
-    desc: '浏览外部真实校招岗位（含企业官方投递入口）与本地虚构示例 JD，查看岗位五维评分证据。',
+    desc: '浏览真实校招岗位（含企业官方投递入口）与岗位 JD 原文，查看岗位五维评分证据。',
     plain: navPlain('jobs'),
     stepKey: 's2_evidence',
   },

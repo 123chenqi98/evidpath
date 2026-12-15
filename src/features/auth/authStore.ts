@@ -1,11 +1,10 @@
 // S54 前端认证状态：health → me → 账号档案同步，统一处理登录/注册/退出与账号切换。
 // 纪律：
 // 1. 认证状态只活在内存；唯一凭据是 HttpOnly Cookie，前端读不到也不持久化 token。
-// 2. 登录后把服务端档案写入按 userId 隔离的浏览器档案 key；退出清空该账号缓存并回游客 key。
+// 2. 登录后把服务端档案写入按 userId 隔离的浏览器档案 key；退出清空该账号缓存并回本机 key。
 // 3. epoch 在账号切换时自增，外壳据此重建各页面，旧请求迟到的响应随组件卸载丢弃。
 import { useSyncExternalStore } from 'react';
 import type { AuthUser, SaveCandidateRequest } from '@/types';
-import { exitGuestMode } from '@/features/applications/guestMode';
 import { browserProfileStore } from '@/features/profile/profileStore';
 import { fetchCurrentCandidate, saveCandidate } from '@/lib/api';
 import {
@@ -111,7 +110,6 @@ async function adoptUser(user: AuthUser, generation: number): Promise<void> {
   if (previous && previous.id !== user.id) {
     browserProfileStore.clearScope(previous.id);
   }
-  exitGuestMode();
   browserProfileStore.setScope(user.id);
   update({ user, epoch: snapshot.epoch + 1 });
   const epoch = snapshot.epoch;
@@ -198,7 +196,8 @@ export async function logoutAccount(): Promise<void> {
 }
 
 export function openAuthOverlay(mode: Exclude<AuthOverlayMode, null> = 'login'): void {
-  if (!snapshot.enabled) return;
+  // S56：账号服务未启用时仍允许打开覆盖层，由覆盖层明确说明「服务端未启用账号服务」，
+  // 入口不消失、也不伪造登录成功。
   update({ overlay: mode });
 }
 
@@ -207,14 +206,14 @@ export function closeAuthOverlay(): void {
   update({ overlay: null });
 }
 
-/** 把游客本机档案显式导入当前账号：只由用户确认后调用，绝不自动认领 */
+/** 把本机档案显式导入当前账号：只由用户确认后调用，绝不自动认领 */
 export async function importGuestProfileToAccount(): Promise<void> {
   const user = snapshot.user;
   if (!user) throw new Error('请先登录后再导入本机档案');
   const generation = beginAuthOperation();
   const epoch = snapshot.epoch;
   const guest = browserProfileStore.readGuestProfile();
-  if (!guest) throw new Error('本机没有可导入的游客档案');
+  if (!guest) throw new Error('本机没有可导入的档案');
   const saved = await saveCandidate(buildProfilePatch(guest));
   // 导入请求在途时若退出/换号，迟到响应不得写入新账号缓存
   assertCurrentGeneration(generation);

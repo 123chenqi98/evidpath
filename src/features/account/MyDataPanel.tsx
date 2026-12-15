@@ -263,7 +263,7 @@ export function MyDataPanel() {
         await saveAccountProfile(buildProfilePatch(payload.profile));
         assertSameAccount();
       } else if (payload.profile) {
-        // 游客模式：档案走 profileStore 写入，通知既有订阅者立即刷新
+        // 未登录模式：档案走 profileStore 写入，通知既有订阅者立即刷新
         assertSameAccount();
         browserProfileStore.init(defaultClock).saveProfile(payload.profile);
       } else {
@@ -335,7 +335,7 @@ export function MyDataPanel() {
   async function handleImportGuestProfile() {
     if (
       !window.confirm(
-        '将本机游客档案写入当前账号？这会覆盖账号内已有的求职档案；建议先确认账号档案不需要保留。',
+        '将本机档案写入当前账号？这会覆盖账号内已有的求职档案；建议先确认账号档案不需要保留。',
       )
     ) {
       return;
@@ -344,7 +344,7 @@ export function MyDataPanel() {
     try {
       await importGuestProfileToAccount();
       refreshSnapshot();
-      setNotice({ kind: 'ok', text: '已将本机游客档案显式导入当前账号，投递记录不会自动导入' });
+      setNotice({ kind: 'ok', text: '已将本机档案显式导入当前账号，投递记录不会自动导入' });
     } catch (err: unknown) {
       setNotice({
         kind: 'error',
@@ -472,7 +472,7 @@ export function MyDataPanel() {
                         disabled={busy}
                         onClick={() => void handleImportGuestProfile()}
                       >
-                        导入本机游客档案到账号
+                        导入本机档案到账号
                       </button>
                     )}
                   </div>
@@ -480,7 +480,7 @@ export function MyDataPanel() {
               ) : (
                 <>
                   <p className="account-section-hint">
-                    当前未登录：个人投递与简历备份保存在账号中，需登录后使用；本机游客档案仍可导出或生成迁移码。
+                    当前未登录：个人投递与简历备份保存在账号中，需登录后使用；本机档案仍可导出或生成迁移码。
                   </p>
                   <div className="account-actions">
                     <button
@@ -521,7 +521,7 @@ export function MyDataPanel() {
             <p className="account-section-hint">
               {auth.enabled
                 ? '档案缓存、偏好和通知来自当前浏览器；投递记录来自你的账号，可随 JSON 导出，但清除本机数据不会删除服务端数据。'
-                : '档案、偏好和通知来自当前浏览器；投递记录来自演示服务，可随 JSON 导出，但清除本机数据不会删除它们。'}
+                : '档案、偏好和通知来自当前浏览器；投递记录来自本机服务内存，可随 JSON 导出，但清除本机数据不会删除它们。'}
             </p>
             {!snapshot ? (
               <p className="account-empty">正在读取本机数据…</p>
@@ -555,7 +555,7 @@ export function MyDataPanel() {
               导出数据备份
             </h3>
             <p className="account-section-hint">
-              JSON 包含当前浏览器的档案、通知、偏好，以及可读到的演示投递快照；不包含 API 密钥。
+              JSON 包含当前浏览器的档案、通知、偏好，以及可读到的投递快照；不包含 API 密钥。
             </p>
             <div className="account-actions">
               <button type="button" className="account-btn" disabled={!snapshot} onClick={handleExport}>
@@ -663,7 +663,7 @@ export function MyDataPanel() {
                 <p className="account-confirm-title">确认清除？此操作不可恢复</p>
                 <ul className="account-confirm-list">
                   <li>将删除本机 {snapshot?.presentKeys.length ?? 0} 个键：档案、通知、引导进度、助手偏好</li>
-                  <li>不删除投递记录（存于本机演示服务内存）与其它站点数据</li>
+                  <li>不删除投递记录（存于本机服务内存）与其它站点数据</li>
                   <li>建议先导出 JSON 或生成迁移码备份</li>
                 </ul>
                 <div className="account-actions">

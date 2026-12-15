@@ -75,7 +75,7 @@ describe('jobCatalog · 启动态与首次聚合', () => {
     expect(startup.degradeReason).toBeNull();
     expect(startup.count).toBe(seedJobs.length);
     expect(startup.sources).toEqual([
-      { kind: 'seed', label: '虚构校招 JD 种子', count: seedJobs.length },
+      { kind: 'seed', label: '本地测试种子', count: seedJobs.length },
     ]);
     expect(startup.items.every((job) => job.origin?.kind === 'seed')).toBe(true);
     expect(fetchRemote).not.toHaveBeenCalled();
@@ -92,7 +92,7 @@ describe('jobCatalog · 启动态与首次聚合', () => {
     expect(envelope.count).toBe(seedJobs.length + 1);
     expect(envelope.items[0].id).toBe('AJOB-rec001');
     expect(envelope.sources).toEqual([
-      { kind: 'seed', label: '虚构校招 JD 种子', count: seedJobs.length },
+      { kind: 'seed', label: '本地测试种子', count: seedJobs.length },
       { kind: 'remote', label: REMOTE_LABEL, count: 1 },
     ]);
   });
@@ -121,7 +121,7 @@ describe('jobCatalog · 降级与 TTL', () => {
     expect(envelope.degradeReason).toBe('aijob_timeout');
     expect(envelope.count).toBe(seedJobs.length);
     expect(envelope.sources).toEqual([
-      { kind: 'seed', label: '虚构校招 JD 种子', count: seedJobs.length },
+      { kind: 'seed', label: '本地测试种子', count: seedJobs.length },
     ]);
     expect(envelope.items.some((job) => job.id.startsWith('AJOB-'))).toBe(false);
   });
