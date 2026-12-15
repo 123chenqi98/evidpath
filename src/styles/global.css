@@ -12420,3 +12420,834 @@ body {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* =====================================================================
+   S60 网申助手可视化链路 + 简历新手闭环（仅追加，不改任何既有行）
+   纪律：① 只取 :root 既有 token，零新增颜色字面值、零 !important；
+   ② 链路桌面四列横向、≤960px 两列、≤640px 单列纵向，全部复用既有断点；
+   ③ 示意图为内联 SVG 上色、模板缩略图为纯 CSS 盒模型，不引外部图片与字体；
+   ④ 展开/收起只改自身文档流高度，触发按钮已在组件层阻止 mousedown 聚焦滚动。
+   ===================================================================== */
+
+/* ---- 网申助手：品牌卡（由胶囊 Tab 弱化为两张卡，默认选中一张） ---- */
+.apply-kit-guide-head {
+  margin-bottom: 12px;
+}
+
+.apply-kit-guide-head p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--text-muted);
+}
+
+.apply-kit-brand-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0 0 16px;
+}
+
+.apply-kit-brand-card {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 11px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.apply-kit-brand-card:hover {
+  border-color: var(--color-primary);
+}
+
+.apply-kit-brand-card-active {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+
+.apply-kit-brand-card:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+.apply-kit-brand-card-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
+.apply-kit-brand-card-hint {
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-muted);
+}
+
+.apply-kit-brand-card-active .apply-kit-brand-card-hint {
+  color: var(--color-primary-strong);
+}
+
+/* ---- 网申助手：四节点链路（序号 + 标题 + 说明 + 内联 SVG + 预期） ---- */
+.apply-chain {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 26px;
+}
+
+.apply-chain-node {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--canvas);
+}
+
+.apply-chain-index {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-pill);
+  background: var(--color-primary-soft);
+  color: var(--color-primary-strong);
+  font-size: 12px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.apply-chain-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.apply-chain-body h4 {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-strong);
+}
+
+.apply-chain-body p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--text-base);
+}
+
+.apply-chain-art-wrap {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  padding: 6px;
+}
+
+.apply-chain-art {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.apply-chain-body p.apply-chain-expect {
+  padding: 8px 10px;
+  border-left: 3px solid var(--color-accent);
+  border-radius: var(--radius-tag);
+  background: var(--surface);
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--text-muted);
+}
+
+.apply-chain-expect-label {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-primary-strong);
+}
+
+.apply-chain-arrow {
+  position: absolute;
+  top: 50%;
+  right: -20px;
+  transform: translateY(-50%);
+  color: var(--line-strong);
+  font-size: 14px;
+  line-height: 1;
+}
+
+.apply-chain-arrow::before {
+  content: '→';
+}
+
+/* 内联 SVG 上色：全部取 :root token，无新增色值 */
+.apply-art-frame {
+  fill: var(--surface);
+  stroke: var(--line-strong);
+  stroke-width: 1.4;
+}
+
+.apply-art-line {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.apply-art-dot {
+  fill: var(--line-strong);
+}
+
+.apply-art-field {
+  fill: var(--canvas);
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.apply-art-field-active {
+  fill: var(--color-primary-soft);
+  stroke: var(--color-primary);
+  stroke-width: 1.4;
+}
+
+.apply-art-card {
+  fill: var(--surface);
+  stroke: var(--line);
+  stroke-width: 1.2;
+}
+
+.apply-art-block {
+  fill: var(--line-strong);
+}
+
+.apply-art-accent-soft {
+  fill: var(--color-primary-soft);
+  stroke: var(--color-primary);
+  stroke-width: 1.2;
+}
+
+.apply-art-accent-line {
+  fill: none;
+  stroke: var(--color-primary);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.apply-art-inner-bar {
+  fill: var(--color-primary);
+  opacity: 0.38;
+}
+
+.apply-art-muted-line {
+  fill: none;
+  stroke: var(--line-strong);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+}
+
+.apply-art-dashed {
+  fill: none;
+  stroke: var(--line-strong);
+  stroke-width: 1.4;
+  stroke-dasharray: 4 3;
+}
+
+.apply-art-check {
+  fill: none;
+  stroke: var(--color-primary);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.apply-art-primary-fill {
+  fill: var(--color-primary);
+}
+
+.apply-art-on-primary {
+  fill: var(--surface);
+  font-family: var(--font-sans);
+  font-size: 9px;
+  font-weight: 600;
+}
+
+/* ---- 网申助手：档案完善度（无复制、无字段列表） ---- */
+.apply-kit-profile {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+
+.apply-kit-profile-main {
+  display: flex;
+  flex: 1 1 320px;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.apply-kit-profile-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.apply-kit-profile-title {
+  margin: 0;
+  font-size: 15px;
+  color: var(--text-strong);
+}
+
+.apply-kit-profile-pill {
+  padding: 2px 8px;
+  border: 1px solid var(--color-warning);
+  border-radius: var(--radius-pill);
+  background: var(--canvas);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-warning);
+}
+
+.apply-kit-profile-pill-ok {
+  border-color: var(--color-success);
+  background: var(--color-primary-soft);
+  color: var(--color-success);
+}
+
+.apply-kit-profile-hint {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--text-base);
+}
+
+/* ---- 简历新手闭环：无简历双入口（默认收起，互斥展开） ---- */
+.resume-starter {
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+
+.resume-starter-head h3 {
+  margin: 0 0 6px;
+  font-size: 15px;
+  color: var(--text-strong);
+}
+
+.resume-starter-head p {
+  margin: 0 0 14px;
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--text-muted);
+}
+
+.resume-starter-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.resume-starter-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.resume-starter-choice:hover {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+
+.resume-starter-choice:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+.resume-starter-choice-active {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+
+.resume-starter-choice-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
+.resume-starter-choice-desc {
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-muted);
+}
+
+.resume-starter-choice-active .resume-starter-choice-desc {
+  color: var(--color-primary-strong);
+}
+
+.resume-starter-panel {
+  min-width: 0;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.resume-starter-facts {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.resume-starter-facts li {
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--text-base);
+}
+
+.resume-starter-facts strong {
+  margin-right: 6px;
+  color: var(--text-strong);
+}
+
+.resume-starter-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.resume-starter-steps {
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.resume-starter-steps li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--text-base);
+}
+
+.resume-starter-step-index {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--radius-pill);
+  background: var(--color-primary-soft);
+  color: var(--color-primary-strong);
+  font-size: 11px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.resume-starter-subtitle {
+  margin: 4px 0 10px;
+  font-size: 13px;
+  color: var(--text-strong);
+}
+
+.resume-starter-hint {
+  margin: 0 0 10px;
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--color-primary-strong);
+}
+
+.resume-starter-note {
+  margin: 10px 0 14px;
+  font-size: 11.5px;
+  line-height: 1.65;
+  color: var(--text-muted);
+}
+
+/* ---- 模板卡：CSS 缩略预览，方向差异只靠 data-variant 改盒模型 ---- */
+.resume-template-grid {
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.resume-template-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--canvas);
+}
+
+.resume-template-thumb {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  height: 78px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+
+.resume-template-thumb-head {
+  height: 9px;
+  width: 46%;
+  border-radius: 2px;
+  background: var(--color-primary-soft);
+}
+
+.resume-template-thumb-line {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line-strong);
+}
+
+.resume-template-thumb-line-short {
+  width: 60%;
+}
+
+.resume-template-thumb-block {
+  margin-top: auto;
+  height: 22px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 3px;
+  background: var(--canvas);
+}
+
+.resume-template-thumb[data-variant='data'] .resume-template-thumb-block {
+  border: 1px solid var(--color-primary);
+  background: var(--color-primary-soft);
+}
+
+.resume-template-thumb[data-variant='product'] .resume-template-thumb-head {
+  width: 66%;
+}
+
+.resume-template-thumb[data-variant='product'] .resume-template-thumb-block {
+  border-style: solid;
+}
+
+.resume-template-thumb[data-variant='engineering'] .resume-template-thumb-block {
+  border-style: solid;
+  border-color: var(--color-primary);
+  background: var(--surface);
+}
+
+.resume-template-thumb[data-variant='engineering'] .resume-template-thumb-line-short {
+  width: 78%;
+}
+
+.resume-template-thumb[data-variant='general'] .resume-template-thumb-head {
+  width: 34%;
+}
+
+.resume-template-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.resume-template-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.resume-template-title-row h5 {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-strong);
+}
+
+.resume-template-direction {
+  padding: 1px 7px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.resume-template-fit {
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--color-primary-soft);
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--color-primary-strong);
+}
+
+.resume-template-audience {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--text-muted);
+}
+
+.resume-template-modules {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+}
+
+.resume-template-module {
+  padding: 1px 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-tag);
+  background: var(--surface);
+  font-size: 10.5px;
+  color: var(--text-base);
+}
+
+/* ---- 新手制作工具：外链卡，新标签打开由组件层约束 ---- */
+.resume-tool-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.resume-tool-grid li {
+  display: flex;
+  min-width: 0;
+}
+
+.resume-tool-card {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  text-decoration: none;
+}
+
+.resume-tool-card:hover {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+
+.resume-tool-card:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+.resume-tool-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
+.resume-tool-note {
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--text-muted);
+}
+
+.resume-tool-go {
+  margin-top: 2px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--color-primary);
+}
+
+/* ---- 解析完成价值卡：四项收益 + 两个主行动 ---- */
+.resume-value {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+
+.resume-value-head h3 {
+  margin: 0 0 4px;
+  font-size: 15px;
+  color: var(--text-strong);
+}
+
+.resume-value-head p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--text-muted);
+}
+
+.resume-value-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.resume-value-item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--color-primary);
+  border-radius: var(--radius-card);
+  background: var(--canvas);
+}
+
+.resume-value-item strong {
+  font-size: 12.5px;
+  color: var(--text-strong);
+}
+
+.resume-value-item span {
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--text-muted);
+}
+
+.resume-value-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* ---- 解析失败：说清缺什么、怎么补 ---- */
+.resume-error {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-danger);
+  border-left: 4px solid var(--color-danger);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.resume-error-title {
+  margin: 0 0 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.6;
+  color: var(--color-danger);
+}
+
+.resume-error-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--text-base);
+}
+
+/* ---- ≤960px：链路两列、模板两列、价值卡两列，箭头隐藏避免方向错乱 ---- */
+@media (max-width: 960px) {
+  .apply-chain {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .apply-chain-arrow {
+    display: none;
+  }
+
+  .resume-template-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .resume-tool-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .resume-value-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .resume-starter-steps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---- ≤640px：全部单列纵向，链路箭头改为向下，零横向溢出 ---- */
+@media (max-width: 640px) {
+  .apply-kit-brand-cards,
+  .apply-chain,
+  .resume-starter-choices,
+  .resume-template-grid,
+  .resume-tool-grid,
+  .resume-value-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .apply-chain-node:not(:last-child) .apply-chain-arrow {
+    display: block;
+    top: auto;
+    right: auto;
+    bottom: -22px;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+
+  .apply-chain-node:not(:last-child) .apply-chain-arrow::before {
+    content: '↓';
+  }
+
+  .resume-starter {
+    padding: 14px;
+  }
+}

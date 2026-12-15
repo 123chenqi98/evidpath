@@ -28,6 +28,7 @@ import { GapAnalysisPanel } from './GapAnalysisPanel';
 import { ResumeOverview } from './ResumeOverview';
 import { ResumeRecommendPanel } from './ResumeRecommendPanel';
 import { ResumeSectionCard } from './ResumeSectionCard';
+import { ResumeStarter } from './ResumeStarter';
 import { buildDocumentSections, initEntries, serializeResume, type ResumeSection } from './resumeDocument';
 import {
   buildEditedPayload,
@@ -38,6 +39,14 @@ import {
 
 const EDUCATION_LEVELS = ['大专', '本科', '硕士', '博士'] as const;
 type Education = Candidate['education'];
+
+/** S60 解析完成价值卡：四项固定收益，与既有能力一一对应，不新增承诺 */
+const RESUME_VALUE_ITEMS = [
+  { title: '结构化求职档案', detail: '可逐字段校正，带原文证据' },
+  { title: '岗位匹配评分与硬门槛结论', detail: '可解释、可回溯' },
+  { title: '基于简历的岗位推荐', detail: '按硬门槛与技能覆盖排序' },
+  { title: '能力缺口与面试准备建议', detail: '缺口对应到具体岗位要求' },
+] as const;
 interface Draft {
   filename: string;
   parsed: ParsedResume;
@@ -324,23 +333,40 @@ export function ResumeParser({ onNavigate }: { onNavigate?: (tab: TabKey) => voi
         <p>PDF 会发送到服务端提取文字。拆分后按板块核对和修改，再导出编辑稿。</p>
       </div>
 
-      <div className="resume-action-bar">
-        <button type="button" className="resume-upload-btn" onClick={() => inputRef.current?.click()} disabled={loading || saving}>
-          {draft ? '更换简历 PDF' : '上传简历 PDF'}
-        </button>
-        <input ref={inputRef} type="file" accept="application/pdf,.pdf" aria-label="选择简历 PDF" className="resume-file-input"
-          onChange={(event) => {
-            const file = event.target.files?.[0];
-            event.target.value = '';
-            if (!file) return;
-            if (draft && !window.confirm('更换 PDF 将替换当前编辑稿，请确认已导出需要保留的内容。')) return;
-            void upload(file);
-          }} />
-        <span className="resume-source-label" role="status">
-          {loading ? '正在提取文字并拆分板块…' : draft ? `${draft.filename} · ${printable.length} 个有内容的板块` : '支持有可选中文字的 PDF'}
-        </span>
-      </div>
-      {error && <p className="drawer-status drawer-status-error" role="alert">{error}</p>}
+      {/* S60：无编辑稿时交给新手双入口（我有简历 / 我没有简历），有编辑稿或正在解析时才显示操作条 */}
+      {(draft || loading) && (
+        <div className="resume-action-bar">
+          <button type="button" className="resume-upload-btn" onClick={() => inputRef.current?.click()} disabled={loading || saving}>
+            {draft ? '更换简历 PDF' : '上传简历 PDF'}
+          </button>
+          <span className="resume-source-label" role="status">
+            {loading ? '正在提取文字并拆分板块…' : draft ? `${draft.filename} · ${printable.length} 个有内容的板块` : '支持有可选中文字的 PDF'}
+          </span>
+        </div>
+      )}
+      {!draft && !loading && (
+        <ResumeStarter onPickResume={() => inputRef.current?.click()} disabled={saving} />
+      )}
+      <input ref={inputRef} type="file" accept="application/pdf,.pdf" aria-label="选择简历 PDF" className="resume-file-input"
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = '';
+          if (!file) return;
+          if (draft && !window.confirm('更换 PDF 将替换当前编辑稿，请确认已导出需要保留的内容。')) return;
+          void upload(file);
+        }} />
+
+      {/* S60：解析失败时说清缺什么、怎么补，不显示空价值卡 */}
+      {error && (
+        <div className="resume-error" role="alert">
+          <p className="resume-error-title">解析没有完成：{error}</p>
+          <ul className="resume-error-list">
+            <li>扫描件、图片版 PDF 没有文字层：换成能选中文字的 PDF 再传。</li>
+            <li>文件超过 5MB 或不是 PDF：压缩或另存为 PDF 后重试。</li>
+            <li>手上只有纸质简历：先做一份能导出可选中文字的 PDF，再回来上传。</li>
+          </ul>
+        </div>
+      )}
 
       {auth.enabled && (
         <section className="resume-versions" aria-labelledby="resume-versions-title">
@@ -453,16 +479,34 @@ export function ResumeParser({ onNavigate }: { onNavigate?: (tab: TabKey) => voi
         </section>
       )}
 
-      {!draft && !loading && (
-        <div className="job-empty">
-          <p className="job-empty-title">上传简历后开始编辑</p>
-          <p className="job-empty-desc">会尝试拆出个人信息、教育、实习、项目与个人经历，并保留技能、奖项等原有板块。</p>
-        </div>
-      )}
-
       {draft && (
         <div className="resume-document">
           <ResumeOverview parsed={draft.parsed} />
+          {/* S60 价值闭环：只有真的解析出内容才显示四项收益与两个主行动 */}
+          {printable.length > 0 && (
+            <section className="resume-value" aria-labelledby="resume-value-title">
+              <div className="resume-value-head">
+                <h3 id="resume-value-title">解析完成，你现在可以</h3>
+                <p>这四件事都用这份简历直接做；推荐区就在价值卡下方。</p>
+              </div>
+              <ul className="resume-value-list">
+                {RESUME_VALUE_ITEMS.map((item) => (
+                  <li className="resume-value-item" key={item.title}>
+                    <strong>{item.title}</strong>
+                    <span>{item.detail}</span>
+                  </li>
+                ))}
+              </ul>
+              <div className="resume-value-actions">
+                <button type="button" className="resume-upload-btn" onClick={() => onNavigate?.('jobs')}>
+                  看推荐岗位
+                </button>
+                <button type="button" className="filter-reset" onClick={() => onNavigate?.('cluster')}>
+                  去决策集群
+                </button>
+              </div>
+            </section>
+          )}
           <ResumeRecommendPanel
             resumeText={serializeResume(draft.sections, 'text')}
             education={education}

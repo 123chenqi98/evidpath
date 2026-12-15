@@ -1,330 +1,242 @@
-// S21 网申助手页（S27 双品牌化 / S28a 档案本地化）：品牌切换教学区 + 档案字段一键复制区。
+// S60 网申助手页：可视化四节点链路 + 品牌卡切换 + 档案完善度卡（不再提供任何复制能力）。
 // 纪律：
-// 1. S28a 起事实源为浏览器本地档案库 browserProfileStore（订阅 + 挂载水合）；本地无档案时防御性调
-//    src/lib/api.ts 的 fetchCurrentCandidate 拉种子初始化，保留三态 + cancelled-flag + 失败可重试，本组件不出现直接 fetch。
-// 2. 字段映射/全文拼装/双品牌教学步骤/官方链接全部委托 applyKitModel 纯函数与常量；复制只消费 clipboard.copyText 零依赖封装。
-// 3. 复制反馈与品牌切换只活在组件内存，不写 storage；反馈槽位固定宽度，复制前后按钮行与页面几何零位移；卸载清理全部 timer。
-import { useEffect, useRef, useState } from 'react';
-import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
-import { fetchCurrentCandidate } from '@/lib/api';
+// 1. 事实源为浏览器本地档案库 browserProfileStore（订阅 + 挂载读取）；本页不触网、不写 storage。
+// 2. 链路节点、品牌文案、官方入口与完善度判定全部委托 applyKitModel 纯函数与常量；本组件只做渲染。
+// 3. 示意图全部内联 SVG（只用既有 :root token 上色），不引入外部图片或字体；
+//    外链点击只在本组件，统一 target=_blank + rel=noopener noreferrer。
+// 4. 品牌切换与链路展开只活在组件内存；去简历页复用站内既有地址化导航 goToResume，不另起第二套路由。
+import { useEffect, useState } from 'react';
 import { browserProfileStore } from '@/features/profile/profileStore';
+import { goToResume } from '@/components/jobPicker/decisionContext';
 import type { Candidate } from '@/types';
 import {
   APPLY_BRANDS,
-  buildCopyFields,
-  buildFullProfileText,
+  buildProfileCompleteness,
   getApplyBrand,
 } from './applyKitModel';
-import type { ApplyBrandKey } from './applyKitModel';
-import { copyText } from './clipboard';
+import type { ApplyBrandKey, ApplyChainIllustration } from './applyKitModel';
 
-/** 成功反馈停留时长（ms），落在任务书要求的 1.5–2 秒区间 */
-const COPY_FEEDBACK_MS = 1800;
-
-// S28a 组件层时钟：ISO 字符串注入本地档案库；profileStore 模块自身不引用 Date
+// 组件层时钟：ISO 字符串注入本地档案库；profileStore 模块自身不引用 Date
 const defaultProfileClock = () => new Date().toISOString();
 
-type CopyFeedbackKind = 'success' | 'error';
+/** 浏览器窗口示意骨架：四个节点共用同一套窗口语言，差异只在窗内内容 */
+function BrowserChrome() {
+  return (
+    <>
+      <rect x="8" y="8" width="144" height="80" rx="8" className="apply-art-frame" />
+      <line x1="8" y1="26" x2="152" y2="26" className="apply-art-line" />
+      <circle cx="18" cy="17" r="2.2" className="apply-art-dot" />
+      <circle cx="26" cy="17" r="2.2" className="apply-art-dot" />
+      <circle cx="34" cy="17" r="2.2" className="apply-art-dot" />
+      <rect x="44" y="13" width="62" height="9" rx="4.5" className="apply-art-field" />
+    </>
+  );
+}
+
+const ART_LABEL: Record<ApplyChainIllustration, string> = {
+  extension: '示意图：浏览器工具栏出现扩展图标',
+  browser: '示意图：浏览器窗口打开招聘官网',
+  fields: '示意图：表单字段被扩展高亮填充',
+  submit: '示意图：核对无误后点击提交',
+};
+
+/** 四张内联 SVG 示意图：扩展图标 / 浏览器窗口 / 表单字段高亮 / 提交按钮 */
+function ChainIllustration({ kind }: { kind: ApplyChainIllustration }) {
+  return (
+    <svg
+      className="apply-chain-art"
+      viewBox="0 0 160 96"
+      role="img"
+      aria-label={ART_LABEL[kind]}
+      focusable="false"
+    >
+      <BrowserChrome />
+      {kind === 'extension' && (
+        <>
+          <rect x="126" y="12" width="16" height="11" rx="3" className="apply-art-accent-soft" />
+          <path d="M131 17.5h6" className="apply-art-accent-line" />
+          <path d="M108 44c6-7 12-12 17-15" className="apply-art-dashed" />
+          <path d="M122 26l6 1-3-5" className="apply-art-accent-line" />
+          <rect x="38" y="36" width="72" height="44" rx="6" className="apply-art-card" />
+          <rect x="50" y="44" width="22" height="22" rx="5" className="apply-art-accent-soft" />
+          <path d="M61 48v14M54 55h14" className="apply-art-accent-line" />
+          <rect x="82" y="47" width="20" height="5" rx="2.5" className="apply-art-block" />
+          <rect x="82" y="57" width="14" height="4" rx="2" className="apply-art-block" />
+        </>
+      )}
+      {kind === 'browser' && (
+        <>
+          <rect x="20" y="34" width="120" height="14" rx="4" className="apply-art-accent-soft" />
+          <rect x="26" y="38" width="42" height="6" rx="3" className="apply-art-inner-bar" />
+          <rect x="20" y="54" width="80" height="6" rx="3" className="apply-art-block" />
+          <rect x="20" y="64" width="64" height="6" rx="3" className="apply-art-block" />
+          <rect x="20" y="74" width="80" height="6" rx="3" className="apply-art-block" />
+          <rect x="110" y="52" width="30" height="28" rx="5" className="apply-art-card" />
+          <path d="M116 60h18M116 66h12M116 72h16" className="apply-art-muted-line" />
+        </>
+      )}
+      {kind === 'fields' && (
+        <>
+          <rect x="16" y="34" width="92" height="14" rx="3" className="apply-art-field" />
+          <rect x="16" y="54" width="92" height="14" rx="3" className="apply-art-field-active" />
+          <path d="M21 61l3 3 5-6" className="apply-art-check" />
+          <rect x="34" y="59" width="64" height="5" rx="2.5" className="apply-art-inner-bar" />
+          <rect x="16" y="74" width="92" height="10" rx="3" className="apply-art-field" />
+          <rect x="118" y="32" width="30" height="54" rx="5" className="apply-art-card" />
+          <circle cx="133" cy="42" r="5.5" className="apply-art-accent-soft" />
+          <path d="M130.5 42l2 2 3.5-4" className="apply-art-check" />
+          <path d="M122 54h20M122 60h14M122 66h18M122 72h10" className="apply-art-muted-line" />
+        </>
+      )}
+      {kind === 'submit' && (
+        <>
+          <rect x="16" y="34" width="70" height="12" rx="3" className="apply-art-field" />
+          <path d="M90 40l3 3 5-6" className="apply-art-check" />
+          <rect x="16" y="52" width="70" height="12" rx="3" className="apply-art-field" />
+          <path d="M90 58l3 3 5-6" className="apply-art-check" />
+          <rect x="16" y="72" width="46" height="6" rx="3" className="apply-art-block" />
+          <rect x="84" y="66" width="52" height="18" rx="5" className="apply-art-primary-fill" />
+          <text x="110" y="78" textAnchor="middle" className="apply-art-on-primary">
+            提交
+          </text>
+          <circle cx="134" cy="40" r="7" className="apply-art-accent-soft" />
+          <path d="M130.5 40l2.5 2.5 4.5-5" className="apply-art-check" />
+        </>
+      )}
+    </svg>
+  );
+}
 
 export function ApplyKit() {
   const [profile, setProfile] = useState<Candidate | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [reloadTick, setReloadTick] = useState(0);
-  // 反馈按字段 key（含区块头 'full'）独立维护，槽位常渲染、仅文案变化
-  const [feedback, setFeedback] = useState<Record<string, CopyFeedbackKind>>({});
-  const timersRef = useRef<number[]>([]);
-  // S27 品牌切换：纯内存态、默认牛客，刷新回默认是预期；不写 localStorage/sessionStorage
+  // 品牌切换：纯内存态、默认牛客；默认选中保证链路区永远有内容，不出现空面板
   const [brandKey, setBrandKey] = useState<ApplyBrandKey>('nowcoder');
   const activeBrand = getApplyBrand(brandKey);
-  // S38：品牌 tab 按钮 ref 集合，roving tabindex 下方向键移动 DOM 焦点用；仅持有两个按钮，不做全文档 querySelector
-  const brandTabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const completeness = buildProfileCompleteness(profile);
 
-  // S38：WAI-ARIA Tabs（automatic activation）——方向键/Home/End 移动焦点即选中，首尾循环；
-  // 与鼠标点击共用同一 setBrandKey，不分叉两套状态；普通 Tab/Shift+Tab 不拦截，走 roving tabindex 自然进出
-  function handleBrandTabKeyDown(event: ReactKeyboardEvent<HTMLButtonElement>, index: number) {
-    const lastIndex = APPLY_BRANDS.length - 1;
-    let nextIndex: number;
-    switch (event.key) {
-      case 'ArrowRight':
-        nextIndex = index === lastIndex ? 0 : index + 1;
-        break;
-      case 'ArrowLeft':
-        nextIndex = index === 0 ? lastIndex : index - 1;
-        break;
-      case 'Home':
-        nextIndex = 0;
-        break;
-      case 'End':
-        nextIndex = lastIndex;
-        break;
-      default:
-        return;
-    }
-    event.preventDefault();
-    const targetBrand = APPLY_BRANDS[nextIndex];
-    setBrandKey(targetBrand.key);
-    brandTabRefs.current[targetBrand.key]?.focus();
-  }
-
-  // 档案三态：挂载与手动重载优先读浏览器本地档案，本地缺失时防御性拉种子初始化；
-  // cancelled-flag 防竞态，失败可重试
-  useEffect(() => {
-    let cancelled = false;
-    const store = browserProfileStore.init(defaultProfileClock);
-    setLoading(true);
-    setError(null);
-    (async () => {
-      try {
-        let next = store.getProfile();
-        if (!next) {
-          const response = await fetchCurrentCandidate();
-          if (cancelled) return;
-          store.saveProfile(response.item);
-          next = response.item;
-        }
-        if (!cancelled) setProfile(next);
-      } catch (err: unknown) {
-        if (!cancelled) setError(err instanceof Error ? err.message : '档案加载失败，请刷新重试');
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [reloadTick]);
-
-  // S28a 订阅本地档案：简历页保存校正/恢复默认后本页字段自动同步，无需手动重载
+  // 本地档案订阅：简历页保存校正后本页完善度自动同步，无需手动重载
   useEffect(() => {
     const store = browserProfileStore.init(defaultProfileClock);
+    setProfile(store.getProfile());
     return store.subscribe(() => {
       setProfile(store.getProfile());
     });
   }, []);
 
-  // 卸载清理全部反馈 timer，杜绝卸载后 setState
-  useEffect(() => {
-    const timers = timersRef.current;
-    return () => {
-      timers.forEach((timer) => window.clearTimeout(timer));
-    };
-  }, []);
-
-  async function handleCopy(key: string, text: string) {
-    const ok = await copyText(text);
-    setFeedback((prev) => ({ ...prev, [key]: ok ? 'success' : 'error' }));
-    if (ok) {
-      const timer = window.setTimeout(() => {
-        setFeedback((prev) => {
-          if (!(key in prev)) return prev;
-          const next = { ...prev };
-          delete next[key];
-          return next;
-        });
-      }, COPY_FEEDBACK_MS);
-      timersRef.current.push(timer);
-    }
-  }
-
-  // S37：反馈文案携带字段名，aria-live 槽位播报时可分清具体字段（槽位固定宽度，视觉几何不变）
-  function feedbackText(key: string, label: string): string {
-    const kind = feedback[key];
-    if (kind === 'success') return `已复制${label}`;
-    if (kind === 'error') return `${label}复制失败，请手动选择`;
-    return '';
-  }
-
-  function feedbackClassName(key: string): string {
-    return feedback[key] === 'error'
-      ? 'apply-kit-feedback apply-kit-feedback-error'
-      : 'apply-kit-feedback';
-  }
-
-  const fields = profile ? buildCopyFields(profile) : [];
-  const fullText = buildFullProfileText(fields);
-  const hasNonEmptyField = fields.some((field) => field.value !== '');
+  const profileHint = completeness.complete
+    ? '姓名、学历、届别、目标方向、技能与经历都已保存，扩展填充后可逐项对照。'
+    : profile === null
+      ? '还没有保存过求职档案：上传一次 PDF 并保存后，这里会显示具体缺哪几项。'
+      : `还缺 ${completeness.missingLabels.join('、')}，补齐后扩展填充与岗位评分都会更准。`;
 
   return (
     <section className="apply-kit">
-      {/* ---- 插件教学区（S27 双品牌切换） ---- */}
+      <div className="job-pool-head">
+        <h2>网申助手</h2>
+        <p>四步走完一次网申，下方链路写清每一步在页面上会发生什么。</p>
+      </div>
+
       <div className="apply-kit-guide">
-        <div className="job-pool-head">
-          <h3>{activeBrand.name} · 插件教学与档案一键复制</h3>
-          <p>
-            切换品牌查看对应第三方扩展的官方入口与五步教学；本页只提供教学指引与档案字段复制工具，不开发、不打包、不联动任何浏览器插件。
-          </p>
+        <div className="apply-kit-guide-head">
+          <h3>网申链路</h3>
+          <p>先选浏览器里装的扩展，再按四步走；品牌切换会同步更新链路文案与官方入口。</p>
         </div>
 
-        <div
-          className="apply-kit-brand-tabs"
-          role="tablist"
-          aria-label="网申助手品牌切换"
-          aria-orientation="horizontal"
-        >
-          {APPLY_BRANDS.map((brand, index) => (
-            <button
-              key={brand.key}
-              ref={(el) => {
-                brandTabRefs.current[brand.key] = el;
-              }}
-              id={`apply-kit-tab-${brand.key}`}
-              type="button"
-              role="tab"
-              aria-selected={brand.key === activeBrand.key}
-              aria-controls={`apply-kit-panel-${brand.key}`}
-              // S38 roving tabindex：仅选中品牌入 Tab 序列（整个 tablist 只停一次），其余 -1 靠方向键到达
-              tabIndex={brand.key === activeBrand.key ? 0 : -1}
-              className={`apply-kit-brand-tab${
-                brand.key === activeBrand.key ? ' apply-kit-brand-tab-active' : ''
-              }`}
-              // 阻止鼠标点击产生焦点滚动，保证切换前后 scrollY 零位移（键盘 Tab 焦点不受影响）
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => setBrandKey(brand.key)}
-              onKeyDown={(event) => handleBrandTabKeyDown(event, index)}
-            >
-              {brand.tabLabel}
-            </button>
-          ))}
+        <div className="apply-kit-brand-cards" role="group" aria-label="网申助手品牌切换">
+          {APPLY_BRANDS.map((brand) => {
+            const active = brand.key === activeBrand.key;
+            return (
+              <button
+                key={brand.key}
+                type="button"
+                aria-pressed={active}
+                className={`apply-kit-brand-card${active ? ' apply-kit-brand-card-active' : ''}`}
+                // 阻止鼠标点击产生焦点滚动，保证切换前后 scrollY 零位移（键盘焦点不受影响）
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => setBrandKey(brand.key)}
+              >
+                <span className="apply-kit-brand-card-name">{brand.shortName}</span>
+                <span className="apply-kit-brand-card-hint">{brand.cardHint}</span>
+              </button>
+            );
+          })}
         </div>
 
-        {/* 两个关联目标始终存在；未选中面板隐藏且没有可聚焦的内容。 */}
-        {APPLY_BRANDS.filter((brand) => brand.key !== activeBrand.key).map((brand) => (
-          <div
-            key={brand.key}
-            role="tabpanel"
-            id={`apply-kit-panel-${brand.key}`}
-            aria-labelledby={`apply-kit-tab-${brand.key}`}
-            hidden
-          />
-        ))}
-        <div
-          key={activeBrand.key}
-          role="tabpanel"
-          id={`apply-kit-panel-${activeBrand.key}`}
-          aria-labelledby={`apply-kit-tab-${activeBrand.key}`}
-          tabIndex={0}
-        >
-          <ol className="apply-kit-steps">
-            {activeBrand.guideSteps.map((step, index) => (
-              <li className="apply-kit-step" key={step.title}>
-                <span className="apply-kit-step-index" aria-hidden="true">
-                  {index + 1}
-                </span>
-                <div className="apply-kit-step-body">
-                  <h4>{step.title}</h4>
-                  <p>{step.desc}</p>
+        <ol className="apply-chain" aria-label={`${activeBrand.name} 四步网申链路`}>
+          {activeBrand.chain.map((node, index) => (
+            <li className="apply-chain-node" key={node.key}>
+              <span className="apply-chain-index" aria-hidden="true">
+                {index + 1}
+              </span>
+              <div className="apply-chain-body">
+                <h4>{node.title}</h4>
+                <p>{node.desc}</p>
+                <div className="apply-chain-art-wrap">
+                  <ChainIllustration kind={node.illustration} />
                 </div>
-              </li>
-            ))}
-          </ol>
+                <p className="apply-chain-expect">
+                  <span className="apply-chain-expect-label">这一步你会看到</span>
+                  {node.expect}
+                </p>
+              </div>
+              {index < activeBrand.chain.length - 1 && (
+                <span className="apply-chain-arrow" aria-hidden="true" />
+              )}
+            </li>
+          ))}
+        </ol>
 
-          <p className="apply-kit-notice">
-            牛客网申助手与 NextOffer 网申一键填表均为第三方浏览器扩展，本页仅提供其官方入口与教学说明，不开发、不打包、不联动任何插件；安装前请自行评估扩展的权限、评价与隐私政策。
-          </p>
+        <p className="apply-kit-notice">
+          两个扩展均为第三方产品：本站只给官方入口与步骤说明，安装前请自行评估权限、评价与隐私政策。
+        </p>
 
-          <div className="apply-kit-store-grid">
-            <a
-              className="apply-kit-store-card"
-              href={activeBrand.storeUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <span className="apply-kit-store-label">{activeBrand.name} · Chrome 网上应用店</span>
-              <span className="apply-kit-store-hint">{activeBrand.storeHint}</span>
-              <span className="apply-kit-store-go">前往 Chrome 商店 ↗</span>
-            </a>
-            <a
-              className="apply-kit-store-card"
-              href={activeBrand.introUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <span className="apply-kit-store-label">{activeBrand.name} · 官方教学页</span>
-              <span className="apply-kit-store-hint">{activeBrand.introHint}</span>
-              <span className="apply-kit-store-go">查看官方教学 ↗</span>
-            </a>
-          </div>
+        <div className="apply-kit-store-grid">
+          <a
+            className="apply-kit-store-card"
+            href={activeBrand.storeUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <span className="apply-kit-store-label">{activeBrand.name} · Chrome 网上应用店</span>
+            <span className="apply-kit-store-hint">{activeBrand.storeHint}</span>
+            <span className="apply-kit-store-go">前往 Chrome 商店 ↗</span>
+          </a>
+          <a
+            className="apply-kit-store-card"
+            href={activeBrand.introUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <span className="apply-kit-store-label">{activeBrand.name} · 官方教学页</span>
+            <span className="apply-kit-store-hint">{activeBrand.introHint}</span>
+            <span className="apply-kit-store-go">查看官方教学 ↗</span>
+          </a>
         </div>
       </div>
 
-      {/* ---- 档案字段一键复制区 ---- */}
-      <div className="apply-kit-copy">
-        <div className="job-pool-head">
-          <h3>档案字段一键复制</h3>
-          <p>
-            内容来自「我的档案」已保存数据（保存在本机浏览器的本地档案）；复制仅写入本机剪贴板，不会上传任何第三方。
-          </p>
-          <div className="apply-kit-copy-head-row">
-            <span className={feedbackClassName('full')} aria-live="polite">
-              {feedbackText('full', '全部档案')}
+      {/* ---- 档案完善度：只回答「完整 / 缺什么」，不提供任何复制 ---- */}
+      <div className="apply-kit-profile">
+        <div className="apply-kit-profile-main">
+          <div className="apply-kit-profile-head">
+            <h3 className="apply-kit-profile-title">档案完善度</h3>
+            <span
+              className={`apply-kit-profile-pill${
+                completeness.complete ? ' apply-kit-profile-pill-ok' : ''
+              }`}
+            >
+              {completeness.complete ? '已完善' : '未完善'}
             </span>
-            <button
-              type="button"
-              className="filter-reset"
-              disabled={!hasNonEmptyField}
-              // 阻止鼠标点击产生焦点滚动，保证点击前后 scrollY 零位移（键盘 Tab 焦点不受影响）
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => void handleCopy('full', fullText)}
-            >
-              复制全部档案
-            </button>
           </div>
+          <p className="apply-kit-profile-hint">{profileHint}</p>
         </div>
-
-        {loading && <div className="drawer-status">正在加载已保存档案…</div>}
-
-        {!loading && error && (
-          <div className="catalog-banner catalog-banner-error" role="alert">
-            <strong>档案加载失败</strong>
-            <span>{error}</span>
-            <button
-              type="button"
-              className="filter-reset"
-              onClick={() => setReloadTick((tick) => tick + 1)}
-            >
-              重新加载
-            </button>
-          </div>
-        )}
-
-        {!loading && !error && profile && (
-          <ul className="apply-kit-field-list">
-            {fields.map((field) => (
-              <li key={field.key} className="apply-kit-field-card">
-                <div className="apply-kit-field-main">
-                  <span className="apply-kit-field-label">{field.label}</span>
-                  <span
-                    className={
-                      field.value === ''
-                        ? 'apply-kit-field-value apply-kit-field-empty'
-                        : 'apply-kit-field-value'
-                    }
-                  >
-                    {field.value === '' ? '暂无内容' : field.value}
-                  </span>
-                </div>
-                <div className="apply-kit-field-actions">
-                  <span className={feedbackClassName(field.key)} aria-live="polite">
-                    {feedbackText(field.key, field.label)}
-                  </span>
-                  <button
-                    type="button"
-                    className="resume-upload-btn"
-                    // S37：视觉文字仍为「复制」，aria-label 补全字段名，读屏单独浏览按钮可区分字段且盒尺寸不变
-                    aria-label={`复制${field.label}`}
-                    disabled={field.value === ''}
-                    // 同上：鼠标点击不抢焦点、不引发滚动位移，键盘 Tab 焦点不受影响
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={() => void handleCopy(field.key, field.value)}
-                  >
-                    复制
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
+        <button
+          type="button"
+          className="resume-upload-btn"
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={goToResume}
+        >
+          去简历页{completeness.complete ? '查看' : '完善'}
+        </button>
       </div>
     </section>
   );
