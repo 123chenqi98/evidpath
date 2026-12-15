@@ -14,6 +14,7 @@ import { ENGINE_VERSION } from './scoring/scoringConstants.js';
 import { getPlan, getInterview } from './planning/planningLlmClient.js';
 import { createApplicationStore, ApplicationStoreError } from './applications/store.js';
 import { IllegalStatusTransitionError } from './applications/statusMachine.js';
+import { assembleApplicationView } from './applications/applicationView.js';
 import { createCandidateStore } from './candidate/store.js';
 import {
   CandidateStoreError,
@@ -21,7 +22,7 @@ import {
   isCandidateFilled,
   validateCandidate,
 } from './candidate/profileRules.js';
-import { markMatchGenerated, getGeneratedDecision } from './applications/matchRegistry.js';
+import { markMatchGenerated } from './applications/matchRegistry.js';
 import {
   buildBattlePack,
   ClusterStageError,
@@ -106,23 +107,6 @@ if (auth.enabled) {
 // 简历解析双入口：application/json 走档案规则，application/pdf 走本地 pdfjs 提取
 app.use(express.json({ limit: '2mb' }));
 app.use(express.raw({ type: 'application/pdf', limit: '5mb' }));
-
-// 只读联表拼装：岗位标题/城市放进 job 嵌套对象，不改 Application 本体；
-// S56 起岗位事实源是聚合目录快照，标题/城市按 jobId 从目录补齐。
-// decision 角标仅对本进程内已生成过 MatchResult 的岗位出现。
-function assembleApplicationView(record, catalogItems = []) {
-  const job = catalogItems.find((item) => item.id === record.jobId);
-  const jobRef = {
-    jobId: record.jobId,
-    title: job ? job.title : null,
-    city: job ? job.city : null,
-  };
-  const decision = getGeneratedDecision(record.jobId);
-  if (decision !== undefined) {
-    jobRef.decision = decision;
-  }
-  return { ...record, job: jobRef };
-}
 
 // 新接口统一错误信封 {error:{code,message}}，状态码按 code 映射
 function sendApplicationError(res, err) {

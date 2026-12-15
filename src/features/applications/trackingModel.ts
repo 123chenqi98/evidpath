@@ -6,12 +6,16 @@
 //    其余节点 timestamp 一律 null，服务端无事件历史表，严禁伪造任何逐段时间戳。
 // 4. 追踪页列表与首页「今日待办」预览共用同一份 TrackingEntry 结构与同一套排序/截断函数，
 //    禁止两个页面各自再写一份映射或第二套待办列表。
+// 5. S59b：目录 title 是「岗位A,岗位B,...」长串，条目内统一压缩为「首个岗位名 等 N 项」，
+//    拆分与压缩分别复用 clusterConstants / jobPickerModel 的既有纯函数，不声明第二份规则。
 import type {
   ApplicationStatus,
   ApplicationView,
   DashboardTodo,
   MatchDecision,
 } from '@/types';
+import { formatJobTitleSummary } from '@/components/jobPicker/jobPickerModel';
+import { splitJobTitleItems } from '@/features/cluster/clusterConstants';
 import { STATUS_ORDER, STATUS_TRANSITIONS, isTerminal, nextPrimaryStatus } from './transitions';
 
 /** 主链五态：直接截取 STATUS_ORDER 前 5 态（待投递→已投递→笔试→面试中→Offer） */
@@ -154,12 +158,24 @@ function createEntry(input: TrackingEntryInput): TrackingEntry {
   };
 }
 
+/**
+ * 岗位名展示压缩：目录 title 常见「技术管理,经营管理,工程管理,...」长串，
+ * 列表只展示首个岗位名，多于一项时追加「等 N 项」；空串/空白串一律回 null，
+ * 由组件回落展示 jobId，绝不补造岗位名。
+ */
+function displayJobTitle(title: string | null | undefined): string | null {
+  if (typeof title !== 'string') return null;
+  const items = splitJobTitleItems(title);
+  if (items.length === 0) return null;
+  return formatJobTitleSummary(items[0], items.length);
+}
+
 /** GET /api/applications 记录 → 统一条目 */
 export function entryFromApplication(item: ApplicationView): TrackingEntry {
   return createEntry({
     id: item.id,
     jobId: item.jobId,
-    title: item.job?.title ?? null,
+    title: displayJobTitle(item.job?.title),
     company: item.job?.company ?? null,
     status: item.status,
     note: item.note ?? '',
@@ -176,7 +192,7 @@ export function entryFromTodo(todo: DashboardTodo): TrackingEntry {
   return createEntry({
     id: todo.applicationId,
     jobId: todo.jobId,
-    title: todo.title ?? null,
+    title: displayJobTitle(todo.title),
     company: null,
     status: todo.status,
     note: todo.note ?? '',

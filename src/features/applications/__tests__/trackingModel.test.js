@@ -303,6 +303,52 @@ describe('entryFromApplication 条目归一', () => {
   });
 });
 
+// ---- S59b 岗位长串压缩：列表只展示首个岗位名 + 等 N 项 ----
+
+describe('岗位长串压缩', () => {
+  const LONG_TITLE = '技术管理,经营管理,工程管理,职能管理,贸易方向';
+
+  it('逗号分隔长 title 压缩为「首个岗位名 等 N 项」', () => {
+    const entry = entryFromApplication(
+      createView({ job: { jobId: 'JOB-001', title: LONG_TITLE, city: '杭州', company: '示例科技' } }),
+    );
+
+    expect(entry.title).toBe('技术管理 等 5 项');
+    expect(entry.company).toBe('示例科技');
+  });
+
+  it('顿号/分号/中文逗号同属分隔符，与岗位池拆分口径一致', () => {
+    const entry = entryFromApplication(
+      createView({ job: { jobId: 'JOB-001', title: '数据分析，数据研发、数据产品；BI 分析', city: '杭州' } }),
+    );
+
+    expect(entry.title).toBe('数据分析 等 4 项');
+  });
+
+  it('短 title 不压缩，也不追加「等 N 项」后缀', () => {
+    const entry = entryFromApplication(createView());
+
+    expect(entry.title).toBe('前端开发工程师');
+  });
+
+  it('首页待办 title 走同一压缩规则，两页展示一致', () => {
+    const entry = entryFromTodo(createTodo({ title: LONG_TITLE }));
+
+    expect(entry.title).toBe('技术管理 等 5 项');
+    expect(entry.title).toBe(
+      entryFromApplication(
+        createView({ job: { jobId: 'JOB-001', title: LONG_TITLE, city: '杭州', company: '示例科技' } }),
+      ).title,
+    );
+  });
+
+  it('空串/纯空白 title 回 null，由组件回落展示 jobId，不补造岗位名', () => {
+    expect(entryFromApplication(createView({ job: { jobId: 'JOB-001', title: '  ', city: null } })).title).toBeNull();
+    expect(entryFromTodo(createTodo({ title: '' })).title).toBeNull();
+    expect(entryFromTodo(createTodo({ title: null })).title).toBeNull();
+  });
+});
+
 describe('entryFromTodo 待办归一', () => {
   it('待办只带既有字段：company/appliedAt/updatedAt 一律 null，不补造时间与公司', () => {
     const entry = entryFromTodo(createTodo());
