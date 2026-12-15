@@ -44,8 +44,11 @@ export interface ClusterBlueprint {
   stages: ClusterBlueprintStage[];
 }
 
+/** S58 响应来源：S56 起真实岗位与夹具岗位同链路，服务端按来源回传 real_catalog */
+export type ClusterResponseSource = 'real_catalog' | 'fictional_seed';
+
 export interface ClusterBlueprintResponse {
-  source: 'fictional_seed';
+  source: ClusterResponseSource;
   engineVersion: string;
   item: ClusterBlueprint;
 }
@@ -128,7 +131,7 @@ export interface ClusterStageResult {
 }
 
 export interface ClusterStageResponse {
-  source: 'fictional_seed';
+  source: ClusterResponseSource;
   engineVersion: string;
   degraded: boolean;
   degradeReason: ClusterStageResult['degradeReason'];
@@ -150,7 +153,7 @@ export interface BattlePack {
 }
 
 export interface BattlePackResponse {
-  source: 'fictional_seed';
+  source: ClusterResponseSource;
   engineVersion: string;
   degraded: boolean;
   item: BattlePack;

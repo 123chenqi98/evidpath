@@ -7,12 +7,15 @@ import {
   nextAutoApproveStep,
   nextStageKey,
 } from './clusterReducer';
-import { buildClusterJobOptions } from './clusterConstants';
 import { ClusterRunBar } from './ClusterRunBar';
 import { ClusterSteps } from './ClusterSteps';
 import { ClusterAgentCard } from './ClusterAgentCard';
 import { ClusterGate } from './ClusterGate';
+import { ClusterJobSummary } from './ClusterJobSummary';
 import { BattlePackPanel } from './BattlePackPanel';
+import { JobPicker } from '@/components/jobPicker/JobPicker';
+import { formatPickerJobSummary } from '@/components/jobPicker/jobPickerModel';
+import { goToResume, readDecisionProfileReady } from '@/components/jobPicker/decisionContext';
 import { markOnboardingStep } from '@/features/onboarding/onboardingStore';
 
 export interface ClusterLaunchSignal {
@@ -41,6 +44,8 @@ export function ClusterWorkbench({ launchSignal }: ClusterWorkbenchProps) {
   // S50 快速模式：仅内存态开关，默认关闭即逐阶段人工签批；不写 localStorage、不新增路由
   const [autoApprove, setAutoApprove] = useState(false);
   const [autoNotice, setAutoNotice] = useState<string | null>(null);
+  // S58 档案就绪：无档案时链路保留但不发任何阶段请求，顶部给出去简历页的 CTA
+  const [profileReady] = useState(() => readDecisionProfileReady());
   const inflightRef = useRef(false);
 
   // S17 聚合岗位目录：挂载时调 fetchJobs()，cancelled-flag 三态范式与 JobPool 一致
@@ -66,26 +71,21 @@ export function ClusterWorkbench({ launchSignal }: ClusterWorkbenchProps) {
   }, [reloadTick]);
 
   const selectedJob = jobs.find((job) => job.id === state.jobId) ?? null;
-  const isRemote = selectedJob?.origin?.kind === 'remote';
-  // S47：下拉文本统一由纯函数压缩，value 仍是原始 jobId（提交给引擎的身份不变）
-  const jobOptions = useMemo(() => buildClusterJobOptions(jobs), [jobs]);
-  const selectedOption = jobOptions.find((option) => option.jobId === state.jobId) ?? null;
 
-  // 默认选中：JOB-001 优先 → 第一个非远程岗 → 第一项；仅当当前 jobId 不在目录中时兜底，不覆盖用户选择
+  // 默认选中：目录第一项；仅当当前 jobId 不在目录中时兜底，不覆盖用户选择
   useEffect(() => {
     if (jobs.length === 0) return;
     if (jobs.some((job) => job.id === state.jobId)) return;
-    const preferred =
-      jobs.find((job) => job.id === 'JOB-001') ??
-      jobs.find((job) => job.origin?.kind !== 'remote') ??
-      jobs[0];
+    const preferred = jobs[0];
     if (!preferred) return;
     setEvidenceOpen(false);
     setRejectReason('');
+    setAutoApprove(false);
+    setAutoNotice(null);
     dispatch({ type: 'select_job', jobId: preferred.id });
   }, [jobs, state.jobId]);
 
-  // 岗位抽屉入口：收到信号后切换岗位并重置整条流水线（信号只可能携带种子岗 id）
+  // 岗位抽屉入口：收到信号后切换岗位并重置整条流水线（信号携带真实岗位 id）
   useEffect(() => {
     if (launchSignal) {
       setEvidenceOpen(false);
@@ -99,9 +99,9 @@ export function ClusterWorkbench({ launchSignal }: ClusterWorkbenchProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [launchSignal?.at]);
 
-  // 蓝图随岗位拉取：远程岗/未选中岗直接跳过，保证不发出任何 /api/cluster/* 请求（含 404）
+  // 蓝图随岗位拉取：真实岗位与夹具岗位同链路，未选中岗直接跳过，保证不发任何 /api/cluster/* 请求
   useEffect(() => {
-    if (!selectedJob || isRemote) {
+    if (!selectedJob) {
       setBlueprint(null);
       setBlueprintLoading(false);
       setBlueprintError(null);
@@ -123,7 +123,7 @@ export function ClusterWorkbench({ launchSignal }: ClusterWorkbenchProps) {
     return () => {
       cancelled = true;
     };
-  }, [state.jobId, selectedJob, isRemote]);
+  }, [state.jobId, selectedJob]);
 
   // 切换回看/推进阶段时清空驳回草稿，避免理由串台
   useEffect(() => {
@@ -131,6 +131,8 @@ export function ClusterWorkbench({ launchSignal }: ClusterWorkbenchProps) {
   }, [state.activeStageKey]);
 
   async function executeStage(stageKey: ClusterStageKey) {
+    // S58 无档案不发请求：服务端会返回 profile_required，前端提前锁定，绝不产出无依据评分
+    if (!profileReady) return;
     // 防并发：门禁未批准前绝不自动下发，手动连点也只保留一个在途请求
     if (inflightRef.current) return;
     inflightRef.current = true;
@@ -197,13 +199,15 @@ export function ClusterWorkbench({ launchSignal }: ClusterWorkbenchProps) {
     setRejectReason('');
   }
 
-  function handleJobChange(event: React.ChangeEvent<HTMLSelectElement>) {
+  function handleJobPicked(ids: string[]) {
+    const nextJobId = ids[0];
+    if (!nextJobId || nextJobId === state.jobId) return;
     setEvidenceOpen(false);
     setRejectReason('');
     // S50 换岗即回到默认的逐阶段人工签批
     setAutoApprove(false);
     setAutoNotice(null);
-    dispatch({ type: 'select_job', jobId: event.target.value });
+    dispatch({ type: 'select_job', jobId: nextJobId });
   }
 
   function handleFocusStage(stageKey: ClusterStageKey) {
@@ -213,6 +217,7 @@ export function ClusterWorkbench({ launchSignal }: ClusterWorkbenchProps) {
   }
 
   function handleToggleAuto() {
+    if (!profileReady) return;
     const next = !autoApprove;
     setAutoApprove(next);
     setAutoNotice(
@@ -227,6 +232,12 @@ export function ClusterWorkbench({ launchSignal }: ClusterWorkbenchProps) {
   // 因此快速模式无法跳过任何一个阶段，也不会伪造阶段结果。
   useEffect(() => {
     if (!autoApprove) return;
+    // 档案缺失时不空转：立即退回人工模式，等档案完善后由用户重新开启
+    if (!profileReady) {
+      setAutoApprove(false);
+      setAutoNotice('档案未完善，已退出快速模式；请先保存求职档案。');
+      return;
+    }
     const step = nextAutoApproveStep(state);
     if (step.kind === 'run') {
       void executeStage(step.stageKey);
@@ -254,63 +265,64 @@ export function ClusterWorkbench({ launchSignal }: ClusterWorkbenchProps) {
     // executeStage/approveStage 每次渲染身份都变，但行为只依赖 state 快照；
     // 本 effect 只应在 autoApprove 或 state 变化时重入
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoApprove, state]);
+  }, [autoApprove, state, profileReady]);
 
   const activeStageKey = state.activeStageKey;
   const activeMeta = blueprint?.stages.find((item) => item.stageKey === activeStageKey) ?? null;
   const activeNode = state.stages[activeStageKey];
   const isLast = nextStageKey(activeStageKey) === null;
   const hasEvidence = (activeNode.result?.evidenceRefs.length ?? 0) > 0;
+  const catalogCountText = (catalog?.count ?? jobs.length).toLocaleString('zh-CN');
+
+  const jobPicker = useMemo(
+    () => (
+      <JobPicker
+        mode="single"
+        jobs={jobs}
+        selectedIds={selectedJob ? [selectedJob.id] : []}
+        onConfirm={handleJobPicked}
+        triggerLabel={selectedJob ? formatPickerJobSummary(selectedJob) : '搜索并选择岗位'}
+        triggerTitle={selectedJob?.title}
+        triggerClassName="cluster-picker-trigger"
+        ariaLabel="选择决策岗位"
+        dialogTitle="选择要决策的岗位"
+        disabled={catalogLoading || jobs.length === 0}
+      />
+    ),
+    // handleJobPicked 只依赖当前 jobId，随 state.jobId 重算即可
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [jobs, selectedJob, catalogLoading, state.jobId],
+  );
 
   return (
     <section className="cluster-workbench">
-      <div className="cluster-head-row">
-        <div className="cluster-head">
+      <header className="decision-head">
+        <div className="decision-head-copy">
           <h2>求职决策 Agent 集群</h2>
-          <p>主决策官按序调度五个子角色，每个阶段停在门禁：默认由你逐段人工签批，也可开快速模式自动签批；全程证据可回溯。</p>
+          <p>
+            选一个真实岗位，五个子角色按序交接：筛选、诊断、方案、面试、追踪；每阶段停在门禁，由你签批后才继续。
+          </p>
         </div>
-        {selectedJob && !isRemote && (
+        <div className="decision-head-actions">
           <button
             type="button"
-            className="cluster-btn cluster-btn-secondary cluster-reset-btn"
+            className="cluster-btn cluster-btn-secondary"
             onClick={handleResetChain}
+            disabled={!selectedJob}
           >
             重置本岗位链路
           </button>
-        )}
-      </div>
+        </div>
+      </header>
 
-      <div className="cluster-job-selector">
-        <label htmlFor="cluster-job-select">选择岗位</label>
-        {/* S47：远程岗位标题可能是 199 字符的岗位串，选项文本压缩为「公司 · 岗位首项 等 N 项」，
-            完整信息（岗位全称 · 公司（id）· 来源）保留在 title 属性与下方展示区 */}
-        <select
-          id="cluster-job-select"
-          className="filter-select"
-          value={state.jobId}
-          onChange={handleJobChange}
-          disabled={catalogLoading || jobs.length === 0}
-          title={selectedOption?.fullText}
-        >
-          {jobOptions.map((option) => (
-            <option key={option.jobId} value={option.jobId} title={option.fullText}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-        {selectedJob && (
-          <span className="cluster-job-meta">
-            {selectedJob.city} · {selectedJob.educationRequired} · {selectedJob.cohortRequired}
-            {isRemote && (
-              <span className="cluster-job-origin-tag">{selectedJob.origin?.sourceLabel}</span>
-            )}
-          </span>
-        )}
-        {selectedOption && (
-          <p className="cluster-job-full-title" title={selectedOption.fullText}>
-            当前岗位完整名称：{selectedOption.fullText}
-          </p>
-        )}
+      <div className="cluster-job-bar">
+        <div className="cluster-job-bar-main">
+          <span className="cluster-job-bar-label">已选岗位</span>
+          {jobPicker}
+        </div>
+        <p className="cluster-job-bar-hint">
+          从 <b>{catalogCountText}</b> 条岗位中按公司、岗位、城市、学历与招聘类型快速定位
+        </p>
       </div>
 
       {catalogLoading && (
@@ -335,19 +347,31 @@ export function ClusterWorkbench({ launchSignal }: ClusterWorkbenchProps) {
             </div>
           )}
 
-          {isRemote ? (
-            <div className="cluster-isolate-card" role="status">
-              <h3>真实招聘岗暂未接入集群界面</h3>
+          {!selectedJob ? (
+            <div className="decision-empty">
+              <h3>先选择一个岗位</h3>
               <p>
-                该岗位来自 27届网申汇总表快照。按当前版本边界，决策集群界面暂只开放内部测试岗位；
-                评分、对比与备战包接口已支持真实岗位，界面接入在后续版本开放。
-              </p>
-              <p className="cluster-isolate-guide">
-                可先在岗位抽屉中查看 JD 原文、结构化解析与官方投递入口。
+                岗位目录已就绪，从上方「已选岗位」条搜索并选定一个岗位，即可启动五阶段决策链路。
               </p>
             </div>
           ) : (
             <>
+              <ClusterJobSummary job={selectedJob} />
+
+              {!profileReady && (
+                <div className="cluster-profile-cta" role="status">
+                  <div className="cluster-profile-copy">
+                    <strong>先完善简历档案，才能生成有依据的评分</strong>
+                    <p>
+                      五阶段链路会保留但停在门禁；档案保存后回到本页，即可按真实引擎逐段执行并签批。
+                    </p>
+                  </div>
+                  <button type="button" className="cluster-btn cluster-btn-primary" onClick={goToResume}>
+                    去完善简历档案
+                  </button>
+                </div>
+              )}
+
               {blueprintLoading && (
                 <div className="cluster-panel-placeholder drawer-status">正在加载集群蓝图…</div>
               )}
@@ -363,6 +387,7 @@ export function ClusterWorkbench({ launchSignal }: ClusterWorkbenchProps) {
                     blueprint={blueprint}
                     state={state}
                     autoApprove={autoApprove}
+                    profileReady={profileReady}
                     autoNotice={autoNotice}
                     onToggleAuto={handleToggleAuto}
                   />
@@ -386,6 +411,7 @@ export function ClusterWorkbench({ launchSignal }: ClusterWorkbenchProps) {
                             isLast={isLast}
                             hasEvidence={hasEvidence}
                             evidenceOpen={evidenceOpen}
+                            profileReady={profileReady}
                             rejectReason={rejectReason}
                             onRejectReasonChange={setRejectReason}
                             onApprove={handleApprove}
@@ -405,6 +431,10 @@ export function ClusterWorkbench({ launchSignal }: ClusterWorkbenchProps) {
           )}
         </>
       )}
+
+      <p className="decision-footnote">
+        数据口径：岗位字段来自 27届网申汇总表快照；评分与证据仅在已保存档案时由确定性规则层生成，不返回无档案分数。
+      </p>
     </section>
   );
 }

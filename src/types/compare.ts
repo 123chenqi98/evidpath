@@ -74,9 +74,9 @@ export interface Comparison {
   allFailed: boolean;
 }
 
-/** POST /api/compare 响应信封 */
+/** POST /api/compare 响应信封（S56 起真实岗位可对比，服务端回传 real_catalog） */
 export interface ComparisonResponse {
-  source: 'fictional_seed';
+  source: 'real_catalog' | 'fictional_seed';
   engineVersion: string;
   degraded: boolean;
   degradeReason: string | null;

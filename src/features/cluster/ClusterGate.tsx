@@ -6,6 +6,8 @@ interface ClusterGateProps {
   isLast: boolean;
   hasEvidence: boolean;
   evidenceOpen: boolean;
+  /** S58 档案就绪：未完善档案时阶段执行与签批全部锁定，绝不产出无依据评分 */
+  profileReady: boolean;
   /** S17 驳回理由草稿，由工作台层持有（切换阶段自动清空） */
   rejectReason: string;
   onRejectReasonChange: (value: string) => void;
@@ -25,6 +27,7 @@ export function ClusterGate({
   isLast,
   hasEvidence,
   evidenceOpen,
+  profileReady,
   rejectReason,
   onRejectReasonChange,
   onApprove,
@@ -36,12 +39,20 @@ export function ClusterGate({
   const [rejectExpanded, setRejectExpanded] = useState(true);
   const reasonValid = rejectReason.trim().length >= 2;
   const showRejectPanel = node.status === 'blocked' || node.status === 'rejected';
+  // 无档案：执行/签批/驳回全部锁定，按钮文案与门禁状态不变，仅禁用并给出原因
+  const locked = !profileReady;
 
   return (
     <>
       <div className="cluster-gate" role="group" aria-label="阶段门禁操作">
         {node.status === 'pending' && (
-          <button type="button" className="cluster-btn cluster-btn-primary" onClick={onRun}>
+          <button
+            type="button"
+            className="cluster-btn cluster-btn-primary"
+            onClick={onRun}
+            disabled={locked}
+            title={locked ? '先完善简历档案，再运行阶段' : undefined}
+          >
             启动本阶段
           </button>
         )}
@@ -54,13 +65,31 @@ export function ClusterGate({
 
         {node.status === 'blocked' && (
           <>
-            <button type="button" className="cluster-btn cluster-btn-primary" onClick={onApprove}>
+            <button
+              type="button"
+              className="cluster-btn cluster-btn-primary"
+              onClick={onApprove}
+              disabled={locked}
+              title={locked ? '先完善简历档案，再签批阶段结论' : undefined}
+            >
               {isLast ? '批准并生成备战包' : '批准并继续'}
             </button>
-            <button type="button" className="cluster-btn cluster-btn-danger" onClick={onReject} disabled={!reasonValid}>
+            <button
+              type="button"
+              className="cluster-btn cluster-btn-danger"
+              onClick={onReject}
+              disabled={!reasonValid || locked}
+              title={locked ? '先完善简历档案，再签批阶段结论' : undefined}
+            >
               驳回重跑
             </button>
-            <button type="button" className="cluster-btn cluster-btn-secondary" onClick={onRun}>
+            <button
+              type="button"
+              className="cluster-btn cluster-btn-secondary"
+              onClick={onRun}
+              disabled={locked}
+              title={locked ? '先完善简历档案，再运行阶段' : undefined}
+            >
               重跑本阶段
             </button>
             <button
@@ -76,7 +105,13 @@ export function ClusterGate({
 
         {node.status === 'rejected' && (
           <>
-            <button type="button" className="cluster-btn cluster-btn-primary" onClick={onRun}>
+            <button
+              type="button"
+              className="cluster-btn cluster-btn-primary"
+              onClick={onRun}
+              disabled={locked}
+              title={locked ? '先完善简历档案，再运行阶段' : undefined}
+            >
               重跑本阶段
             </button>
             <button
@@ -92,7 +127,13 @@ export function ClusterGate({
 
         {node.status === 'failed' && (
           <>
-            <button type="button" className="cluster-btn cluster-btn-primary" onClick={onRun}>
+            <button
+              type="button"
+              className="cluster-btn cluster-btn-primary"
+              onClick={onRun}
+              disabled={locked}
+              title={locked ? '先完善简历档案，再运行阶段' : undefined}
+            >
               重试本阶段
             </button>
             <button
@@ -112,6 +153,12 @@ export function ClusterGate({
           </p>
         )}
       </div>
+
+      {locked && (
+        <p className="cluster-gate-locked" role="status">
+          档案未完善：阶段执行与签批已暂停，请先保存求职档案。
+        </p>
+      )}
 
       {/* 驳回理由独立卡：常占位、固定 min-height，填写/收起只在卡内变化，不推动 gate 与下方布局 */}
       {showRejectPanel && (

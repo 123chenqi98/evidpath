@@ -11147,3 +11147,933 @@ body {
   border-style: dashed;
   background: transparent;
 }
+
+/* ====================================================================
+   S58 决策模块选岗重构与任意岗位对比（仅在本文件末尾追加，不改任何既有行）
+   覆盖：统一页头 / 通用岗位选择器 / 集群选岗条与岗位摘要卡 /
+        对比已选 chip 条 / 矩阵首列吸附 / 移动端全屏选择器
+   纪律：只复用 :root 既有 token，零新增色值；间距走 4/8 栅格。
+   ==================================================================== */
+
+/* ---- 统一页头：标题 + 一句价值说明 + 右侧主行动 ---- */
+.decision-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  min-width: 0;
+}
+
+.decision-head-copy {
+  min-width: 0;
+}
+
+.decision-head-copy h2 {
+  margin: 0 0 8px;
+  font-size: 20px;
+  color: var(--text-strong);
+}
+
+.decision-head-copy p {
+  margin: 0;
+  max-width: 760px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--text-muted);
+}
+
+.decision-head-actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.decision-footnote {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--text-muted);
+}
+
+.decision-empty {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  min-height: 180px;
+  padding: 24px;
+  background: var(--surface);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-card);
+  min-width: 0;
+}
+
+.decision-empty h3 {
+  margin: 0;
+  font-size: 16px;
+  color: var(--text-strong);
+}
+
+.decision-empty p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--text-base);
+}
+
+.decision-empty .decision-empty-note {
+  color: var(--text-muted);
+}
+
+/* ---- 通用岗位选择器：fixed 覆盖层，开合不改变页面 scrollY ---- */
+.job-picker-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 66;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: var(--color-scrim);
+}
+
+.job-picker-panel {
+  display: flex;
+  flex-direction: column;
+  width: min(760px, 100%);
+  max-height: min(84vh, 760px);
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  box-shadow: 0 24px 48px var(--color-scrim);
+  overflow: hidden;
+}
+
+.job-picker-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 20px 8px;
+}
+
+.job-picker-head-copy {
+  min-width: 0;
+}
+
+.job-picker-title {
+  margin: 0 0 4px;
+  font-size: 16px;
+  color: var(--text-strong);
+}
+
+.job-picker-subtitle {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-muted);
+}
+
+.job-picker-close {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  font: inherit;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--text-base);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.job-picker-close:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary-strong);
+}
+
+.job-picker-close:focus-visible {
+  outline: 2px solid var(--color-primary-soft);
+  outline-offset: 1px;
+}
+
+.job-picker-search-row {
+  padding: 8px 20px 0;
+}
+
+.job-picker-search {
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text-strong);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+}
+
+.job-picker-search:focus-visible {
+  outline: 2px solid var(--color-primary-soft);
+  outline-offset: 1px;
+  border-color: var(--color-primary);
+}
+
+.job-picker-filters {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  padding: 8px 20px 0;
+}
+
+.job-picker-select {
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+  padding: 0 8px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--text-base);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+}
+
+.job-picker-select:focus-visible {
+  outline: 2px solid var(--color-primary-soft);
+  outline-offset: 1px;
+  border-color: var(--color-primary);
+}
+
+.job-picker-quick {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+.job-picker-fav-toggle {
+  flex: none;
+  height: 32px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-base);
+  background: var(--canvas);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+.job-picker-fav-toggle:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary-strong);
+}
+
+.job-picker-fav-toggle.is-on {
+  background: var(--color-primary-soft);
+  border-color: var(--color-primary);
+  color: var(--color-primary-strong);
+}
+
+.job-picker-fav-toggle:focus-visible {
+  outline: 2px solid var(--color-primary-soft);
+  outline-offset: 1px;
+}
+
+.job-picker-recent {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.job-picker-quick-label {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.job-picker-chip {
+  max-width: 280px;
+  height: 28px;
+  padding: 0 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: inherit;
+  font-size: 12px;
+  color: var(--text-base);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+.job-picker-chip:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary-strong);
+}
+
+.job-picker-chip:focus-visible {
+  outline: 2px solid var(--color-primary-soft);
+  outline-offset: 1px;
+}
+
+.job-picker-list {
+  flex: 1 1 auto;
+  min-height: 220px;
+  padding: 4px 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.job-picker-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+}
+
+.job-picker-row:last-child {
+  border-bottom: 0;
+}
+
+.job-picker-row:hover,
+.job-picker-row.is-active {
+  background: var(--canvas);
+}
+
+.job-picker-row.is-selected {
+  background: var(--color-primary-soft);
+}
+
+.job-picker-row-mark {
+  flex: none;
+  width: 16px;
+  font-size: 13px;
+  color: var(--color-primary-strong);
+  text-align: center;
+}
+
+.job-picker-row-body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.job-picker-row-company {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-strong);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.job-picker-row-title {
+  font-size: 13px;
+  color: var(--text-base);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.job-picker-row-meta {
+  font-size: 12px;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.job-picker-row-link {
+  flex: none;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: var(--canvas);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-tag);
+  white-space: nowrap;
+}
+
+.job-picker-row-fav {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  font: inherit;
+  font-size: 16px;
+  line-height: 1;
+  color: var(--text-muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.job-picker-row-fav:hover {
+  border-color: var(--line-strong);
+  color: var(--color-primary-strong);
+}
+
+.job-picker-row-fav.is-favorite {
+  color: var(--color-primary);
+}
+
+.job-picker-row-fav:focus-visible {
+  outline: 2px solid var(--color-primary-soft);
+  outline-offset: 1px;
+}
+
+.job-picker-empty {
+  margin: 0;
+  padding: 32px 12px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.job-picker-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 20px;
+  background: var(--canvas);
+  border-top: 1px solid var(--line);
+}
+
+.job-picker-pager {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.job-picker-page-btn {
+  height: 32px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--text-base);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.job-picker-page-btn:hover:not(:disabled) {
+  border-color: var(--color-primary);
+  color: var(--color-primary-strong);
+}
+
+.job-picker-page-btn:disabled {
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+.job-picker-page-info {
+  font-size: 12px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.job-picker-foot-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.job-picker-count {
+  font-size: 12px;
+  color: var(--color-primary-strong);
+}
+
+.job-picker-hint {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* ---- 决策集群：sticky 选岗条 + 岗位摘要卡 + 档案 CTA ---- */
+.cluster-job-bar {
+  position: sticky;
+  top: 8px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 16px;
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+.cluster-job-bar-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1 1 520px;
+  min-width: 0;
+}
+
+.cluster-job-bar-label {
+  flex: none;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
+.cluster-picker-trigger {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: block;
+  height: 40px;
+  padding: 0 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text-strong);
+  text-align: left;
+  background: var(--canvas);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.cluster-picker-trigger:hover:not(:disabled) {
+  border-color: var(--color-primary);
+}
+
+.cluster-picker-trigger:focus-visible {
+  outline: 2px solid var(--color-primary-soft);
+  outline-offset: 1px;
+}
+
+.cluster-picker-trigger:disabled {
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+.cluster-job-bar-hint {
+  margin: 0;
+  flex: 0 1 auto;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.cluster-job-bar-hint b {
+  color: var(--color-primary-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.cluster-job-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 132px;
+  min-width: 0;
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+}
+
+.cluster-summary-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+
+.cluster-summary-company {
+  margin: 0;
+  font-size: 16px;
+  color: var(--text-strong);
+}
+
+.cluster-summary-source {
+  flex: none;
+  padding: 2px 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+  background: var(--canvas);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-tag);
+}
+
+.cluster-summary-title {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-base);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.cluster-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px 16px;
+  margin: 0;
+}
+
+.cluster-summary-item {
+  min-width: 0;
+}
+
+.cluster-summary-item dt {
+  margin: 0 0 2px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.cluster-summary-item dd {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-strong);
+  overflow-wrap: anywhere;
+}
+
+.cluster-summary-link {
+  color: var(--color-primary);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.cluster-summary-link:hover {
+  text-decoration: underline;
+}
+
+.cluster-profile-cta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  min-width: 0;
+  padding: 16px;
+  background: var(--color-primary-soft);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--color-primary);
+  border-radius: var(--radius-card);
+}
+
+.cluster-profile-copy {
+  min-width: 0;
+}
+
+.cluster-profile-copy strong {
+  display: block;
+  font-size: 14px;
+  color: var(--text-strong);
+}
+
+.cluster-profile-copy p {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--text-base);
+}
+
+.cluster-gate-locked {
+  margin: 0;
+  padding: 0 4px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* ---- 对比决策：sticky 已选 chip 条 + 档案提示 + 矩阵状态 ---- */
+.compare-chip-bar {
+  position: sticky;
+  top: 8px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 16px;
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+.compare-chip-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex: 1 1 520px;
+  min-width: 0;
+}
+
+.compare-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 4px 4px 4px 12px;
+  background: var(--canvas);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+}
+
+.compare-chip-main {
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
+.compare-chip-meta {
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.compare-chip-x {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1;
+  color: var(--text-muted);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+.compare-chip-x:hover {
+  background: var(--surface);
+  color: var(--color-danger);
+}
+
+.compare-chip-x:focus-visible {
+  outline: 2px solid var(--color-primary-soft);
+  outline-offset: 1px;
+}
+
+.compare-chip-empty {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.compare-chip-actions {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 12px;
+}
+
+.compare-chip-clear {
+  height: 32px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--text-base);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.compare-chip-clear:hover:not(:disabled) {
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+
+.compare-chip-clear:disabled {
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+.compare-profile-hint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  min-width: 0;
+  padding: 16px;
+  background: var(--canvas);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-card);
+}
+
+.compare-profile-copy {
+  min-width: 0;
+}
+
+.compare-profile-copy strong {
+  display: block;
+  font-size: 14px;
+  color: var(--text-strong);
+}
+
+.compare-profile-copy p {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--text-muted);
+}
+
+.compare-matrix-status {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.compare-cell-link {
+  color: var(--color-primary);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.compare-cell-link:hover {
+  text-decoration: underline;
+}
+
+/* ---- ≤960px：选择器全屏、摘要卡两列、矩阵首列吸附 ---- */
+@media (max-width: 960px) {
+  .job-picker-overlay {
+    align-items: stretch;
+    justify-content: stretch;
+    padding: 0;
+  }
+
+  .job-picker-panel {
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .job-picker-list {
+    min-height: 0;
+  }
+
+  .job-picker-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .cluster-summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .compare-table thead th:first-child,
+  .compare-table tbody th:first-child {
+    position: sticky;
+    left: 0;
+    background: var(--canvas);
+  }
+
+  .compare-table thead th:first-child {
+    z-index: 2;
+  }
+
+  .compare-table tbody th:first-child {
+    z-index: 1;
+  }
+}
+
+/* ---- ≤640px：零横向溢出，选择器与页头全部纵向排布 ---- */
+@media (max-width: 640px) {
+  .decision-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .decision-head-actions {
+    justify-content: flex-start;
+  }
+
+  .job-picker-head,
+  .job-picker-search-row,
+  .job-picker-quick,
+  .job-picker-foot {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .job-picker-filters {
+    grid-template-columns: 1fr;
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .job-picker-row-meta {
+    white-space: normal;
+  }
+
+  .cluster-job-bar {
+    align-items: stretch;
+  }
+
+  .cluster-job-bar-main {
+    flex-wrap: wrap;
+  }
+
+  .cluster-job-bar-hint {
+    flex: 1 0 100%;
+  }
+
+  .compare-chip-main,
+  .compare-chip-meta {
+    max-width: 120px;
+  }
+
+  .compare-chip-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .compare-action-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

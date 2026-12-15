@@ -12,6 +12,8 @@ interface ClusterRunBarProps {
   state: ClusterState;
   /** S50 快速模式（自动签批）是否开启；false 即默认的逐阶段人工签批 */
   autoApprove: boolean;
+  /** S58 档案就绪：无档案时快速模式禁用，绝不空跑出无依据评分 */
+  profileReady: boolean;
   /** S50 快速模式状态提示：开启、退回、完成或暂停原因，由工作台层推导 */
   autoNotice: string | null;
   onToggleAuto: () => void;
@@ -27,6 +29,7 @@ export function ClusterRunBar({
   blueprint,
   state,
   autoApprove,
+  profileReady,
   autoNotice,
   onToggleAuto,
 }: ClusterRunBarProps) {
@@ -72,6 +75,11 @@ export function ClusterRunBar({
           <p className="cluster-auto-desc">
             快速模式只替你点门禁：每个阶段仍按真实引擎逐段执行并写入审阅轨迹，不会跳过任何一步，随时可退回逐阶段。
           </p>
+          {!profileReady && (
+            <p className="cluster-auto-notice" role="status">
+              档案未完善：快速模式不可开启，阶段执行与签批均已暂停。
+            </p>
+          )}
           {autoNotice && (
             <p className="cluster-auto-notice" role="status">
               {autoNotice}
@@ -83,7 +91,8 @@ export function ClusterRunBar({
           className="cluster-btn cluster-btn-secondary cluster-auto-btn"
           aria-pressed={autoApprove}
           onClick={onToggleAuto}
-          disabled={!autoApprove && remainingCount === 0}
+          disabled={!profileReady || (!autoApprove && remainingCount === 0)}
+          title={profileReady ? undefined : '先完善简历档案，再开启快速模式'}
         >
           {autoApprove ? '退回逐阶段签批' : quickLabel}
         </button>
