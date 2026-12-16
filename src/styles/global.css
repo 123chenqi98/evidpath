@@ -13357,23 +13357,32 @@ body {
   display: none;
 }
 
-/* 未读角标改为贴在铃铛右上角，图标入口不再被数字撑宽；>99 已由 TSX 渲染 99+ */
+/* 未读角标改为贴在铃铛右上角，图标入口不再被数字撑宽；>99 已由 TSX 渲染 99+。
+   角标只压住图标右上角，不把铃铛整个盖住。 */
 .notification-bell-count {
   position: absolute;
-  top: -4px;
-  right: -4px;
-  min-width: 18px;
-  padding: 0 4px;
+  top: -6px;
+  right: -6px;
+  min-width: 16px;
+  padding: 0 var(--space-1);
   font-size: var(--fs-meta);
   line-height: 18px;
+  /* 与页眉底色同色的外环：角标压在图标上也能一眼分开，且不占布局尺寸 */
+  box-shadow: 0 0 0 2px var(--color-header-bg);
 }
 
-/* 角标外凸 4px：动作区留同宽内边距，页眉内容不越出右侧边距 */
+/* 角标外凸 6px：动作区留同宽内边距，页眉内容不越出右侧边距 */
 .app-header-actions {
-  padding-right: var(--space-1);
+  padding-right: var(--space-2);
 }
 
-/* ---- 2. 空态统一：虚线容器 + 卡片圆角 + 居中三段（标题 / 说明 / 唯一主行动） ---- */
+/* ---- 2. 数据来源去重：岗位池顶部已有「来源 + 快照时间 + 可浏览记录数」一处完整说明，
+       四卡内逐卡重复的同一句来源不再重复渲染（保留数字、标签与口径展开） ---- */
+.s57-stat-card .s57-stat-source {
+  display: none;
+}
+
+/* ---- 3. 空态统一：虚线容器 + 卡片圆角 + 居中三段（标题 / 说明 / 唯一主行动） ---- */
 .dashboard-empty:not(.auth-required-card),
 .job-empty,
 .decision-empty {
@@ -13431,13 +13440,13 @@ body {
   background: var(--color-primary-soft);
 }
 
-/* ---- 3. 焦点可见兜底：没有自带焦点样式时可交互元素仍然有清晰焦点环 ---- */
+/* ---- 4. 焦点可见兜底：没有自带焦点样式时可交互元素仍然有清晰焦点环 ---- */
 :where(a[href], button, input, select, textarea, summary, [tabindex]:not([tabindex='-1'])):focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }
 
-/* S61 窄屏：页头改为纵向单列，说明文字不再被右侧动作挤成窄条 */
+/* ---- 5. 窄屏页头：投递追踪页头改为纵向单列，说明文字不再被右侧动作挤成窄条 ---- */
 @media (max-width: 640px) {
   .board-head {
     flex-direction: column;
@@ -13451,7 +13460,7 @@ body {
   }
 }
 
-/* ---- 4. 窄屏页眉：不换行、不溢出，品牌副标题隐藏 ---- */
+/* ---- 6. 窄屏页眉：不换行、不溢出，品牌副标题隐藏 ---- */
 @media (max-width: 640px) {
   .app-header {
     padding: var(--space-2) var(--space-3);
@@ -13518,4 +13527,14 @@ body {
   .auth-entry {
     white-space: nowrap;
   }
+}
+
+/* ---- 7. 对比矩阵首列吸附：表内横滚时「指标」列始终可见，行标签不跟着滚走 ---- */
+.compare-table thead th.compare-table-index,
+.compare-table tbody th {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  /* inset 描边代替 border：不改变列宽，也不产生双线 */
+  box-shadow: inset -1px 0 0 var(--line);
 }

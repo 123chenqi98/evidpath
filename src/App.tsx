@@ -269,7 +269,7 @@ function App() {
         </div>
       </main>
 
-      <footer className="app-footer">岗位信息来自 27届网申汇总表，投递请以招聘方页面为准</footer>
+      <footer className="app-footer">岗位信息以招聘方页面为准</footer>
 
       {/* S11 循岗助手：fixed 浮层不占文档流，六个视图下均可开合，跳转经 handleAssistantNavigate 透传 */}
       <AssistantFab
