@@ -77,9 +77,9 @@ export function Home({ onNavigate, onOpenTracking }: HomeProps) {
 
       {needsLogin && (
         <div className="dashboard-empty auth-required-card" role="status">
-          <p className="auth-required-title">登录后查看个人工作台</p>
+          <p className="auth-required-title">登录后查看个人工作台首页</p>
           <p className="auth-required-text">
-            工作台指标来自你账号下的投递与档案；未登录也可浏览公共岗位、在本机解析简历。
+            首页指标来自你账号下的投递与档案；未登录也可浏览公共岗位、在本机解析简历。
           </p>
           <button
             type="button"
@@ -239,7 +239,7 @@ export function Home({ onNavigate, onOpenTracking }: HomeProps) {
                 {applicationTotal === 0 ? (
                   <>
                     <p className="dashboard-empty-text">
-                      还没有任何投递记录。到岗位池挑一个岗位加入投递看板，这里就会出现待推进的下一步。
+                      还没有任何投递记录。到岗位池挑一个岗位加入投递追踪，这里就会出现待推进的下一步。
                     </p>
                     <button
                       type="button"

@@ -49,10 +49,10 @@ function definitionOf(stats: JobStatsResponse | null, key: PoolStatKey): string 
 /** 构建四张统计卡；stats 为 null（接口失败）时全部不可用并显「—」。 */
 export function buildPoolStatCards(stats: JobStatsResponse | null): PoolStatCardModel[] {
   const cards: Array<{ key: PoolStatKey; label: string; raw: unknown }> = [
-    { key: 'companies', label: '收录企业', raw: stats?.companies },
-    { key: 'positions', label: '招聘职位', raw: stats?.positions },
-    { key: 'campus2027', label: '27 届可投', raw: stats?.campus2027 },
-    { key: 'bachelorReachable', label: '本科可投', raw: stats?.bachelorReachable },
+    { key: 'companies', label: '收录公司', raw: stats?.companies },
+    { key: 'positions', label: '收录岗位', raw: stats?.positions },
+    { key: 'campus2027', label: '27 届岗位', raw: stats?.campus2027 },
+    { key: 'bachelorReachable', label: '本科起可投', raw: stats?.bachelorReachable },
   ];
   return cards.map((card) => {
     const isValid = card.raw !== null && card.raw !== undefined && card.raw !== ''

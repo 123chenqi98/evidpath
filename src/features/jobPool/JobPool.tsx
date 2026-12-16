@@ -330,7 +330,7 @@ export function JobPool({ onLaunchCluster }: JobPoolProps) {
     });
   };
   const handleBackToTop = () => {
-    // 与投递看板同一范式：只做页面滚动，不改变筛选项、分页与滚动位置契约
+    // 与投递追踪同一范式：只做页面滚动，不改变筛选项、分页与滚动位置契约
     poolRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 

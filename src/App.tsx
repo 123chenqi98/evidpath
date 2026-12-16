@@ -236,7 +236,7 @@ function App() {
                   <Suspense
                     fallback={
                       <div className="cluster-panel-placeholder drawer-status">
-                        正在载入决策集群工作台…
+                        正在载入决策集群…
                       </div>
                     }
                   >

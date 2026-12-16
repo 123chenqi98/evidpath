@@ -166,7 +166,7 @@ export default function AdminPage() {
     <header className="admin-header">
       <a href="/">循岗 EvidPath</a>
       <div>
-        <a href="/">返回工作台</a>
+        <a href="/">返回工作台首页</a>
         {(access === 'ready' || access === 'denied') && <button disabled={busy || exporting} onClick={() => void logout()}>退出账号</button>}
       </div>
     </header>

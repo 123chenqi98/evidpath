@@ -255,7 +255,7 @@ export function ApplicationBoard({ onNavigate, initialFilter = null }: Applicati
         ) : items.length === 0 ? (
           <div className="dashboard-empty track-empty" role="status">
             <p className="dashboard-empty-text">
-              还没有投递记录。到岗位池挑一个岗位，点「加入投递看板」就会出现在这里。
+              还没有投递记录。到岗位池挑一个岗位，点「加入投递追踪」就会出现在这里。
             </p>
             <button
               type="button"

@@ -1,4 +1,4 @@
-// S5 投递看板视图类型：独立新增文件，不回改 S1 冻结的 applications.ts。
+// S5 投递追踪视图类型：独立新增文件，不回改 S1 冻结的 applications.ts。
 // Application 本体字段保持不动，联表信息放在 job 嵌套对象里。
 import type { Application, MatchDecision } from '@/types';
 

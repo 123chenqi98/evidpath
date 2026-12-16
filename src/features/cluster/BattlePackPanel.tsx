@@ -118,7 +118,7 @@ export function BattlePackPanel({ jobId }: BattlePackPanelProps) {
     const track = pack?.stages.find((stage) => stage.stageKey === 'track');
     const recommendation = track ? (track.output as ClusterTrackOutput).recommendation : null;
     const confirmed = window.confirm(
-      `确认以「待投递」初始态把岗位 ${jobId} 加入投递看板？\n（集群只读，建单走既有 POST /api/applications）`,
+      `确认以「待投递」初始态把岗位 ${jobId} 加入投递追踪？\n（集群只读，建单走既有 POST /api/applications）`,
     );
     if (!confirmed) return;
     setJoinState({ kind: 'joining' });
@@ -133,7 +133,7 @@ export function BattlePackPanel({ jobId }: BattlePackPanelProps) {
       } else {
         setJoinState({
           kind: 'error',
-          message: err instanceof Error ? err.message : '加入投递看板失败',
+          message: err instanceof Error ? err.message : '加入投递追踪失败',
         });
       }
     }
@@ -195,7 +195,7 @@ export function BattlePackPanel({ jobId }: BattlePackPanelProps) {
           onClick={handleJoinBoard}
           disabled={joinState.kind === 'joining'}
         >
-          {joinState.kind === 'joining' ? '正在建单…' : '加入投递看板'}
+          {joinState.kind === 'joining' ? '正在建单…' : '加入投递追踪'}
         </button>
       </div>
 

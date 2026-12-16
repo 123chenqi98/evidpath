@@ -2,7 +2,7 @@
 // 权威强制点在服务端 server/applications/statusMachine.js，非法流转仍由 409 兜底。
 import type { ApplicationStatus } from '@/types';
 
-/** 七列看板的固定列序 */
+/** 投递追踪七态的固定列序 */
 export const STATUS_ORDER: ApplicationStatus[] = [
   '待投递',
   '已投递',

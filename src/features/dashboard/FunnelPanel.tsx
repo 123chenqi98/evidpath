@@ -30,7 +30,7 @@ export function FunnelPanel({ funnel }: FunnelPanelProps) {
           <h3 id="dashboard-funnel-title" className="dashboard-panel-title">
             投递漏斗
           </h3>
-          <p className="dashboard-panel-source">数据来源：投递看板（内存 store 实时聚合，只读）</p>
+          <p className="dashboard-panel-source">数据来源：投递追踪（内存 store 实时聚合，只读）</p>
         </div>
       </div>
 

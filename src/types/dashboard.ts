@@ -1,5 +1,5 @@
 // S9 求职全景仪表盘前端契约：后端只做 applications store 与 getMatch 产物的只读纯函数聚合，
-// 前端持有结构类型；仪表盘不建单、不改状态、不持久化，所有写操作仍回流投递看板。
+// 前端持有结构类型；仪表盘不建单、不改状态、不持久化，所有写操作仍回流投递追踪。
 import type { MatchDecision, MatchDimension } from './matchResults';
 import type { ApplicationStatus } from './applications';
 

@@ -97,7 +97,7 @@ export function NotificationCenter({ onNavigate, activeTab }: NotificationCenter
     void load();
   }, [load]);
 
-  // 点击铃铛打开时重新拉一次：在投递看板改完状态再回来，能立刻看到「状态变更」
+  // 点击铃铛打开时重新拉一次：在投递追踪改完状态再回来，能立刻看到「状态变更」
   const refreshedSinceOpen = useRef(false);
   useEffect(() => {
     if (!open) {

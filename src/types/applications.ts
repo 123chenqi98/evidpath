@@ -1,7 +1,7 @@
 // 表 4 · applications：投递记录（本会话仅定义类型，不实现逻辑）
 import type { ISOTimestamp } from './common';
 
-/** 投递状态枚举（本地状态机，S5 投递看板会话实现流转） */
+/** 投递状态枚举（本地状态机，S5 投递追踪会话实现流转） */
 export type ApplicationStatus =
   | '待投递'
   | '已投递'

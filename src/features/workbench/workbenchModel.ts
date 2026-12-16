@@ -39,7 +39,7 @@ const NEXT_STEP_ACTION: Record<OnboardingStepKey, string> = {
   s1_resume: '上传一份文本型 PDF，按板块核对和编辑简历。',
   s2_evidence: '打开任意岗位，生成一次匹配分析看证据。',
   s3_cluster: '选一个岗位跑任一阶段，到门禁处签批。',
-  s4_track: '把看中的岗位加入投递看板，开始跟踪。',
+  s4_track: '把看中的岗位加入投递追踪，开始跟踪。',
 };
 
 /** 主按钮文案：动词开头，明确落点，禁止出现「更多/详情」这类无效动词 */
@@ -249,7 +249,7 @@ export function buildWorkbenchModel(
       key: 'applicationsTotal',
       value: safeCount(overview?.funnel?.total),
       label: '投递总量',
-      hint: '口径：投递看板七态记录总量（funnel.total）',
+      hint: '口径：投递追踪七态记录总量（funnel.total）',
       filter: 'all',
     },
     {

@@ -501,12 +501,12 @@ export function JobDrawer({ job, onClose, onLaunchCluster }: JobDrawerProps) {
             </>
           )}
 
-          {/* 无锚点的固定前导区块（种子岗专属）：投递看板与决策集群入口，
+          {/* 无锚点的固定前导区块（种子岗专属）：投递追踪与决策集群入口，
               固定渲染在首个锚点区块之前，不参与锚点排序 */}
           {!isRemote && profile && (
             <>
               <section className="drawer-section">
-                <h3>投递看板 · 本地状态机跟踪</h3>
+                <h3>投递追踪 · 本地状态机跟踪</h3>
                 <JoinApplicationButton jobId={job.id} />
               </section>
 

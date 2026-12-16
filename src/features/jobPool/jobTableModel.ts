@@ -480,7 +480,7 @@ const REMOTE_SECTION_LAYOUT: readonly DrawerSection[] = [
 
 /**
  * 种子岗正文渲染顺序的唯一权威定义：风险线索 → 匹配分析 → 简历方案 → 面试题单 → JD 原文 → 结构化解析。
- * 投递看板与决策集群入口无锚点，由 JobDrawer 固定渲染在首个锚点区块之前。
+ * 投递追踪与决策集群入口无锚点，由 JobDrawer 固定渲染在首个锚点区块之前。
  */
 const SEED_SECTION_LAYOUT: readonly DrawerSection[] = [
   { key: 'risk', label: '风险线索' },

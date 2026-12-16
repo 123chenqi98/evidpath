@@ -53,8 +53,8 @@ function buildConclusion(result: ClusterStageResult | null): string {
     case 'track': {
       const output = result.output as ClusterTrackOutput;
       return output.recommendation.suggestJoin
-        ? `建议加入投递看板，初始态「${output.recommendation.suggestedStatus}」`
-        : '决策档位为「不建议」，不建议加入投递看板';
+        ? `建议加入投递追踪，初始态「${output.recommendation.suggestedStatus}」`
+        : '决策档位为「不建议」，不建议加入投递追踪';
     }
     default:
       return '';
