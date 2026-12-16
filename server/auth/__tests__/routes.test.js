@@ -459,9 +459,19 @@ describe('S54 账号路由集成', () => {
     expect(body.source).toBe('user_store');
     expect(body.item.funnel.total).toBe(state.appCount);
     expect(body.item.funnel.stages.reduce((sum, stage) => sum + stage.count, 0)).toBe(state.appCount);
+    // S62：岗位集合只来自本人投递过的岗位（去重），不是整份万级目录
+    expect(body.item.scoreDistribution.jobScores).toHaveLength(state.appCount);
+    expect(body.item.todos).toHaveLength(state.appCount);
+    expect(
+      body.item.todos.every((todo) => typeof todo.title === 'string' && todo.title.length > 0),
+    ).toBe(true);
+    expect(body.item.scoreDistribution.matchedJobCount).toBeGreaterThan(0);
+    expect(body.item.capabilityGaps.length).toBeGreaterThan(0);
 
     const bobOverview = await (await jarRequest(jarB, '/api/dashboard/overview')).json();
     expect(bobOverview.item.funnel.total).toBe(0);
+    expect(bobOverview.item.scoreDistribution.jobScores).toEqual([]);
+    expect(bobOverview.item.todos).toEqual([]);
 
     const reset = await jarRequest(jarB, '/api/demo/reset', { method: 'POST' });
     expect(reset.status).toBe(403);
@@ -507,6 +517,14 @@ describe('S54 账号路由集成', () => {
       body: { username: 'alice_01', password: 'password123' },
     });
     expect(relogin.status).toBe(200);
+
+    // S62：重启后账号仪表盘口径不变——岗位仍只来自本人投递，待办标题与匹配结果保留
+    const dashboard = await (await jarRequest(jarA2, '/api/dashboard/overview')).json();
+    expect(dashboard.item.funnel.total).toBe(state.appCount);
+    expect(dashboard.item.scoreDistribution.jobScores).toHaveLength(state.appCount);
+    expect(
+      dashboard.item.todos.every((todo) => typeof todo.title === 'string' && todo.title.length > 0),
+    ).toBe(true);
   });
 
   it('服务端日志与响应不回显密码、哈希或 session token', () => {

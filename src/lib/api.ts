@@ -1,5 +1,6 @@
 // S2 解析层接口封装：只对接本机同源 /api，无任何外部服务
 import { browserProfileStore } from '@/features/profile/profileStore';
+import { notifyAuthRequired } from '@/features/auth/sessionNotice';
 import type {
   ApplicationMutationResponse,
   ApplicationStatus,
@@ -155,6 +156,10 @@ export async function readEnvelopeError(res: Response): Promise<never> {
     else if (typeof body?.error === 'string') message = body.error;
   } catch {
     // 非 JSON 错误体保留默认文案与状态码
+  }
+  // S62 会话失效：私有接口 401 广播给 authStore，页面据 needsLogin 改渲染登录引导而不是 401 错误块
+  if (res.status === 401 && code === 'auth_required') {
+    notifyAuthRequired();
   }
   throw new ApiError(code, message);
 }

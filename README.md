@@ -16,8 +16,20 @@
 
 ```bash
 npm install
-npm run dev      # 一条命令同时起前端（5173）与 API（本机 3017）
+npm run dev      # 一条命令同时起前端（5173）与 API（本机 3017），不启用账号
 ```
+
+本地启用账号模式（注册 / 登录 / 个人档案 / 简历版本 / 投递持久化）：
+
+```bash
+npm run dev:auth                      # 自动注入 EVIDPATH_AUTH_ENABLED=1 与 EVIDPATH_DATA_DIR=../evidpath-data
+EVIDPATH_DATA_DIR=/tmp/evidpath-data npm run dev:auth   # 自定义数据目录（可用外部环境变量覆盖）
+```
+
+- 要求 Node ≥ 22.5（`node:sqlite` 内置；22.5–22.12 需额外加 `--experimental-sqlite`，建议 Node 22.13+ 或 24 LTS）。
+- 数据目录必须位于代码仓库之外，默认 `../evidpath-data`（与仓库同级）；仓库内目录会被启动检查直接拒绝。
+- `npm run dev:auth` 同时注入 `EVIDPATH_PUBLIC_ORIGIN=http://localhost:5173`（Vite 源），因此请用打印出的 `http://localhost:5173` 访问；换成 `127.0.0.1` 时同源校验会拒绝登录等写请求。切回无账号模式仍用 `npm run dev`，行为与之前完全一致。
+- 数据文件为 `<数据目录>/evidpath.sqlite`（另有 `-wal` / `-shm`），已被 `.gitignore` 的 `*.sqlite*` 规则覆盖，不要提交。清空本地测试数据：停服务后删除整个数据目录（或换一个 `EVIDPATH_DATA_DIR`），备份见下文「在线备份」。
 
 生产形态验证：
 
@@ -40,7 +52,7 @@ node scripts/sync-feishu-jobs.mjs
 
 ## 账号与个人数据持久化（可选 ECS 模式）
 
-默认不开启：不设置任何 `EVIDPATH_*` 变量时，服务与原版本完全一致（共享内存演示数据，Node 20 也可运行）。开启账号模式需要 Node 24+（内置 `node:sqlite`），并在代码仓库之外准备数据目录。
+默认不开启：不设置任何 `EVIDPATH_*` 变量时，服务与原版本完全一致（共享内存模式，Node 20 也可运行）。开启账号模式需要 Node ≥ 22.5（内置 `node:sqlite`；22.5–22.12 需加 `--experimental-sqlite`，建议 Node 22.13+ 或 24 LTS），并在代码仓库之外准备数据目录；本地可直接用 `npm run dev:auth`。
 
 ```bash
 EVIDPATH_AUTH_ENABLED=1 \

@@ -92,10 +92,13 @@ if (auth.enabled) {
     '/api',
     createAccountRouter({
       auth,
-      // S56：账号路由的岗位循环入参不再是本地种子，运行时不存在 JOB-00x
+      // S62：账号路由不再靠种子岗位取数——仪表盘只按本人投递的岗位经 jobCatalog 取快照，
+      // jobsSeed 仅作为「未注入 jobCatalog」时的兜底，运行时恒为空
       jobsSeed: [],
       jobCatalog,
-      getMatch,
+      // S62：真实岗位没有离线 fixture，裸 getMatch 会抛错导致匹配分恒为 0；
+      // 与游客模式仪表盘同口径，走 runMatchForJob（规则层永远在线，LLM 层可降级）
+      getMatch: runMatchForJob,
       parseJobProfile,
       parseResumeFromJson,
       buildOverview,

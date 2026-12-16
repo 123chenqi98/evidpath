@@ -15,6 +15,7 @@ import {
   registerRequest,
 } from './authClient';
 import { buildProfilePatch } from './authModel';
+import { subscribeAuthRequired } from './sessionNotice';
 
 export type AuthOverlayMode = 'login' | 'register' | null;
 
@@ -124,9 +125,26 @@ async function adoptUser(user: AuthUser, generation: number): Promise<void> {
   }
 }
 
+/**
+ * S62 会话失效：私有接口返回 401 时清空登录态并回到「登录引导」，
+ * 页面因 needsLogin 由 false 变 true 改渲染登录卡片；登录成功后同一页面自动重取数据。
+ * 只在「账号模式已开启且确实处于登录态」时降级，避免未登录的 401 反复刷新 epoch。
+ */
+function handleAuthRequired(): void {
+  const previous = snapshot.user;
+  if (!snapshot.enabled || !previous) return;
+  // 让在途的账号请求失效：迟到的档案回写不会再落到游客缓存
+  beginAuthOperation();
+  browserProfileStore.clearScope(previous.id);
+  browserProfileStore.setScope(null);
+  update({ user: null, epoch: snapshot.epoch + 1, overlay: null });
+}
+
 /** 应用启动时探测一次：未开启账号模式时完全保持旧行为 */
 export function initAuth(): Promise<void> {
   if (bootstrapPromise) return bootstrapPromise;
+  // S62 会话失效：私有接口 401 时降级为未登录，页面据此改渲染登录引导（登录后自动继续原操作）
+  subscribeAuthRequired(handleAuthRequired);
   const generation = beginAuthOperation();
   bootstrapPromise = (async () => {
     try {
@@ -182,8 +200,7 @@ export async function registerAccount(
   return user;
 }
 
-export async function logoutAccount(): Promise<void> {
-  const generation = beginAuthOperation();
+export async function logoutAccount(): Promise<void> {  const generation = beginAuthOperation();
   const current = snapshot.user;
   // 退出失败必须显式失败：不能假装退出而 HttpOnly Cookie 仍可访问服务端数据
   await logoutRequest();

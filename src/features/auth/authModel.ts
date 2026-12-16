@@ -19,6 +19,24 @@ export interface RegisterFormInput extends LoginFormInput {
   nickname: string;
 }
 
+/** 私有页登录门禁所需的最小状态（避免 authModel 反向依赖 authStore） */
+export interface AuthGateInput {
+  /** health/me 首轮探测是否完成 */
+  ready: boolean;
+  /** 服务端是否开启账号模式 */
+  enabled: boolean;
+  /** 当前登录用户，未登录为 null */
+  user: unknown;
+}
+
+/**
+ * S62 私有页登录门禁判定：只有「探测完成 + 账号模式开启 + 未登录」才展示登录引导。
+ * 探测未完成时不闪烁登录卡片，未开启账号模式时保持原有游客行为；会话失效（401）后同样命中。
+ */
+export function needsLoginGate(auth: AuthGateInput): boolean {
+  return Boolean(auth.ready && auth.enabled && !auth.user);
+}
+
 /** 登录表单校验：返回第一条错误文案，全部合法返回 null */
 export function validateLoginForm(input: LoginFormInput): string | null {
   const username = typeof input.username === 'string' ? input.username.trim() : '';

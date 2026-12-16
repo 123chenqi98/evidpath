@@ -55,7 +55,7 @@ function jobSnapshotFromHit(hit) {
 /**
  * @param {object} opts
  * @param {object} opts.auth createAuthRuntime 返回值
- * @param {Array} opts.jobsSeed
+ * @param {Array} opts.jobsSeed 仅作为无 jobCatalog 时的岗位兜底，生产恒为空数组
  * @param {object} opts.jobCatalog
  * @param {Function} opts.getMatch
  * @param {Function} opts.parseJobProfile
@@ -82,6 +82,24 @@ export function createAccountRouter({
     res.setHeader('Pragma', 'no-cache');
     next();
   });
+
+  /**
+   * S62 仪表盘岗位口径：只取当前账号真实投递过的岗位（去重），逐个经 jobCatalog.findJob 取快照；
+   * 不遍历万级目录，也不使用任何本地种子。岗位已下架时跳过，标题回落到投递记录里的快照。
+   */
+  async function resolveApplicationJobs(applicationItems) {
+    const seen = new Set();
+    const jobs = [];
+    for (const item of applicationItems) {
+      if (seen.has(item.jobId)) continue;
+      seen.add(item.jobId);
+      const job = jobCatalog
+        ? await jobCatalog.findJob(item.jobId)
+        : jobsSeed.find((seed) => seed.id === item.jobId);
+      if (job) jobs.push(job);
+    }
+    return jobs;
+  }
 
   function setSessionCookie(res, token) {
     res.setHeader(
@@ -308,6 +326,8 @@ export function createAccountRouter({
       const stored = service.users.readProfile(userId);
       const candidate = stored.candidate ?? createBlankCandidate(userId);
       const applicationItems = applications.listApplications(userId);
+      // 岗位集合与游客模式同口径：只来自当前账号投递过的岗位，去重后逐个取目录快照
+      const jobs = await resolveApplicationJobs(applicationItems);
       const profileIncomplete =
         typeof candidate.name !== 'string' || candidate.name.trim().length === 0;
 
@@ -323,7 +343,7 @@ export function createAccountRouter({
           parsedResume = null;
         }
         if (parsedResume) {
-          for (const job of jobsSeed) {
+          for (const job of jobs) {
             try {
               const parsedJob = parseJobProfile(job);
               const match = await getMatch({ job, candidate, parsedJob, parsedResume });
@@ -345,7 +365,7 @@ export function createAccountRouter({
 
       const overview = buildOverview({
         applications: applicationItems,
-        jobs: jobsSeed,
+        jobs,
         matchResults,
         degradedJobIds,
       });

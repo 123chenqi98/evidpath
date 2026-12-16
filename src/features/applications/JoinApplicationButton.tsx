@@ -4,6 +4,7 @@ import { ApiError, createApplication, fetchApplications } from '@/lib/api';
 import { isTerminal } from './transitions';
 import { markOnboardingStep } from '@/features/onboarding/onboardingStore';
 import { openAuthOverlay, useAuthSnapshot } from '@/features/auth/authStore';
+import { needsLoginGate } from '@/features/auth/authModel';
 
 interface JoinApplicationButtonProps {
   jobId: string;
@@ -19,9 +20,9 @@ type JoinState =
 /** 岗位抽屉内的投递入口：已存在非终态记录时置灰并提示当前态，不允许手工填 jobId */
 export function JoinApplicationButton({ jobId }: JoinApplicationButtonProps) {
   const [state, setState] = useState<JoinState>({ kind: 'loading' });
-  // S54：账号模式下未登录不发私有请求，按钮直接引导登录
+  // S54：账号模式下未登录不发私有请求，按钮直接引导登录（S62 会话失效 401 同口径）
   const auth = useAuthSnapshot();
-  const needsLogin = auth.enabled && auth.ready && !auth.user;
+  const needsLogin = needsLoginGate(auth);
 
   useEffect(() => {
     if (!auth.ready) return;

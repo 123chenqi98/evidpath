@@ -26,6 +26,7 @@ import {
   type TrackingFilterKey,
 } from './trackingModel';
 import { openAuthOverlay, useAuthSnapshot } from '@/features/auth/authStore';
+import { needsLoginGate } from '@/features/auth/authModel';
 
 // 折叠复盘区按需懒加载：三个只读面板随独立分包载入，不增加首屏包体
 const ReviewFold = lazy(() =>
@@ -59,7 +60,8 @@ export function ApplicationBoard({ onNavigate, initialFilter = null }: Applicati
   const [overviewError, setOverviewError] = useState<string | null>(null);
   // S54：账号模式下个人投递需要登录；未登录时不再回落共享内存投递数据
   const auth = useAuthSnapshot();
-  const needsLogin = auth.ready && auth.enabled && !auth.user;
+  // S62：会话失效（401）同样命中登录引导，登录成功后本页自动重取原数据
+  const needsLogin = needsLoginGate(auth);
 
   const load = useCallback(async () => {
     try {
@@ -96,6 +98,8 @@ export function ApplicationBoard({ onNavigate, initialFilter = null }: Applicati
       return;
     }
     // 首屏只取投递记录；复盘区 overview 延迟到用户展开时再请求
+    // 从登录引导切回已登录（含会话失效后重新登录）时先回到加载态，避免闪现空列表
+    setLoading(true);
     void load();
   }, [auth.ready, needsLogin, load]);
 
